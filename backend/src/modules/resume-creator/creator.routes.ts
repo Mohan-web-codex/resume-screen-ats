@@ -1,0 +1,32 @@
+import { Router } from "express";
+import multer from "multer";
+import { HttpError } from "../../utils/http.js";
+import { validateBody } from "../../middleware/validation.middleware.js";
+import {
+  creatorExportRequestSchema,
+  saveAndAnalyzeRequestSchema,
+  scanUrlRequestSchema,
+} from "./creator.service.js";
+import {
+  exportCreatorDraftController,
+  saveAndAnalyzeDraftController,
+  scanCreatorImageController,
+  scanCreatorUrlController,
+} from "./creator.controller.js";
+
+const imageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (_request, file, callback) => {
+    if (/\.(?:png|jpe?g|webp)$/iu.test(file.originalname)) callback(null, true);
+    else callback(new HttpError(400, "Only PNG, JPG, JPEG, or WEBP images are supported."));
+  },
+});
+const router = Router();
+
+router.post("/scan-image", imageUpload.single("image"), scanCreatorImageController);
+router.post("/scan-url", validateBody(scanUrlRequestSchema), scanCreatorUrlController);
+router.post("/export", validateBody(creatorExportRequestSchema), exportCreatorDraftController);
+router.post("/save-and-analyze", validateBody(saveAndAnalyzeRequestSchema), saveAndAnalyzeDraftController);
+
+export default router;

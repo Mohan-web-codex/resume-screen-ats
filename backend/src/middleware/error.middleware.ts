@@ -1,0 +1,29 @@
+import type { ErrorRequestHandler } from "express";
+import multer from "multer";
+import { HttpError, RequestValidationError } from "../utils/http.js";
+
+export const errorMiddleware: ErrorRequestHandler = (error, _request, response, _next) => {
+  if (error instanceof RequestValidationError) {
+    response.status(400).json({ error: error.message, details: error.details });
+    return;
+  }
+  if (error instanceof HttpError) {
+    response.status(error.status).json({ error: error.message });
+    return;
+  }
+  if (error instanceof multer.MulterError) {
+    response.status(error.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({ error: error.message });
+    return;
+  }
+  if (error instanceof SyntaxError && "body" in error) {
+    response.status(400).json({ error: "Malformed JSON request body." });
+    return;
+  }
+  if (typeof error === "object" && error !== null && "status" in error && error.status === 413) {
+    response.status(413).json({ error: "Request body exceeds the 2 MB limit." });
+    return;
+  }
+  const message = error instanceof Error ? error.message : "An unexpected error occurred.";
+  console.error(error);
+  response.status(500).json({ error: message });
+};
