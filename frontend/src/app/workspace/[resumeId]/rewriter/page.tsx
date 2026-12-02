@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { BulletRewriteResponse } from "@resume-screening/shared/types";
-import { rewriteBullets } from "@/lib/apiClient";
+import { rewriteBullets, safeErrorMessage } from "@/lib/apiClient";
 import { WorkspacePage } from "@/components/WorkspacePage";
 
 function HighlightedRewrite({ text }: { text: string }) {
@@ -27,7 +27,7 @@ export default function RewriterPage() {
     setBusy(true);
     setError("");
     try { setResult(await rewriteBullets(resumeId, { jobDescription })); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Bullet rewrite failed."); }
+    catch (cause) { setError(safeErrorMessage(cause, "Bullet rewrite failed.")); }
     finally { setBusy(false); }
   }
 

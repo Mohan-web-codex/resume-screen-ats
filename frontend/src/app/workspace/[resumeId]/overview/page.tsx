@@ -22,6 +22,7 @@ import {
   getResume,
   matchRoles,
   rewriteBullets,
+  safeErrorMessage,
   simulateAtsScore,
   suggestRoles,
 } from "@/lib/apiClient";
@@ -46,7 +47,7 @@ function renderTruthLockedBullet(
 }
 
 function displayError(cause: unknown): string {
-  return cause instanceof Error ? cause.message : "The request could not be completed.";
+  return safeErrorMessage(cause, "The request could not be completed.");
 }
 
 export default function OverviewPage() {
@@ -207,7 +208,7 @@ export default function OverviewPage() {
       const result = await autoFillProfile(resumeId, career.profile ?? undefined);
       career.saveProfile(result.profile);
       toast(`Career Profile updated from this resume. ${result.missingFields.length} details remain to review.`, "success");
-      router.push("/profile?wizard=1");
+      router.push("/profile");
     } catch (cause) {
       const message = displayError(cause);
       setError(message);

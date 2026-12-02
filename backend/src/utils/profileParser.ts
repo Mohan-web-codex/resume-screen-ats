@@ -27,6 +27,9 @@ const headings = new Map<string, ResumeSection>([
   ["achievements", "ignored"],
   ["awards", "ignored"],
   ["publications", "ignored"],
+  ["profile", "ignored"],
+  ["resume", "ignored"],
+  ["cv", "ignored"],
 ]);
 
 function cleanLine(line: string): string {
@@ -99,6 +102,10 @@ function parseProjects(lines: string[]): ParsedProfile["projects"] {
   return projects;
 }
 
+function isEducationLine(line: string): boolean {
+  return /\b(?:associate|bachelor|master|doctorate|ph\.?\s?d|degree|diploma|university|college|institute|gpa|cgpa|graduat(?:e|ed|ion)|b\.?\s?(?:a|s|sc|tech|eng|com)|m\.?\s?(?:a|s|sc|tech|eng|com)|mba|bca|mca)\b/iu.test(line);
+}
+
 export function parseResumeProfile(rawText: string): ParsedProfile {
   const lines = rawText.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean);
   const email = rawText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/iu)?.[0] ?? null;
@@ -109,6 +116,7 @@ export function parseResumeProfile(rawText: string): ParsedProfile {
     const digits = line.replace(/\D/gu, "").length;
     return line.length > 1 && digits < 8 && !headings.has(normalizeHeading(line));
   }) ?? null;
+  const name = firstLine?.replace(/(?:[\s|,:–—-]+(?:PROFILE|SUMMARY|RESUME|CV))+\s*$/iu, "").trim() || null;
   const sections: Record<ResumeSection, string[]> = {
     intro: [],
     summary: [],
@@ -145,11 +153,13 @@ export function parseResumeProfile(rawText: string): ParsedProfile {
   const location = lines.find((line) => /,\s*[A-Z]{2}\b/u.test(line) || /\b(remote|hybrid)\b/iu.test(line)) ?? null;
 
   return {
-    contact: { name: firstLine, email, phone, location, links },
+    contact: { name, email, phone, location, links },
     summary,
     skills,
     experience: parseExperience(sections.experience),
     projects: parseProjects(sections.projects),
-    education: sections.education.map((line) => ({ institution: cleanLine(line), qualification: "", dates: "" })),
+    education: sections.education
+      .filter(isEducationLine)
+      .map((line) => ({ institution: cleanLine(line), qualification: "", dates: "" })),
   };
 }

@@ -1,17 +1,18 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useParams } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BriefcaseBusiness, FileCheck2, Layers3, MessageSquareText, ScanEye } from "lucide-react";
 import { RawJsonPanel } from "./RawJsonPanel";
 
 const workspaceLinks = [
-  { label: "Overview", path: "", icon: BriefcaseBusiness },
-  { label: "ATS X-Ray", path: "xray", icon: ScanEye },
-  { label: "Role Matcher & Projects", path: "dream-job", icon: Layers3 },
-  { label: "Bullet Upgrader", path: "rewriter", icon: FileCheck2 },
-  { label: "Stress Interview", path: "interview", icon: MessageSquareText },
+  { label: "Overview & Score", path: "" },
+  { label: "ATS X-Ray", path: "xray" },
+  { label: "Role Matcher", path: "dream-job#role-matcher" },
+  { label: "Bullet Upgrader", path: "rewriter" },
+  { label: "Skills Roadmap", path: "dream-job#skills-roadmap" },
+  { label: "Mock Interview", path: "interview" },
 ];
 
 export function WorkspacePage({
@@ -26,14 +27,32 @@ export function WorkspacePage({
   children: ReactNode;
 }) {
   const { resumeId } = useParams<{ resumeId: string }>();
+  const pathname = usePathname();
+  const [activeHash, setActiveHash] = useState("");
+
+  useEffect(() => {
+    const updateHash = () => setActiveHash(window.location.hash);
+    updateHash();
+    window.addEventListener("hashchange", updateHash);
+    return () => window.removeEventListener("hashchange", updateHash);
+  }, [pathname]);
+
   return (
     <section className="page-shell">
       <nav aria-label="Resume workspace" className="workspace-nav">
-        {workspaceLinks.map(({ label, path, icon: Icon }) => (
-          <Link href={path ? `/workspace/${resumeId}/${path}` : `/workspace/${resumeId}`} key={path}>
-            <Icon aria-hidden="true" size={15} />{label}
+        {workspaceLinks.map(({ label, path }) => {
+          const route = path ? `/workspace/${resumeId}/${path}` : `/workspace/${resumeId}`;
+          const hash = path.includes("#") ? `#${path.split("#")[1]}` : "";
+          const active = path.includes("#")
+            ? pathname === `/workspace/${resumeId}/dream-job` &&
+              (activeHash === hash || (!activeHash && path.includes("role-matcher")))
+            : pathname === route || (path === "" && pathname === `/workspace/${resumeId}`);
+          return (
+          <Link aria-current={active ? "page" : undefined} className={active ? "workspace-nav-active" : ""} href={route} key={path || "overview"}>
+            {label}
           </Link>
-        ))}
+          );
+        })}
       </nav>
       <div className="mb-6">
         <p className="eyebrow">Resume workspace</p>

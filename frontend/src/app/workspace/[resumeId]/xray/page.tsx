@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { ParserXrayResponse } from "@resume-screening/shared/types";
-import { getParserXray } from "@/lib/apiClient";
+import { getParserXray, safeErrorMessage } from "@/lib/apiClient";
 import { WorkspacePage } from "@/components/WorkspacePage";
 import { useAppSettings } from "@/lib/settingsStore";
 
@@ -17,7 +17,7 @@ export default function XrayPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    getParserXray(resumeId).then(setResult).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "ATS X-Ray failed."));
+    getParserXray(resumeId).then(setResult).catch((cause: unknown) => setError(safeErrorMessage(cause, "ATS X-Ray failed.")));
   }, [resumeId]);
 
   return (

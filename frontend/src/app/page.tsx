@@ -8,9 +8,10 @@ import {
   MessageSquareText, ScanEye, ShieldCheck, Sparkles, Target, WandSparkles,
 } from "lucide-react";
 import type { DreamJobResponse, ResumeSummary, RoleMatchResponse } from "@resume-screening/shared/types";
-import { analyzeDreamJob, autoFillProfile, getHealth, getResumes, matchRoles, uploadResume, type HealthResponse } from "@/lib/apiClient";
+import { analyzeDreamJob, autoFillProfile, getResumes, matchRoles, safeErrorMessage, syncCareerProfile, uploadResume } from "@/lib/apiClient";
 import { useCareerProfile } from "@/lib/profileStore";
-import { PICK_RESUME_EVENT, PROFILE_SKIPPED_KEY, setProfileSkipped } from "@/lib/navigation";
+import { PICK_RESUME_EVENT, resolveActiveResumeId } from "@/lib/navigation";
+import { profileCompleteness } from "@/lib/profileCompleteness";
 import { useAppSettings, updateAppSettings } from "@/lib/settingsStore";
 import { useToast } from "@/components/layout/ToastProvider";
 
@@ -31,29 +32,15 @@ const engines = [
 ];
 
 function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : "The request could not be completed.";
-}
-
-function profileCompleteness(profile: NonNullable<ReturnType<typeof useCareerProfile>["profile"]>): number {
-  const values: unknown[] = [
-    profile.personal.fullName, profile.personal.headline, profile.personal.dateOfBirth, profile.personal.gender,
-    profile.personal.email, profile.personal.phone, profile.personal.location, profile.personal.nationality,
-    profile.personal.workAuthorization, profile.personal.languages.length, profile.personal.portfolioUrl,
-    profile.workingStatus.status, profile.workingStatus.currentRole, profile.workingStatus.currentOrganization,
-    profile.workingStatus.totalExperienceYears, profile.workingStatus.noticePeriod, profile.workingStatus.workMode,
-    profile.workingStatus.targetDreamRole, profile.workingStatus.expectedCompensation,
-    profile.summary, profile.skills.length, profile.experience.length, profile.projects.length,
-    profile.education.length, profile.certifications.length, profile.achievements.length,
-  ];
-  return Math.round(values.filter((value) => value !== null && value !== "").length / values.length * 100);
+  return safeErrorMessage(error);
 }
 
 function engineHref(path: string, resumeId?: string): string {
   if (path === "creator") return "/creator";
   if (path === "settings") return "/settings";
-  if (!resumeId) return "/home";
-  if (path === "role") return `/workspace/${resumeId}#role-matcher`;
-  return path === "xray" ? `/workspace/${resumeId}` : `/workspace/${resumeId}/${path}`;
+  if (!resumeId) return "/profile";
+  if (path === "role") return `/workspace/${resumeId}/dream-job`;
+  return `/workspace/${resumeId}/${path}`;
 }
 
 export default function CareerIntelligenceLandingPage() {
@@ -62,14 +49,13 @@ export default function CareerIntelligenceLandingPage() {
   const career = useCareerProfile();
   const settings = useAppSettings();
   const { toast } = useToast();
-  const [health, setHealth] = useState<HealthResponse | null>(null);
   const [resumes, setResumes] = useState<ResumeSummary[]>([]);
   const [matches, setMatches] = useState<RoleMatchResponse | null>(null);
   const [dreamJob, setDreamJob] = useState<DreamJobResponse | null>(null);
   const [visibleRoles, setVisibleRoles] = useState(10);
   const [previewRole, setPreviewRole] = useState("Backend Developer");
-  const [skipped, setSkipped] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState("");
   const [dragOver, setDragOver] = useState(false);
 
@@ -77,35 +63,29 @@ export default function CareerIntelligenceLandingPage() {
     () => resumes.filter((resume) => settings.ownedResumeIds.includes(resume.id)),
     [resumes, settings.ownedResumeIds],
   );
-  const activeResume = ownedResumes[0];
+  const activeResumeId = resolveActiveResumeId(career.profile, settings.ownedResumeIds);
+  const activeResume = ownedResumes.find((resume) => resume.id === activeResumeId) ?? ownedResumes[0];
   const completeness = career.profile ? profileCompleteness(career.profile) : 0;
   const requiredSkills = matches?.roles.find((role) => role.roleTitle === previewRole)?.realtimeRequiredSkills.core.slice(0, 3) ?? [];
 
   useEffect(() => {
     let active = true;
-    const readSkipped = () => {
-      try { setSkipped(localStorage.getItem(PROFILE_SKIPPED_KEY) === "true"); }
-      catch (cause) { console.error("Could not read the profile setup preference.", cause); }
-    };
-    readSkipped();
-    window.addEventListener("storage", readSkipped);
-    window.addEventListener("resumescreen:profile-skipped", readSkipped);
-    const openPicker = () => picker.current?.click();
-    window.addEventListener(PICK_RESUME_EVENT, openPicker);
-    void Promise.allSettled([getHealth(), getResumes()]).then(([healthResult, resumesResult]) => {
+    void getResumes().then((resumesResult) => {
       if (!active) return;
-      if (healthResult.status === "fulfilled") setHealth(healthResult.value);
-      else setError(messageOf(healthResult.reason));
-      if (resumesResult.status === "fulfilled") setResumes(resumesResult.value);
-      else setError(messageOf(resumesResult.reason));
+      setResumes(resumesResult);
+    }).catch((cause: unknown) => {
+      if (active) setError(messageOf(cause));
     });
     return () => {
       active = false;
-      window.removeEventListener("storage", readSkipped);
-      window.removeEventListener("resumescreen:profile-skipped", readSkipped);
-      window.removeEventListener(PICK_RESUME_EVENT, openPicker);
     };
   }, []);
+
+  useEffect(() => {
+    const openPicker = () => autoFillFromLanding();
+    window.addEventListener(PICK_RESUME_EVENT, openPicker);
+    return () => window.removeEventListener(PICK_RESUME_EVENT, openPicker);
+  }, [career.isLocked, career.profile?.id]);
 
   useEffect(() => {
     if (!activeResume) {
@@ -158,9 +138,8 @@ export default function CareerIntelligenceLandingPage() {
       const { resume } = await uploadResume(file);
       const evaluation = await autoFillProfile(resume.id, career.profile ?? undefined);
       career.saveProfile(evaluation.profile);
-      setProfileSkipped(false);
       toast("Resume uploaded and Career Profile filled. Review the missing details.", "success");
-      router.push("/profile?wizard=1");
+      router.push("/profile");
     } catch (cause) {
       const message = messageOf(cause);
       setError(message);
@@ -178,19 +157,51 @@ export default function CareerIntelligenceLandingPage() {
 
   function chooseRole(role: string) {
     updateAppSettings({ defaultDreamRole: role });
-    if (career.profile && !career.isLocked) router.push("/home");
-    else router.push("/profile?mode=manual");
+    if (career.profile && !career.isLocked) {
+      career.saveProfile({ ...career.profile, workingStatus: { ...career.profile.workingStatus, targetDreamRole: role } });
+      router.push(career.isCompleted ? "/home" : "/profile");
+    } else router.push("/profile");
   }
 
-  function skipProfileSetup() {
-    try {
-      setProfileSkipped(true);
-      router.push("/home");
-    } catch (cause) {
-      const message = messageOf(cause);
-      setError(message);
-      toast(message, "error");
+  async function openEngine(path: string) {
+    if (path === "creator" || path === "settings") {
+      router.push(engineHref(path));
+      return;
     }
+    if (!career.isCompleted) {
+      router.push("/profile");
+      return;
+    }
+    let resumeId = resolveActiveResumeId(career.profile, settings.ownedResumeIds);
+    if (!resumeId) {
+      if (!career.profile || career.isLocked) {
+        router.push(career.isLocked ? "/settings" : "/profile");
+        return;
+      }
+      setPreparing(true);
+      toast("Preparing your ATS workspace...", "info");
+      try {
+        const result = await syncCareerProfile(career.profile);
+        career.saveProfile({ ...result.profile, linkedResumeId: result.resumeId });
+        resumeId = result.resumeId;
+      } catch (cause) {
+        const message = messageOf(cause);
+        setError(message);
+        toast(message, "error");
+        return;
+      } finally {
+        setPreparing(false);
+      }
+    }
+    router.push(engineHref(path, resumeId));
+  }
+
+  function autoFillFromLanding() {
+    if (career.profile && career.isLocked) {
+      router.push("/settings");
+      return;
+    }
+    picker.current?.click();
   }
 
   return (
@@ -214,12 +225,11 @@ export default function CareerIntelligenceLandingPage() {
             <h1 className="editorial">Welcome to your<br />career intelligence hub</h1>
             <p>Build a complete, locally secured career profile from your resume or from scratch—then audit ATS traps, shortlist probability, and interview readiness.</p>
             <div className="landing-actions">
-              <button className="button button-primary" disabled={uploading || !health} onClick={() => picker.current?.click()} type="button">
+              <button className="button button-primary" disabled={uploading} onClick={autoFillFromLanding} type="button">
                 {uploading ? <><LoaderCircle className="animate-spin" size={16} /> Uploading…</> : <><FileUp size={16} /> Upload Resume & Auto-Fill Profile</>}
               </button>
-              <Link className="button" href="/profile?mode=manual">Create Profile Manually</Link>
-              {career.profile && <Link className="button button-soft-blue" href="/profile">Open Secured Profile ({career.profile.personal.fullName || "Career Profile"} · {completeness}%)</Link>}
-              <button className="skip-profile-link" onClick={skipProfileSetup} type="button">{skipped ? "Continue to Workspace" : "Skip profile setup for now — Continue to Workspace"} <ArrowRight size={14} /></button>
+              <Link className="button" href="/profile">{career.isCompleted ? "Review Career Profile" : "Create Profile"}</Link>
+              {career.profile && <p className="fine-print">Profile completeness: <span className="tabular-nums">{completeness}%</span></p>}
               {error && <p className="error-note" role="alert">{error}</p>}
               <p className="privacy-note"><ShieldCheck size={15} /> Zero account signup · Stored privately in your browser · Protected with optional PIN lock.</p>
             </div>
@@ -240,10 +250,10 @@ export default function CareerIntelligenceLandingPage() {
 
       <section className="engine-section page-shell" id="engines">
         <div className="engine-intro"><h2>Analyze and upgrade every part of your application</h2><p>Eight precision engines working together on your resume and profile.</p></div>
-        <div className="engine-grid">{engines.map(({ title, description, icon: Icon, path }) => <Link className="engine-card" href={engineHref(path, activeResume?.id)} key={title} onClick={(event) => {
-          if (!activeResume && path !== "creator" && path !== "settings") {
+        <div className="engine-grid">{engines.map(({ title, description, icon: Icon, path }) => <Link className="engine-card" href={engineHref(path, activeResumeId ?? activeResume?.id)} key={title} onClick={(event) => {
+          if (!activeResumeId && path !== "creator" && path !== "settings") {
             event.preventDefault();
-            toast("Upload or sync a resume first to open this tool.", "info");
+            void openEngine(path);
           }
         }}><span className="engine-icon"><Icon size={18} /></span><span><strong>{title}</strong><small>{description}</small></span></Link>)}</div>
       </section>
@@ -251,31 +261,45 @@ export default function CareerIntelligenceLandingPage() {
       <section className="probability-spotlight">
         <div><p className="eyebrow">Transparent role benchmarking</p><h2>Know your real shortlist probability before you apply</h2><p>ATS parsability, canonical skill coverage, and quantified impact help explain what supports a strong application.</p></div>
         <div className="probability-showcase">
-          <div className="flex-row"><strong>{dreamJob?.targetRole || settings.defaultDreamRole || "Backend Developer"}</strong><span className={`pill ${dreamJob?.probabilityBand === "High" ? "pill-green" : "pill-amber"}`}>{dreamJob?.probabilityBand ?? (activeResume ? "Analyzing" : "Sample preview")}</span></div>
-          <p className="tabular-nums">{dreamJob ? `${dreamJob.hiringProbability}%` : "88%"}</p>
-          <div className="progress-track"><div className="progress-fill" style={{ width: `${dreamJob?.hiringProbability ?? 88}%`, background: "#15803d" }} /></div>
-          <small className="fine-print">{dreamJob ? "Calculated from your resume and target-role skills." : "Illustrative 88% preview; your score is calculated after resume analysis."}</small>
+        <div className="flex-row"><strong>{dreamJob?.targetRole || settings.defaultDreamRole || "Target role"}</strong><span className={`pill ${dreamJob?.probabilityBand === "High" ? "pill-green" : "pill-amber"}`}>{dreamJob?.probabilityBand ?? (activeResume ? "Analyzing" : "Ready to analyze")}</span></div>
+        <p className="tabular-nums">{dreamJob ? `${dreamJob.hiringProbability}%` : "—"}</p>
+        <div className="progress-track"><div className="progress-fill" style={{ width: `${dreamJob?.hiringProbability ?? 0}%` }} /></div>
+        <small className="fine-print">{dreamJob ? "Calculated from your resume and target-role skills." : "Upload a resume to calculate a role-specific estimate."}</small>
         </div>
       </section>
 
       <section className="two-feature-section page-shell" id="interview">
-        <article className="card feature-spot-card"><div className="feature-illustration claim-art"><span /><i /><b /></div><h2>Defend every claim before the real interview</h2><p>Get six targeted questions grounded in your experience and project claims.</p><button className="button" onClick={() => activeResume ? router.push(`/workspace/${activeResume.id}/interview`) : toast("Upload or sync a resume first to start the interview audit.", "info")} type="button">Try Stress-Test Interview <ArrowRight size={14} /></button></article>
-        <article className="card feature-spot-card"><div className="feature-illustration skill-art"><span /><i /><b /></div><h2>Learn the exact skills required for your dream role</h2><label className="field-label mt-3">Live role skill preview<select className="field" onChange={(event) => setPreviewRole(event.target.value)} value={previewRole}>{roles.slice(0, 10).map((role) => <option key={role}>{role}</option>)}</select></label><div className="chip-row mt-3">{requiredSkills.length ? requiredSkills.map((skill) => <span className="pill pill-blue" key={skill}>{skill}</span>) : <span className="fine-print">{activeResume ? "No role requirements loaded yet." : "Upload or sync a resume to see live role requirements."}</span>}</div></article>
+        <article className="card feature-spot-card"><p className="feature-label">MOCK INTERVIEW · 6 QUESTIONS</p><h2>Defend every claim before the real interview</h2><p>Get targeted questions grounded in your experience and project claims.</p><button className="button" onClick={() => void openEngine("interview")} type="button">Try Stress-Test Interview <ArrowRight size={14} /></button></article>
+        <article className="card feature-spot-card"><p className="feature-label">ROLE READINESS · SKILL COVERAGE</p><h2>Learn the exact skills required for your dream role</h2><label className="field-label mt-3">Role skill preview<select className="field" onChange={(event) => setPreviewRole(event.target.value)} value={previewRole}>{roles.slice(0, 10).map((role) => <option key={role}>{role}</option>)}</select></label><div className="chip-row mt-3">{requiredSkills.length ? requiredSkills.map((skill) => <span className="pill pill-blue" key={skill}>{skill}</span>) : <span className="fine-print">{activeResume ? "No role requirements loaded yet." : "Upload a resume to see role requirements."}</span>}</div></article>
       </section>
 
       <section className="audience-section">
-        <div className="audience-inner"><div><h2>Who is ResumeScreen for?</h2><p>Anyone navigating their next career milestone.</p><div className="audience-list"><div>Students & Freshers building an ATS-clean profile from scratch <ArrowRight size={14} /></div><div>Engineers & Analysts switching into AI, ML, or Cloud roles <ArrowRight size={14} /></div><div>Experienced candidates fixing hidden PDF/DOCX parser traps <ArrowRight size={14} /></div></div></div><div className="audience-art"><span /><i /><b /><em /></div></div>
+        <div className="audience-inner"><div><h2>For the next step in your career</h2><p>Make your experience easier to parse, assess, and defend.</p><div className="audience-list"><div>Build an ATS-ready profile from a resume or from scratch <ArrowRight size={14} /></div><div>Benchmark your skills against a target role <ArrowRight size={14} /></div><div>Prepare evidence for recruiter and interview questions <ArrowRight size={14} /></div></div></div></div>
       </section>
 
-      <section className="bottom-cta"><h2>Complete your secured career<br />profile and launch your workspace</h2><Link className="button button-primary" href={career.profile ? "/home" : "/profile?mode=manual"}>{career.profile ? "Continue to Home" : "Create Profile"} <ArrowRight size={14} /></Link><div className="cta-blocks"><span /><span /><span /><i /><b /></div></section>
-      <footer className="site-footer"><div><Link className="brand footer-brand" href="/"><span className="brand-mark"><FileCheck2 size={18} /></span>ResumeScreen</Link><p>Local-first ATS & career intelligence.</p></div><div><strong>Profile Builder</strong><Link href="/profile">Auto-Fill from Resume</Link><Link href="/profile?mode=manual">Manual Setup</Link></div><div><strong>Resume Creator</strong><Link href="/creator">Certificate OCR</Link><Link href="/creator">ATS PDF / DOCX Export</Link></div><div><strong>Recent Activity</strong><Link href="/activity">Saved Resumes</Link><Link href="/activity">Role Benchmarks</Link></div><div><strong>Settings</strong><Link href="/settings">PIN Security</Link><Link href="/settings">Browser Data Controls</Link></div></footer>
+      <section className="bottom-cta"><h2>Build a profile that’s ready for your next role</h2><Link className="button button-primary" href="/profile">{career.isCompleted ? "Review Career Profile" : "Create Profile"} <ArrowRight size={14} /></Link></section>
+      <footer className="site-footer"><div><Link className="brand footer-brand" href="/"><span className="brand-mark"><FileCheck2 size={18} /></span>ResumeScreen</Link><p>Local-first ATS &amp; career intelligence.</p></div><div><strong>Profile Builder</strong><Link href="/profile">Auto-Fill from Resume</Link><Link href="/profile">Manual Setup</Link></div><div><strong>Resume Creator</strong><Link href="/creator">Certificate OCR</Link><Link href="/creator">ATS PDF / DOCX Export</Link></div><div><strong>Recent Activity</strong><Link href="/activity">Saved Resumes</Link><Link href="/activity">Role Benchmarks</Link></div><div><strong>Settings</strong><Link href="/settings">Security &amp; Privacy</Link><Link href="/settings">Browser Data Controls</Link></div></footer>
     </main>
   );
 }
 
 function CareerIllustration() {
-  return <div aria-hidden="true" className="career-illustration">
-    <div className="illustration-sheet"><div className="illus-avatar" /><span className="illus-line line-long" /><span className="illus-line" /><span className="illus-line line-short" /><div className="illus-cards"><i /><i /></div></div>
-    <div className="illustration-float"><span /><b /><i /></div><div className="illustration-person person-left"><i /><b /></div><div className="illustration-person person-right"><i /><b /></div>
-  </div>;
+  return <section aria-label="ResumeScreen workspace preview" className="hero-product-preview">
+    <header className="preview-toolbar"><strong>RESUMESCREEN</strong><span>CAREER PROFILE</span></header>
+    <div className="preview-score-card">
+      <div className="preview-score-rail" />
+      <div><small>ATS READINESS</small><strong>—</strong><span>Upload a resume to begin</span></div>
+      <div className="preview-score-ring">—</div>
+    </div>
+    <div className="preview-metrics">
+      <div><small>PARSABILITY</small><strong>Awaiting file</strong></div>
+      <div><small>ROLE MATCH</small><strong>Choose a target</strong></div>
+      <div><small>PROFILE</small><strong>Build step by step</strong></div>
+    </div>
+    <div className="preview-document">
+      <span>RESUME ANALYSIS</span>
+      <i /><i /><i /><i />
+      <small>Parser X-Ray · Skill coverage · Recruiter scan</small>
+    </div>
+  </section>;
 }

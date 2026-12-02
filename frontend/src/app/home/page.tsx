@@ -10,10 +10,11 @@ import {
 import type { DreamJobResponse, ParserXrayResponse, ResumeSummary, RoleMatchResponse } from "@resume-screening/shared/types";
 import {
   analyzeDreamJob, autoFillProfile, getHealth, getParserXray, getResumes, matchRoles,
-  uploadResume, type HealthResponse,
+  safeErrorMessage, syncCareerProfile, uploadResume, type HealthResponse,
 } from "@/lib/apiClient";
 import { useCareerProfile } from "@/lib/profileStore";
-import { PICK_RESUME_EVENT, setProfileSkipped } from "@/lib/navigation";
+import { PICK_RESUME_EVENT, resolveActiveResumeId } from "@/lib/navigation";
+import { profileCompleteness } from "@/lib/profileCompleteness";
 import { useAppSettings } from "@/lib/settingsStore";
 import { useToast } from "@/components/layout/ToastProvider";
 import { ActivityRowSkeleton, ProfileCardSkeleton, ScoreCardSkeleton } from "@/components/layout/Skeletons";
@@ -26,21 +27,7 @@ const scoreBars = [
 ] as const;
 
 function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : "The request could not be completed.";
-}
-
-function profileCompleteness(profile: NonNullable<ReturnType<typeof useCareerProfile>["profile"]>): number {
-  const values: unknown[] = [
-    profile.personal.fullName, profile.personal.headline, profile.personal.dateOfBirth, profile.personal.gender,
-    profile.personal.email, profile.personal.phone, profile.personal.location, profile.personal.nationality,
-    profile.personal.workAuthorization, profile.personal.languages.length, profile.personal.portfolioUrl,
-    profile.workingStatus.status, profile.workingStatus.currentRole, profile.workingStatus.currentOrganization,
-    profile.workingStatus.totalExperienceYears, profile.workingStatus.noticePeriod, profile.workingStatus.workMode,
-    profile.workingStatus.targetDreamRole, profile.workingStatus.expectedCompensation,
-    profile.summary, profile.skills.length, profile.experience.length, profile.projects.length,
-    profile.education.length, profile.certifications.length, profile.achievements.length,
-  ];
-  return Math.round(values.filter((value) => value !== null && value !== "").length / values.length * 100);
+  return safeErrorMessage(error);
 }
 
 function formatUpdatedAt(value: string): string {
@@ -68,7 +55,8 @@ export default function ActiveHomeDashboardPage() {
     () => resumes.filter((resume) => settings.ownedResumeIds.includes(resume.id)),
     [resumes, settings.ownedResumeIds],
   );
-  const activeResume = ownedResumes[0];
+  const activeResumeId = resolveActiveResumeId(career.profile, settings.ownedResumeIds);
+  const activeResume = ownedResumes.find((resume) => resume.id === activeResumeId) ?? ownedResumes[0];
   const completeness = career.profile ? profileCompleteness(career.profile) : 0;
   const initials = career.profile?.personal.fullName.trim().split(/\s+/u).map((part) => part[0]).slice(0, 2).join("").toUpperCase() || "CP";
 
@@ -144,11 +132,10 @@ export default function ActiveHomeDashboardPage() {
     try {
       const { resume } = await uploadResume(file);
       const evaluation = await autoFillProfile(resume.id, career.profile ?? undefined);
-      career.saveProfile(evaluation.profile);
+      career.saveProfile({ ...evaluation.profile, linkedResumeId: resume.id });
       setResumes((current) => [resume, ...current.filter((item) => item.id !== resume.id)]);
-      setProfileSkipped(false);
       toast("Resume uploaded and Career Profile filled. Review the missing details.", "success");
-      router.push("/profile?wizard=1");
+      router.push("/profile");
     } catch (cause) {
       const message = messageOf(cause);
       setError(message);
@@ -171,6 +158,32 @@ export default function ActiveHomeDashboardPage() {
     void uploadFile(file);
   }
 
+  async function openWorkspace(path: string) {
+    let resumeId = resolveActiveResumeId(career.profile, settings.ownedResumeIds);
+    if (!resumeId) {
+      if (!career.profile || career.isLocked) {
+        toast(career.isLocked ? "Unlock your career profile in Settings first." : "Create your career profile to prepare an ATS workspace.", "info");
+        router.push(career.isLocked ? "/settings" : "/profile");
+        return;
+      }
+      setBusy(true);
+      toast("Preparing your ATS workspace...", "info");
+      try {
+        const result = await syncCareerProfile(career.profile);
+        career.saveProfile({ ...result.profile, linkedResumeId: result.resumeId });
+        resumeId = result.resumeId;
+      } catch (cause) {
+        const message = messageOf(cause);
+        setError(message);
+        toast(message, "error");
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+    router.push(`/workspace/${resumeId}${path}`);
+  }
+
   const categories = xray?.scoreBreakdown.categories ?? [];
   const claimsAvailable = Boolean(activeResume);
 
@@ -190,20 +203,12 @@ export default function ActiveHomeDashboardPage() {
             <div className="progress-track mt-2"><div className="progress-fill" style={{ width: `${completeness}%`, background: "#15803d" }} /></div>
             <Link className="button mt-5 w-full" href="/profile">Edit Career Profile <ArrowRight size={15} /></Link>
             <div className="pin-status"><ShieldCheck size={16} /> {career.pinEnabled ? "SHA-256 PIN Active" : "Stored in this browser"}</div>
-          </> : career.isLocked ? <div className="guest-workspace-card">
-            <span className="guest-avatar"><LockKeyhole size={24} /></span>
+          </> : career.isLocked ? <div className="profile-summary-locked">
+            <span className="profile-lock-icon"><LockKeyhole size={24} /></span>
             <p className="eyebrow">Secured profile</p><h1>Your Career Profile is locked</h1>
             <p>Unlock it to see profile details and use resume auto-fill.</p>
-            <Link className="button button-primary w-full" href="/profile">Unlock Career Profile <ArrowRight size={15} /></Link>
-          </div> : <div className="guest-workspace-card">
-            <span className="guest-avatar">GS</span>
-            <p className="eyebrow">Guest Workspace Mode</p><h1>Welcome to your workspace</h1>
-            <p>Your profile is optional. Complete it whenever you’re ready to personalize role matching and resume auto-fill.</p>
-            <div className="guest-completeness"><span>Profile Setup</span><strong>0%</strong></div>
-            <div className="progress-track"><div className="progress-fill" style={{ width: "0%" }} /></div>
-            <Link className="button button-primary w-full" href="/profile?mode=manual">Complete Career Profile <ArrowRight size={15} /></Link>
-            <small>Guest mode works without a profile or account.</small>
-          </div>}
+            <Link className="button button-primary w-full" href="/settings">Open Security &amp; Privacy <ArrowRight size={15} /></Link>
+          </div> : null}
         </aside>
 
         <div className="dashboard-main" id="upload">
@@ -246,7 +251,7 @@ export default function ActiveHomeDashboardPage() {
                 </div>;
               })}
             </div>}
-            <Link className="button button-primary dashboard-open-link" href={`/workspace/${activeResume.id}`}>Open Full Analyzer & Upgrader <ArrowRight size={16} /></Link>
+            <button className="button button-primary dashboard-open-link" onClick={() => void openWorkspace("")} type="button">Open Full Analyzer &amp; Upgrader <ArrowRight size={16} /></button>
           </section> : <section className="card dashboard-latest empty-state">
             <p className="eyebrow">Your first analysis</p><h2>Upload a resume to see its ATS score and role fit.</h2>
             <p className="muted-copy">You can also start with an ATS-clean resume in Resume Creator.</p>
@@ -278,12 +283,12 @@ export default function ActiveHomeDashboardPage() {
             </div>
             <h3>Missing Trending Skills</h3>
             <div className="chip-row">{(dreamJob?.missingTrendingSkills ?? []).slice(0, 5).map((skill) => <span className="pill pill-amber" key={skill}>{skill}</span>)}</div>
-            <Link className="text-link mt-4" href={activeResume ? `/workspace/${activeResume.id}/dream-job` : "/profile?mode=manual"}>Generate 5-Day Micro-Projects <ArrowRight size={14} /></Link>
+            <button className="text-link mt-4" onClick={() => void openWorkspace("/dream-job")} type="button">Generate 5-Day Micro-Projects <ArrowRight size={14} /></button>
           </section>
           <section className="card interview-audit" id="interview">
             <div className="icon-heading"><MessageSquareText size={20} /><h2>Interview Readiness Audit</h2></div>
             <p>{claimsAvailable ? "Six claim-targeted questions can be generated from this resume." : "Upload or sync a resume to audit the claims you’ll need to defend."}</p>
-            <Link aria-disabled={!activeResume} className={`button w-full ${activeResume ? "" : "button-disabled"}`} href={activeResume ? `/workspace/${activeResume.id}/interview` : "/home#upload"} onClick={(event) => { if (!activeResume) { event.preventDefault(); toast("Upload or sync a resume first to start the interview audit.", "info"); } }}>Start Stress-Test Interview</Link>
+            <button className="button button-primary w-full" disabled={busy} onClick={() => void openWorkspace("/interview")} type="button">Start Stress-Test Interview</button>
           </section>
         </aside>
       </div>

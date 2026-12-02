@@ -1,14 +1,7 @@
-export const PICK_RESUME_EVENT = "resumescreen:pick-resume";
-export const PROFILE_SKIPPED_EVENT = "resumescreen:profile-skipped";
-export const PROFILE_SKIPPED_KEY = "resumescreen_profile_skipped";
+import type { UserCareerProfile } from "@resume-screening/shared/types";
 
-export function setProfileSkipped(skipped: boolean): void {
-  try {
-    if (skipped) localStorage.setItem(PROFILE_SKIPPED_KEY, "true");
-    else localStorage.removeItem(PROFILE_SKIPPED_KEY);
-    window.dispatchEvent(new Event(PROFILE_SKIPPED_EVENT));
-  } catch (error) {
-    console.error("Could not save the profile setup preference.", error);
-    throw new Error("Your browser could not save this preference.");
-  }
+export const PICK_RESUME_EVENT = "resumescreen:pick-resume";
+
+export function resolveActiveResumeId(profile: UserCareerProfile | null, ownedResumeIds: string[]): string | null {
+  return profile?.linkedResumeId || ownedResumeIds[0] || null;
 }

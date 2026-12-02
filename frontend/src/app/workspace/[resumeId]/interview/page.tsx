@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { ClipboardCheck, LoaderCircle, MessageSquareText, Sparkles } from "lucide-react";
 import type { SkillProjectsResponse, StressInterviewEvaluation, StressInterviewStartResponse } from "@resume-screening/shared/types";
 import {
-  analyzeDreamJob, evaluateStressInterview, generateSkillProjects, getResume, getSkillProjects, startStressInterview,
+  analyzeDreamJob, evaluateStressInterview, generateSkillProjects, getResume, getSkillProjects, safeErrorMessage, startStressInterview,
 } from "@/lib/apiClient";
 import { WorkspacePage } from "@/components/WorkspacePage";
 import { useToast } from "@/components/layout/ToastProvider";
@@ -32,7 +32,7 @@ export default function InterviewPage() {
         setTargetRole(resume.selectedDreamJob ?? "");
         setProjects(savedProjects);
       })
-      .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : "Could not load projects for this resume."); });
+      .catch((cause: unknown) => { if (active) setError(safeErrorMessage(cause, "Could not load projects for this resume.")); });
     try {
       const saved: unknown = JSON.parse(localStorage.getItem(`resumescreen-project-checks-${resumeId}`) ?? "[]");
       if (Array.isArray(saved)) setCompletedMilestones(saved.filter((item): item is string => typeof item === "string"));
@@ -53,7 +53,7 @@ export default function InterviewPage() {
       setProjects(result);
       toast("Scoped micro-projects generated and saved.", "success");
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "Project generation failed.";
+      const message = safeErrorMessage(cause, "Project generation failed.");
       setError(message); toast(message, "error");
     } finally { setBusy(""); }
   }
@@ -73,7 +73,7 @@ export default function InterviewPage() {
       setSession(next); setAnswers({});
       toast("Six claim-targeted questions are ready.", "success");
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "Could not start the interview.";
+      const message = safeErrorMessage(cause, "Could not start the interview.");
       setError(message); toast(message, "error");
     } finally { setBusy(""); }
   }
@@ -88,7 +88,7 @@ export default function InterviewPage() {
       });
       setEvaluation(result); toast("Interview answers evaluated.", "success");
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "Interview evaluation failed.";
+      const message = safeErrorMessage(cause, "Interview evaluation failed.");
       setError(message); toast(message, "error");
     } finally { setBusy(""); }
   }
@@ -120,7 +120,7 @@ export default function InterviewPage() {
             <button className="mt-3 text-xs font-semibold text-indigo-700" onClick={() => {
               void navigator.clipboard.writeText(project.draftBullet)
                 .then(() => toast("Draft bullet copied.", "success"))
-                .catch((cause: unknown) => toast(cause instanceof Error ? cause.message : "Could not access clipboard.", "error"));
+                .catch((cause: unknown) => toast(safeErrorMessage(cause, "Could not access clipboard."), "error"));
             }} type="button">Copy Draft Bullet</button>
           </article>)}
           {!projects?.projects.length && <p className="mt-4 rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-500">Your saved micro-projects will appear here. Generate a role gap first or use the button above.</p>}

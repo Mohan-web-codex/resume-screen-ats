@@ -2,127 +2,120 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import {
-  Activity, BriefcaseBusiness, FileCheck2, FileText, Home, Layers3,
-  Menu, MessageSquareText, PenTool, Search, Settings2, ShieldCheck, X,
-} from "lucide-react";
-import { getResumes } from "@/lib/apiClient";
+import { useEffect, useState } from "react";
+import { FileText, Menu, Settings2, X } from "lucide-react";
+import { safeErrorMessage, syncCareerProfile } from "@/lib/apiClient";
 import { useAppSettings } from "@/lib/settingsStore";
 import { useCareerProfile } from "@/lib/profileStore";
-import { PICK_RESUME_EVENT, PROFILE_SKIPPED_EVENT, PROFILE_SKIPPED_KEY } from "@/lib/navigation";
+import { PICK_RESUME_EVENT, resolveActiveResumeId } from "@/lib/navigation";
+import { profileCompleteness } from "@/lib/profileCompleteness";
 import { useToast } from "./ToastProvider";
 
 export function TopNavBar() {
   const pathname = usePathname();
   const router = useRouter();
   const settings = useAppSettings();
-  const profile = useCareerProfile();
+  const career = useCareerProfile();
   const { toast } = useToast();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [latestResumeId, setLatestResumeId] = useState("");
-  const [profileSkipped, setProfileSkipped] = useState(false);
+  const [preparing, setPreparing] = useState(false);
 
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    const readSkipped = () => {
-      try { setProfileSkipped(localStorage.getItem(PROFILE_SKIPPED_KEY) === "true"); }
-      catch (error) { console.error("Could not read the profile setup preference.", error); }
-    };
-    readSkipped();
-    window.addEventListener(PROFILE_SKIPPED_EVENT, readSkipped);
-    window.addEventListener("storage", readSkipped);
-    return () => {
-      window.removeEventListener(PROFILE_SKIPPED_EVENT, readSkipped);
-      window.removeEventListener("storage", readSkipped);
-    };
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenuOpen(false);
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    if (settings.ownedResumeIds.length) {
-      void getResumes().then((items) => {
-        const owned = items.filter((item) => settings.ownedResumeIds.includes(item.id));
-        if (active) setLatestResumeId(owned[0]?.id ?? "");
-      }).catch(() => { if (active) setLatestResumeId(""); });
-    } else {
-      setLatestResumeId("");
-    }
-    return () => { active = false; };
-  }, [settings.ownedResumeIds]);
-
+  const onboarding = pathname === "/profile" && !career.isCompleted;
+  const landing = pathname === "/";
+  const showWorkspaceNav = career.isCompleted && Boolean(career.profile) && !landing;
   const routeResumeId = pathname.match(/^\/workspace\/([^/]+)/u)?.[1];
-  const activeResumeId = routeResumeId ?? latestResumeId;
-  const completeness = useMemo(() => {
-    if (!profile.profile) return null;
-    const value = profile.profile;
-    const checks = [
-      value.personal.fullName, value.personal.email, value.personal.phone, value.personal.location,
-      value.workingStatus.status, value.workingStatus.targetDreamRole, value.summary,
-      value.skills.length, value.experience.length || value.projects.length, value.education.length,
-    ];
-    return Math.round(checks.filter(Boolean).length / checks.length * 100);
-  }, [profile.profile]);
-
-  const features = [
-    { name: "ATS X-Ray", href: activeResumeId ? `/workspace/${activeResumeId}` : undefined, icon: Search, active: pathname.startsWith("/workspace/") && !pathname.includes("/dream-job") && !pathname.includes("/interview") },
-    { name: "Role Matcher", href: activeResumeId ? `/workspace/${activeResumeId}#role-matcher` : undefined, icon: BriefcaseBusiness, active: pathname.includes("#role-matcher") },
-    { name: "Bullet Upgrader", href: activeResumeId ? `/workspace/${activeResumeId}#bullet-rewriter` : undefined, icon: FileCheck2, active: pathname.includes("/rewriter") },
-    { name: "Skills & Projects", href: activeResumeId ? `/workspace/${activeResumeId}/dream-job` : undefined, icon: Layers3, active: pathname.includes("/dream-job") },
-    { name: "Mock Interview", href: activeResumeId ? `/workspace/${activeResumeId}/interview` : undefined, icon: MessageSquareText, active: pathname.includes("/interview") },
-    { name: "Resume Creator", href: "/creator", icon: PenTool, active: pathname.startsWith("/creator") },
-  ];
-  const showHomeLink = pathname !== "/";
-  const isLanding = pathname === "/";
+  const activeResumeId = routeResumeId || resolveActiveResumeId(career.profile, settings.ownedResumeIds);
+  const completeness = career.profile ? profileCompleteness(career.profile) : 0;
 
   function openResumePicker() {
-    if (pathname === "/" || pathname === "/home") {
+    if (pathname === "/" || pathname === "/home" || pathname === "/profile") {
       window.dispatchEvent(new Event(PICK_RESUME_EVENT));
     } else {
       router.push("/home?upload=1");
     }
   }
 
-  function requireResume() {
+  async function openWorkspace(path = "") {
     setMenuOpen(false);
-    toast("Upload or sync a resume first to open this tool.", "info");
+    if (activeResumeId) {
+      router.push(`/workspace/${activeResumeId}${path}`);
+      return;
+    }
+    if (!career.profile || career.isLocked) {
+      toast(career.isLocked ? "Unlock your career profile in Settings first." : "Create your career profile to prepare an ATS workspace.", "info");
+      router.push(career.isLocked ? "/settings" : "/profile");
+      return;
+    }
+
+    setPreparing(true);
+    toast("Preparing your ATS workspace...", "info");
+    try {
+      const result = await syncCareerProfile(career.profile);
+      career.saveProfile({ ...result.profile, linkedResumeId: result.resumeId });
+      router.push(`/workspace/${result.resumeId}${path}`);
+    } catch (cause) {
+      const message = safeErrorMessage(cause);
+      toast(message, "error");
+    } finally {
+      setPreparing(false);
+    }
+  }
+
+  function workspaceAction(label: string, href: string, active: boolean, path: string) {
+    const className = `top-nav-link ${active ? "top-nav-link-active" : ""}`;
+    if (!activeResumeId) {
+      return <button aria-current={active ? "page" : undefined} className={className} disabled={preparing} key={label} onClick={() => void openWorkspace(path)} type="button">{preparing ? "Preparing..." : label}</button>;
+    }
+    return <Link aria-current={active ? "page" : undefined} className={className} href={href} key={label} onClick={() => setMenuOpen(false)}>{label}</Link>;
   }
 
   return (
-    <header className={`top-nav ${isLanding ? "landing-nav" : ""}`}>
+    <header className={`top-nav ${landing ? "landing-nav" : ""} ${onboarding ? "onboarding-nav" : ""}`}>
       <div className="top-nav-inner">
-        <Link aria-label="ResumeScreen home" className="brand" href="/">
-          <span className="brand-mark"><FileText size={20} /></span><span>ResumeScreen</span>
+        <Link aria-label="ResumeScreen" className="brand" href="/">
+          <span className="brand-mark"><FileText size={19} /></span><span>ResumeScreen</span>
         </Link>
-        <button aria-controls="primary-navigation" aria-expanded={menuOpen} aria-label={menuOpen ? "Close navigation" : "Open navigation"} className="mobile-menu-toggle" onClick={() => setMenuOpen((open) => !open)} type="button">
-          {menuOpen ? <X size={19} /> : <Menu size={19} />}
-        </button>
-        <nav aria-label="Main navigation" className={`top-nav-links ${menuOpen ? "nav-open" : ""}`} id="primary-navigation">
-          {showHomeLink && <Link aria-current={pathname === "/home" ? "page" : undefined} className={`top-nav-link ${pathname === "/home" ? "top-nav-link-active" : ""}`} href="/home" onClick={() => setMenuOpen(false)}><Home aria-hidden="true" size={16} /><span>Home</span></Link>}
-          {features.map(({ name, href, icon: Icon, active }) => href
-            ? <Link aria-current={active ? "page" : undefined} className={`top-nav-link ${active ? "top-nav-link-active" : ""}`} href={href} key={name} onClick={() => setMenuOpen(false)}><Icon aria-hidden="true" size={16} /><span>{name}</span></Link>
-            : <button aria-disabled="true" className="top-nav-link top-nav-link-disabled" key={name} onClick={requireResume} type="button"><Icon aria-hidden="true" size={16} /><span>{name}</span></button>)}
-          <div className="mobile-extra-links">
-            <Link href="/activity" onClick={() => setMenuOpen(false)}><Activity size={16} /> Activity</Link>
-            <Link href="/settings" onClick={() => setMenuOpen(false)}><Settings2 size={16} /> Settings</Link>
+
+        {showWorkspaceNav && (
+          <>
+            <button aria-controls="primary-navigation" aria-expanded={menuOpen} aria-label={menuOpen ? "Close navigation" : "Open navigation"} className="mobile-menu-toggle" onClick={() => setMenuOpen((open) => !open)} type="button">
+              {menuOpen ? <X size={19} /> : <Menu size={19} />}
+            </button>
+            <nav aria-label="Main navigation" className={`top-nav-links ${menuOpen ? "nav-open" : ""}`} id="primary-navigation">
+              <Link aria-current={pathname === "/home" ? "page" : undefined} className={`top-nav-link ${pathname === "/home" ? "top-nav-link-active" : ""}`} href="/home" onClick={() => setMenuOpen(false)}>Dashboard</Link>
+              {workspaceAction("ATS Analyzer", activeResumeId ? `/workspace/${activeResumeId}` : "", pathname.startsWith("/workspace/") && !pathname.includes("/dream-job") && !pathname.includes("/interview"), "")}
+              <Link aria-current={pathname.startsWith("/creator") ? "page" : undefined} className={`top-nav-link ${pathname.startsWith("/creator") ? "top-nav-link-active" : ""}`} href="/creator" onClick={() => setMenuOpen(false)}>Resume Creator</Link>
+              {workspaceAction("Skills & Interview", activeResumeId ? `/workspace/${activeResumeId}/dream-job` : "", pathname.includes("/dream-job") || pathname.includes("/interview"), "/dream-job")}
+              <Link aria-current={pathname === "/activity" ? "page" : undefined} className={`top-nav-link ${pathname === "/activity" ? "top-nav-link-active" : ""}`} href="/activity" onClick={() => setMenuOpen(false)}>Activity</Link>
+            </nav>
+            <div className="top-nav-actions">
+              <Link aria-label={`Career profile, ${completeness}% complete`} className="profile-status" href="/profile">
+                <span>{career.profile?.personal.fullName.trim() || "Profile"} · {completeness}%</span>
+              </Link>
+              <Link aria-label="Settings" className="settings-nav-button" href="/settings"><Settings2 size={18} /></Link>
+              <button className="button button-primary nav-primary" disabled={preparing} onClick={openResumePicker} type="button">{preparing ? "Preparing..." : "+ Upload"}</button>
+            </div>
+          </>
+        )}
+
+        {!showWorkspaceNav && (
+          <div className="top-nav-actions">
+            {landing && <Link className="button button-primary nav-create-profile" href="/profile">Create Profile</Link>}
+            {landing && <button className="button" onClick={openResumePicker} type="button">Auto-Fill from Resume</button>}
           </div>
-        </nav>
-        <div className="top-nav-actions">
-          {isLanding ? <>
-            <button className="button nav-upload" onClick={openResumePicker} type="button">Upload Resume</button>
-            <Link className="button button-primary nav-create-profile" href="/profile?mode=manual">Create Profile</Link>
-            {(profile.profile || profileSkipped) && <Link className="button button-primary nav-primary" href="/home">Continue to Home <span aria-hidden="true">→</span></Link>}
-          </> : <>
-            {profile.profile && <Link className="profile-status" href="/profile">
-              <ShieldCheck size={16} />
-              <span>{profile.isLocked ? "Career Profile · Locked" : profile.profile.personal.fullName || "Career Profile"}{!profile.isLocked && completeness !== null ? ` · ${completeness}%` : ""}</span>
-            </Link>}
-            <button className="button button-primary nav-primary" onClick={openResumePicker} type="button">Upload Resume</button>
-          </>}
-        </div>
+        )}
       </div>
     </header>
   );

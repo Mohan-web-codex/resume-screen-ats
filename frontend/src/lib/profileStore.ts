@@ -10,23 +10,32 @@ let profileIsLocked = true;
 
 export interface CareerProfileState {
   profile: UserCareerProfile | null;
+  isCompleted: boolean;
   loaded: boolean;
   pinEnabled: boolean;
   isLocked: boolean;
 }
 
+interface StoredCareerProfile extends UserCareerProfile {
+  isCompleted?: boolean;
+}
+
 function readState(): CareerProfileState {
   let profile: UserCareerProfile | null = null;
+  let isCompleted = false;
   try {
     const value: unknown = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? "null");
     if (typeof value === "object" && value !== null && "personal" in value && "workingStatus" in value) {
-      profile = value as UserCareerProfile;
+      const stored = value as StoredCareerProfile;
+      const { isCompleted: completionMarker, ...profileData } = stored;
+      profile = profileData;
+      isCompleted = completionMarker === true;
     }
   } catch (error) {
     console.error("Could not load the saved career profile.", error);
   }
   const pinEnabled = Boolean(localStorage.getItem(PIN_HASH_KEY));
-  return { profile, loaded: true, pinEnabled, isLocked: pinEnabled && profileIsLocked };
+  return { profile, isCompleted, loaded: true, pinEnabled, isLocked: pinEnabled && profileIsLocked };
 }
 
 function publishProfileChange(): void {
@@ -39,9 +48,10 @@ export async function hashProfilePin(pin: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export function saveLocalProfile(profile: UserCareerProfile): void {
+export function saveLocalProfile(profile: UserCareerProfile, isCompleted: boolean): void {
   try {
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+    const stored: StoredCareerProfile = { ...profile, isCompleted };
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(stored));
     publishProfileChange();
   } catch (error) {
     console.error("Could not save the career profile locally.", error);
@@ -56,6 +66,7 @@ export function getStoredProfilePinHash(): string | null {
 export function useCareerProfile() {
   const [state, setState] = useState<CareerProfileState>({
     profile: null,
+    isCompleted: false,
     loaded: false,
     pinEnabled: false,
     isLocked: false,
@@ -81,9 +92,10 @@ export function useCareerProfile() {
     };
   }, []);
 
-  const saveProfile = useCallback((profile: UserCareerProfile) => {
-    saveLocalProfile(profile);
-    setState((current) => ({ ...current, profile, loaded: true, isLocked: false }));
+  const saveProfile = useCallback((profile: UserCareerProfile, completed?: boolean) => {
+    const isCompleted = completed ?? readState().isCompleted;
+    saveLocalProfile(profile, isCompleted);
+    setState((current) => ({ ...current, profile, isCompleted, loaded: true, isLocked: false }));
   }, []);
 
   const setPin = useCallback(async (pin: string) => {
@@ -122,7 +134,7 @@ export function useCareerProfile() {
     localStorage.removeItem(PIN_HASH_KEY);
     profileIsLocked = true;
     publishProfileChange();
-    setState({ profile: null, loaded: true, pinEnabled: false, isLocked: false });
+    setState({ profile: null, isCompleted: false, loaded: true, pinEnabled: false, isLocked: false });
   }, []);
 
   return { ...state, saveProfile, setPin, unlock, lock, disablePin, wipeProfile };

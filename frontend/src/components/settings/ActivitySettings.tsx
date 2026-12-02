@@ -15,6 +15,7 @@ import { useAppSettings, updateAppSettings, removeOwnedResumeId } from "@/lib/se
 import { useCareerProfile } from "@/lib/profileStore";
 import { useToast } from "@/components/layout/ToastProvider";
 import { ActivityRowSkeleton } from "@/components/layout/Skeletons";
+import { ProfileSecuritySettings } from "./ProfileSecuritySettings";
 
 type ActivityFilter = "all" | "pdf" | "docx" | "image" | "creator";
 
@@ -111,6 +112,10 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
     try {
       await deleteResume(id);
       removeOwnedResumeId(id);
+      if (career.profile?.linkedResumeId === id) {
+        const nextResumeId = settings.ownedResumeIds.find((resumeId) => resumeId !== id) ?? null;
+        career.saveProfile({ ...career.profile, linkedResumeId: nextResumeId });
+      }
       setResumes((current) => current.filter((resume) => resume.id !== id));
       toast("Resume and associated analysis deleted.", "success");
     } catch (cause) { const message = messageOf(cause); setError(message); toast(message, "error"); }
@@ -226,10 +231,10 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
           <div className="privacy-actions">
             <button className="button w-full" disabled={busy === "export"} onClick={() => void exportAllData()} type="button">{busy === "export" ? <LoaderCircle className="animate-spin" size={15} /> : <Download size={15} />}Export All Data (.json)</button>
             <button className="button button-danger w-full" disabled={busy === "delete-all"} onClick={() => void deleteAllOwned()} type="button">{busy === "delete-all" ? <LoaderCircle className="animate-spin" size={15} /> : <Trash2 size={15} />}Delete All My Resumes from Server</button>
-            <Link className="button w-full" href="/profile"><ShieldCheck size={15} />Profile PIN & Local Data</Link>
           </div>
         </section>
       </div>
+      {mode === "settings" && <div className="settings-security-section"><ProfileSecuritySettings /></div>}
       <p className="fine-print mt-5">Owned resumes: {owned.length}. The app does not create accounts or sync history between browsers.</p>
     </main>
   );

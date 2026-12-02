@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import type { RecruiterScanResponse } from "@resume-screening/shared/types";
-import { getRecruiterScan } from "@/lib/apiClient";
+import { getRecruiterScan, safeErrorMessage } from "@/lib/apiClient";
 import { WorkspacePage } from "@/components/WorkspacePage";
 
 const scoreLabels: { key: keyof Pick<RecruiterScanResponse, "topThirdAnchorScore" | "fPatternScannabilityScore">; label: string }[] = [
@@ -21,7 +21,7 @@ export default function ScanPage() {
     setBusy(true);
     setError("");
     try { setResult(await getRecruiterScan(resumeId)); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "The scan failed."); }
+    catch (cause) { setError(safeErrorMessage(cause, "The scan failed.")); }
     finally { setBusy(false); }
   }
 

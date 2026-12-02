@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { DreamJobResponse, RoleMatchResponse, RoleSuggestionResponse, SkillProjectsResponse } from "@resume-screening/shared/types";
-import { analyzeDreamJob, generateSkillProjects, getResume, getSkillProjects, matchRoles, suggestRoles } from "@/lib/apiClient";
+import { analyzeDreamJob, generateSkillProjects, getResume, getSkillProjects, matchRoles, safeErrorMessage, suggestRoles } from "@/lib/apiClient";
 import { WorkspacePage } from "@/components/WorkspacePage";
 import { useToast } from "@/components/layout/ToastProvider";
 import { useAppSettings } from "@/lib/settingsStore";
@@ -33,7 +33,7 @@ export default function DreamJobPage() {
         setTargetRole(resume.selectedDreamJob || settings.defaultDreamRole);
         setProjects(savedProjects);
       })
-      .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : "Could not load roadmap data."); });
+      .catch((cause: unknown) => { if (active) setError(safeErrorMessage(cause, "Could not load roadmap data.")); });
     return () => { active = false; };
   }, [resumeId, settings.defaultDreamRole]);
 
@@ -58,14 +58,14 @@ export default function DreamJobPage() {
     setBusy(action);
     setError("");
     try { apply(await operation()); toast(action === "projects" ? "Micro-projects generated and saved." : "Analysis updated.", "success"); }
-    catch (cause) { const message = cause instanceof Error ? cause.message : "The request failed."; setError(message); toast(message, "error"); }
+    catch (cause) { const message = safeErrorMessage(cause, "The request failed."); setError(message); toast(message, "error"); }
     finally { setBusy(""); }
   }
 
   return (
     <WorkspacePage title="Dream Job & Projects" description="Explore suitable roles, save a target role, and plan concrete ways to close skill gaps." data={data}>
       {error && <p className="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5">
+      <section className="rounded-2xl border border-slate-200 bg-white p-5" id="role-matcher">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div><h2 className="font-semibold text-slate-900">Role matcher</h2><p className="mt-1 text-sm text-slate-500">Find five roles based on skills in this resume.</p></div>
           <button className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50" disabled={Boolean(busy)} onClick={() => void run("match", () => matchRoles(resumeId), setRoles)} type="button">{busy === "match" ? "Matching…" : "Run Role Matcher"}</button>
@@ -107,7 +107,7 @@ export default function DreamJobPage() {
         </article>}
       </section>
 
-      {projects && <section className="mt-5 grid gap-4 lg:grid-cols-2">
+      {projects && <section className="mt-5 grid gap-4 lg:grid-cols-2" id="skills-roadmap">
         {projects.projects.map((project) => <article className="rounded-2xl border border-slate-200 bg-white p-5" key={project.id}>
           <div className="flex flex-wrap items-start justify-between gap-2"><h2 className="font-semibold text-slate-900">{project.title}</h2><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">{project.durationDays} days</span></div>
           <p className="mt-2 text-sm text-slate-600">{project.objective}</p>
@@ -118,7 +118,7 @@ export default function DreamJobPage() {
           <p className="mt-4 text-sm text-slate-700"><strong>Deliverables:</strong> {project.deliverables.join(" · ")}</p>
           <blockquote className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">{project.draftBullet}</blockquote>
           <button className="mt-3 rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-indigo-50" onClick={() => {
-            void navigator.clipboard.writeText(project.draftBullet).then(() => toast("Draft bullet copied.", "success")).catch((cause: unknown) => toast(cause instanceof Error ? cause.message : "Could not access clipboard.", "error"));
+            void navigator.clipboard.writeText(project.draftBullet).then(() => toast("Draft bullet copied.", "success")).catch((cause: unknown) => toast(safeErrorMessage(cause, "Could not access clipboard."), "error"));
           }} type="button">Copy Draft Bullet</button>
         </article>)}
       </section>}

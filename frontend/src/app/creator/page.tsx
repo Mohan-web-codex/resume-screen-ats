@@ -8,7 +8,6 @@ import { evaluateCareerProfile, exportCreatedResume, safeErrorMessage, saveAndAn
 import { useCareerProfile } from "@/lib/profileStore";
 import { useAppSettings } from "@/lib/settingsStore";
 import { useToast } from "@/components/layout/ToastProvider";
-import { setProfileSkipped } from "@/lib/navigation";
 
 const cardClass = "rounded-xl border border-slate-200 bg-white p-4";
 const fieldClass = "mt-1 min-h-10 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
@@ -438,8 +437,6 @@ export default function ResumeCreatorPage() {
       updatedAt: new Date().toISOString(),
     };
     career.saveProfile(profile);
-    try { setProfileSkipped(false); }
-    catch (cause) { setError(safeErrorMessage(cause, "The profile was saved, but workspace preferences could not be updated.")); }
     setNotice("Creator details saved to your local Career Profile. Identity and work-preference details were preserved.");
     toast("Creator edits saved to the Career Profile in this browser.", "success");
   }
@@ -535,7 +532,7 @@ export default function ResumeCreatorPage() {
 
         <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)]">
           <section aria-label="Resume details builder" className={`creator-mobile-pane creator-editor-pane grid gap-3 ${mobilePane === "preview" ? "mobile-pane-hidden" : ""}`}>
-            <Section defaultOpen title="1. Personal & Contact Details">
+            <Section defaultOpen title="Personal & Contact Details">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Full name" onChange={(value) => setPersonal("fullName", value)} value={draft.personal.fullName} />
                 <Field label="Headline / target role" onChange={(value) => setPersonal("headline", value)} value={draft.personal.headline} />
@@ -546,12 +543,12 @@ export default function ResumeCreatorPage() {
               </div>
             </Section>
 
-            <Section description="Keep the summary specific to experience and skills you can support." title="2. Professional Summary">
+            <Section description="Keep the summary specific to experience and skills you can support." title="Professional Summary">
               <TextArea label="Summary" onChange={(value) => setDraft((current) => ({ ...current, summary: value }))} rows={5} value={draft.summary} />
               <div><ActionButton onClick={suggestSummary}><Plus className="h-3.5 w-3.5" /> Draft Summary from My Details</ActionButton></div>
             </Section>
 
-            <Section description="Group related skills; click a chip to remove it." title="3. Technical & Domain Skills">
+            <Section description="Group related skills; click a chip to remove it." title="Technical & Domain Skills">
               {draft.skills.map((group, index) => <div className="rounded-xl border border-slate-200 p-3" key={index}>
                 <div className="flex items-end gap-2"><Field label="Category" onChange={(category) => setDraft((current) => ({ ...current, skills: current.skills.map((item, itemIndex) => itemIndex === index ? { ...item, category } : item) }))} value={group.category} /><ActionButton onClick={() => setDraft((current) => ({ ...current, skills: current.skills.filter((_item, itemIndex) => itemIndex !== index) }))} variant="danger"><Trash2 className="h-3.5 w-3.5" /></ActionButton></div>
                 <div className="mt-3"><TagEditor label="Skills" onChange={(items) => setDraft((current) => ({ ...current, skills: current.skills.map((item, itemIndex) => itemIndex === index ? { ...item, items } : item) }))} items={group.items} placeholder="TypeScript, PostgreSQL…" /></div>
@@ -559,7 +556,7 @@ export default function ResumeCreatorPage() {
               <div><ActionButton onClick={addSkillCategory}><Plus className="h-3.5 w-3.5" /> Add skill category</ActionButton></div>
             </Section>
 
-            <Section description="Add internships and roles; use arrows to change their order." title="4. Work Experience & Internships">
+            <Section description="Add internships and roles; use arrows to change their order." title="Work Experience & Internships">
               {draft.experience.map((item, index) => <EditorCard key={item.id} onRemove={() => setDraft((current) => ({ ...current, experience: current.experience.filter((entry) => entry.id !== item.id) }))}>
                 <div className="mb-3 flex gap-2"><ActionButton disabled={index === 0} onClick={() => reorderExperience(index, -1)}><ArrowUp className="h-3.5 w-3.5" /> Earlier</ActionButton><ActionButton disabled={index === draft.experience.length - 1} onClick={() => reorderExperience(index, 1)}><ArrowDown className="h-3.5 w-3.5" /> Later</ActionButton></div>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -574,7 +571,7 @@ export default function ResumeCreatorPage() {
               <div><ActionButton onClick={() => setDraft((current) => ({ ...current, experience: [...current.experience, { id: id(), role: "", organization: "", location: "", startDate: "", endDate: "", current: false, bullets: [""] }] }))}><Plus className="h-3.5 w-3.5" /> Add experience / internship</ActionButton></div>
             </Section>
 
-            <Section description="Capture personal, academic, and professional projects." title="5. Projects">
+            <Section description="Capture personal, academic, and professional projects." title="Projects">
               {draft.projects.map((item, index) => <EditorCard key={item.id} onRemove={() => setDraft((current) => ({ ...current, projects: current.projects.filter((entry) => entry.id !== item.id) }))}>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Project name" onChange={(name) => updateProject(index, { name })} value={item.name} />
@@ -587,7 +584,7 @@ export default function ResumeCreatorPage() {
               <div><ActionButton onClick={() => setDraft((current) => ({ ...current, projects: [...current.projects, { id: id(), name: "", role: "", techStack: [], link: "", bullets: [""] }] }))}><Plus className="h-3.5 w-3.5" /> Add project</ActionButton></div>
             </Section>
 
-            <Section description="Degrees, diplomas, and relevant coursework." title="6. Education">
+            <Section description="Degrees, diplomas, and relevant coursework." title="Education">
               {draft.education.map((item, index) => <EditorCard key={item.id} onRemove={() => setDraft((current) => ({ ...current, education: current.education.filter((entry) => entry.id !== item.id) }))}>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Degree / qualification" onChange={(degree) => updateEducation(index, { degree })} value={item.degree} />
@@ -601,7 +598,7 @@ export default function ResumeCreatorPage() {
               <div><ActionButton onClick={() => setDraft((current) => ({ ...current, education: [...current.education, { id: id(), degree: "", institution: "", location: "", startDate: "", endDate: "", score: "", coursework: [] }] }))}><Plus className="h-3.5 w-3.5" /> Add education</ActionButton></div>
             </Section>
 
-            <Section description="Include relevant credentials, short courses, and training." title="7. Certifications & Courses">
+            <Section description="Include relevant credentials, short courses, and training." title="Certifications & Courses">
               {draft.certifications.map((item) => <EditorCard key={item.id} onRemove={() => setDraft((current) => ({ ...current, certifications: current.certifications.filter((entry) => entry.id !== item.id) }))}>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Certification / course" onChange={(name) => setDraft((current) => ({ ...current, certifications: current.certifications.map((entry) => entry.id === item.id ? { ...entry, name } : entry) }))} value={item.name} />
@@ -613,7 +610,7 @@ export default function ResumeCreatorPage() {
               <div><ActionButton onClick={() => setDraft((current) => ({ ...current, certifications: [...current.certifications, { id: id(), name: "", issuer: "", date: "", credentialId: "" }] }))}><Plus className="h-3.5 w-3.5" /> Add certification or course</ActionButton></div>
             </Section>
 
-            <Section description="Record wins big and small: hackathons, awards, publications, and milestones." title="8. Achievements, Hackathons & Awards">
+            <Section description="Record wins big and small: hackathons, awards, publications, and milestones." title="Achievements, Hackathons & Awards">
               {draft.achievements.map((item) => <EditorCard key={item.id} onRemove={() => setDraft((current) => ({ ...current, achievements: current.achievements.filter((entry) => entry.id !== item.id) }))}>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Title" onChange={(title) => setDraft((current) => ({ ...current, achievements: current.achievements.map((entry) => entry.id === item.id ? { ...entry, title } : entry) }))} value={item.title} />
@@ -626,7 +623,7 @@ export default function ResumeCreatorPage() {
               <div><ActionButton onClick={() => setDraft((current) => ({ ...current, achievements: [...current.achievements, { id: id(), title: "", organizer: "", date: "", category: "other", description: "" }] }))}><Plus className="h-3.5 w-3.5" /> Add achievement</ActionButton></div>
             </Section>
 
-            <Section description="Leadership, volunteering, clubs, and community contributions." title="9. Leadership, Volunteering & Activities">
+            <Section description="Leadership, volunteering, clubs, and community contributions." title="Leadership, Volunteering & Activities">
               {draft.activities.map((item) => <EditorCard key={item.id} onRemove={() => setDraft((current) => ({ ...current, activities: current.activities.filter((entry) => entry.id !== item.id) }))}>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Role" onChange={(role) => setDraft((current) => ({ ...current, activities: current.activities.map((entry) => entry.id === item.id ? { ...entry, role } : entry) }))} value={item.role} />
