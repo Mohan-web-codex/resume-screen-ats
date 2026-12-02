@@ -87,7 +87,7 @@ export default function DreamJobPage() {
         <div className="mt-4 grid gap-3">
           <div className="relative">
             <input autoComplete="off" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm" onChange={(event) => { setTargetRole(event.target.value); setShowSuggestions(true); }} onFocus={() => setShowSuggestions(Boolean(targetRole))} placeholder="Target role (e.g. Backend Developer)" value={targetRole} />
-            {showSuggestions && suggestions.length > 0 && <ul className="absolute z-10 mt-1 max-h-48 w-full overflow-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg">{suggestions.map((suggestion) => <li key={suggestion.title}><button className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-indigo-50" onClick={() => { setTargetRole(suggestion.title); setSuggestions([]); setShowSuggestions(false); }} type="button">{suggestion.title}</button></li>)}</ul>}
+            {showSuggestions && suggestions.length > 0 && <ul className="absolute z-10 mt-1 max-h-48 w-full overflow-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm">{suggestions.map((suggestion) => <li key={suggestion.title}><button className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-indigo-50" onClick={() => { setTargetRole(suggestion.title); setSuggestions([]); setShowSuggestions(false); }} type="button">{suggestion.title}</button></li>)}</ul>}
           </div>
           <textarea className="min-h-32 rounded-xl border border-slate-300 px-4 py-3 text-sm" onChange={(event) => setJobDescription(event.target.value)} placeholder="Optional job description to identify role-specific skills" value={jobDescription} />
           <div className="flex flex-wrap gap-3">

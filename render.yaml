@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: resume-screen-ats-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build --workspace backend
+    startCommand: npm run start --workspace backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "5101"
+      - key: SUPABASE_STORAGE_BUCKET
+        value: resumes
+      - key: GEMINI_MODEL
+        value: gemini-4-hydrogen
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: FRONTEND_URL
+        sync: false

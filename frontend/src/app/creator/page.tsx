@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Download, FileImage, FileText, LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
 import type { ResumeDraft, ScanAutofillResponse, UserCareerProfile } from "@resume-screening/shared/types";
-import { evaluateCareerProfile, exportCreatedResume, saveAndAnalyzeResume, scanCreatorImage, scanCreatorUrl } from "@/lib/apiClient";
+import { evaluateCareerProfile, exportCreatedResume, safeErrorMessage, saveAndAnalyzeResume, scanCreatorImage, scanCreatorUrl } from "@/lib/apiClient";
 import { useCareerProfile } from "@/lib/profileStore";
 import { useAppSettings } from "@/lib/settingsStore";
 import { useToast } from "@/components/layout/ToastProvider";
 import { setProfileSkipped } from "@/lib/navigation";
 
 const cardClass = "rounded-xl border border-slate-200 bg-white p-4";
-const fieldClass = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
+const fieldClass = "mt-1 min-h-10 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
 
 function createEmptyDraft(): ResumeDraft {
   return {
@@ -161,7 +161,7 @@ function ActionButton({
     : variant === "danger"
       ? "bg-rose-50 text-rose-700 hover:bg-rose-100"
       : "bg-slate-100 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700";
-  return <button className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${styles}`} disabled={disabled} onClick={onClick} type={type}>{children}</button>;
+  return <button className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${styles}`} disabled={disabled} onClick={onClick} type={type}>{children}</button>;
 }
 
 function TagEditor({ label, items, onChange, placeholder }: { label: string; items: string[]; onChange: (items: string[]) => void; placeholder: string }) {
@@ -214,6 +214,7 @@ export default function ResumeCreatorPage() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [mobilePane, setMobilePane] = useState<"edit" | "preview">("edit");
 
   useEffect(() => {
     try {
@@ -223,7 +224,7 @@ export default function ResumeCreatorPage() {
         if (isResumeDraft(parsed)) setDraft(parsed);
       }
     } catch (cause) {
-      setError(cause instanceof Error ? `Saved draft could not be loaded: ${cause.message}` : "Saved draft could not be loaded.");
+      setError(`Saved draft could not be loaded: ${safeErrorMessage(cause, "Invalid saved draft.")}`);
     } finally {
       setLoaded(true);
     }
@@ -315,7 +316,7 @@ export default function ResumeCreatorPage() {
     try {
       setImageResult(await scanCreatorImage(file));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Image scan failed.");
+      setError(safeErrorMessage(cause, "Image scan failed."));
     } finally {
       setBusy("");
     }
@@ -328,7 +329,7 @@ export default function ResumeCreatorPage() {
     try {
       setUrlResult(await scanCreatorUrl(portfolioUrl));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Portfolio scan failed.");
+      setError(safeErrorMessage(cause, "Portfolio scan failed."));
     } finally {
       setBusy("");
     }
@@ -342,8 +343,9 @@ export default function ResumeCreatorPage() {
       downloadBlob(blob, `${draft.personal.fullName.trim().replace(/\s+/gu, "-") || "resume"}.${format}`);
       toast(`Your ${format.toUpperCase()} export is ready.`, "success");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Resume export failed.");
-      toast(cause instanceof Error ? cause.message : "Resume export failed.", "error");
+      const message = safeErrorMessage(cause, "Resume export failed.");
+      setError(message);
+      toast(message, "error");
     } finally {
       setBusy("");
     }
@@ -357,7 +359,7 @@ export default function ResumeCreatorPage() {
       toast("Resume saved and analyzed.", "success");
       window.location.assign(`/workspace/${result.resume.id}`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Resume could not be saved and analyzed.");
+      setError(safeErrorMessage(cause, "Resume could not be saved and analyzed."));
     } finally { setBusy(""); }
   }
 
@@ -392,7 +394,7 @@ export default function ResumeCreatorPage() {
       setNotice("Career profile details synced into the creator draft. Review them before export.");
       toast("Career profile synced into the draft.", "success");
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "Career profile could not be synced.";
+      const message = safeErrorMessage(cause, "Career profile could not be synced.");
       setError(message); toast(message, "error");
     } finally { setBusy(""); }
   }
@@ -437,7 +439,7 @@ export default function ResumeCreatorPage() {
     };
     career.saveProfile(profile);
     try { setProfileSkipped(false); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "The profile was saved, but workspace preferences could not be updated."); }
+    catch (cause) { setError(safeErrorMessage(cause, "The profile was saved, but workspace preferences could not be updated.")); }
     setNotice("Creator details saved to your local Career Profile. Identity and work-preference details were preserved.");
     toast("Creator edits saved to the Career Profile in this browser.", "success");
   }
@@ -489,11 +491,11 @@ export default function ResumeCreatorPage() {
           </div>
         </header>
 
-        <section className="mt-6 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-4">
+        <section className="mt-6 rounded-xl border border-slate-200 bg-white p-4">
           <h2 className="font-semibold text-indigo-950">Auto-fill tools</h2>
           <p className="mt-1 text-xs text-indigo-900/70">Scan a certificate, award, resume image, or your personal website. Review detected values and merge only what you want.</p>
           <div className="mt-4 grid gap-4 xl:grid-cols-2">
-            <article className="rounded-xl border border-indigo-100 bg-white p-4 xl:col-span-2">
+            <article className="rounded-xl border border-slate-200 bg-white p-4 xl:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><p className="font-semibold text-slate-900">Career Profile</p><p className="mt-1 text-xs text-slate-500">{career.profile && !career.isLocked ? `Ready to sync ${career.profile.personal.fullName || "your profile"} into this draft.` : career.isLocked ? "Unlock your PIN-protected profile to use it here." : "Create or auto-fill a profile to bring its details into the draft."}</p></div>
                 <div className="flex flex-wrap gap-2">
@@ -502,7 +504,7 @@ export default function ResumeCreatorPage() {
                 </div>
               </div>
             </article>
-            <article className="rounded-xl border border-indigo-100 bg-white p-4">
+            <article className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="flex items-center gap-2 font-semibold text-slate-900"><FileImage className="h-4 w-4 text-indigo-600" /> Scan image / certificate</div>
               <label className="mt-3 block text-xs text-slate-600">PDF, DOCX, PNG, JPG, JPEG, or WEBP · maximum 5 MB
                 <input accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg,image/webp" className="mt-2 block w-full rounded-lg border border-slate-300 p-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-indigo-700" disabled={Boolean(busy)} onChange={(event) => void submitImage(event.target.files?.[0])} type="file" />
@@ -510,7 +512,7 @@ export default function ResumeCreatorPage() {
               {busy === "image" && <p className="mt-3 flex items-center gap-2 text-xs text-indigo-700"><LoaderCircle className="h-4 w-4 animate-spin" /> Reading document text…</p>}
               {imageResult && <ScanResult result={imageResult} onMerge={() => mergeScan(imageResult)} showJson={settings.showDeveloperJson} />}
             </article>
-            <article className="rounded-xl border border-indigo-100 bg-white p-4">
+            <article className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="flex items-center gap-2 font-semibold text-slate-900"><FileText className="h-4 w-4 text-indigo-600" /> Scan portfolio / personal website</div>
               <form className="mt-3 flex flex-col gap-2 sm:flex-row" onSubmit={(event) => { event.preventDefault(); void submitUrl(); }}>
                 <input className={`${fieldClass} mt-0 min-w-0 flex-1`} onChange={(event) => setPortfolioUrl(event.target.value)} placeholder="https://your-personal-site.example" type="url" value={portfolioUrl} />
@@ -526,8 +528,13 @@ export default function ResumeCreatorPage() {
         {error && <p className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>}
         {notice && <p className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{notice}</p>}
 
+        <div aria-label="Resume creator view" className="creator-view-toggle" role="tablist">
+          <button aria-selected={mobilePane === "edit"} className={mobilePane === "edit" ? "selected" : ""} onClick={() => setMobilePane("edit")} role="tab" type="button">Edit Sections</button>
+          <button aria-selected={mobilePane === "preview"} className={mobilePane === "preview" ? "selected" : ""} onClick={() => setMobilePane("preview")} role="tab" type="button">Live Paper Preview</button>
+        </div>
+
         <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)]">
-          <section aria-label="Resume details builder" className="grid gap-3">
+          <section aria-label="Resume details builder" className={`creator-mobile-pane creator-editor-pane grid gap-3 ${mobilePane === "preview" ? "mobile-pane-hidden" : ""}`}>
             <Section defaultOpen title="1. Personal & Contact Details">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Full name" onChange={(value) => setPersonal("fullName", value)} value={draft.personal.fullName} />
@@ -632,12 +639,12 @@ export default function ResumeCreatorPage() {
             </Section>
           </section>
 
-          <aside className="xl:sticky xl:top-5">
+          <aside className={`creator-mobile-pane creator-preview-pane xl:sticky xl:top-5 ${mobilePane === "edit" ? "mobile-pane-hidden" : ""}`}>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <div><h2 className="font-semibold text-slate-900">Live ATS preview</h2><p className="text-xs text-slate-500">Single column · standard section headings · updates as you type</p></div>
               <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">ATS-clean layout</span>
             </div>
-            <article className={`creator-paper creator-paper-${settings.preferredPageSize} max-h-[calc(100vh-190px)] min-h-[480px] overflow-y-auto rounded-lg border border-slate-200 bg-white p-7 shadow-lg sm:p-10`}>
+            <article className={`creator-paper creator-paper-${settings.preferredPageSize} max-h-[calc(100vh-190px)] min-h-[480px] overflow-y-auto rounded-lg border border-slate-200 bg-white p-7 sm:p-10`}>
               <div className="border-b border-slate-300 pb-3 text-center">
                 <h2 className="break-words text-2xl font-bold uppercase tracking-wide text-slate-900">{sectionName || "Your Name"}</h2>
                 {draft.personal.headline && <p className="mt-1 text-sm font-semibold text-slate-700">{draft.personal.headline}</p>}

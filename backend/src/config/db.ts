@@ -1,7 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { env } from "./env.js";
 import type { ResumeRecord } from "../../../shared/types/resume.types.js";
@@ -23,7 +22,7 @@ export interface CareerProfileVaultRecord {
   updatedAt: string;
 }
 
-const dataDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.local-data");
+const dataDirectory = path.resolve(process.cwd(), ".local-data");
 const databaseFile = path.join(dataDirectory, "database.json");
 const filesDirectory = path.join(dataDirectory, "files");
 const profilesFile = path.join(dataDirectory, "profiles.json");

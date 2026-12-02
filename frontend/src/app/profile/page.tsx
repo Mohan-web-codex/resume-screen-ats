@@ -12,11 +12,12 @@ import type {
 } from "@resume-screening/shared/types";
 import {
   autoFillProfile, deleteProfileVault, enrichProfileFromFile, evaluateCareerProfile, loadProfileVault,
-  saveProfileVault, syncCareerProfile, uploadResume,
+  safeErrorMessage, saveProfileVault, syncCareerProfile, uploadResume,
 } from "@/lib/apiClient";
 import { getStoredProfilePinHash, useCareerProfile } from "@/lib/profileStore";
 import { setProfileSkipped } from "@/lib/navigation";
 import { useToast } from "@/components/layout/ToastProvider";
+import { ProfileCardSkeleton } from "@/components/layout/Skeletons";
 
 function emptyProfile(): UserCareerProfile {
   return {
@@ -28,7 +29,7 @@ function emptyProfile(): UserCareerProfile {
 }
 
 function displayError(error: unknown): string {
-  return error instanceof Error ? error.message : "The request could not be completed.";
+  return safeErrorMessage(error);
 }
 
 function hasProfileContent(profile: UserCareerProfile): boolean {
@@ -301,7 +302,7 @@ export default function CareerProfilePage() {
     career.saveProfile(fresh);
   }
 
-  if (!career.loaded) return <main className="page-narrow"><p className="muted-copy">Loading your local profile…</p></main>;
+  if (!career.loaded) return <main aria-label="Career profile loading" className="page-narrow"><div className="card"><ProfileCardSkeleton /></div></main>;
   if (career.pinEnabled && career.isLocked) {
     return <main className="page-narrow">
       <section className="card lock-screen">

@@ -33,17 +33,79 @@ export interface HealthResponse {
   executionMode?: "ai" | "heuristic";
 }
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5101/api";
+const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:5101/api").replace(/\/+$/u, "");
 const responseCache = new Map<string, { expiresAt: number; value: unknown }>();
 const inFlightGets = new Map<string, { promise: Promise<unknown>; controller: AbortController }>();
 
 function requestHeaders(init?: RequestInit): Headers {
   const headers = new Headers(init?.headers);
   if (typeof window !== "undefined") {
-    const key = sessionStorage.getItem("byokGeminiKey");
+    const key = window.sessionStorage.getItem("byokGeminiKey");
     if (key) headers.set("x-gemini-api-key", key);
   }
   return headers;
+}
+
+function timeoutForPath(path: string): number {
+  return /\/(?:upload|enrich-from-file|from-resume|scan-image|scan-url|match|dream-job|generate|rewrite|start|evaluate|simulate-score|sync-to-resume|save-and-analyze|export)(?:\/|$)/u.test(path)
+    ? 30_000
+    : 15_000;
+}
+
+function safeHttpMessage(message: string, status: number): string {
+  if ([502, 503, 504].includes(status)) {
+    return "The backend may be waking from sleep. Please retry in a moment.";
+  }
+  if (status >= 500) return "The service could not complete this request. Please retry in a moment.";
+  const firstLine = message.split(/\r?\n/u, 1)[0]?.trim() ?? "";
+  if (!firstLine || /(?:node_modules|internal\/| at \S+\s*\(|[A-Z]:\\|file:\/\/|\/(?:app|home|Users|workspace|tmp|var|etc|opt|root)\/|(?:localhost|127\.0\.0\.1)(?::\d+)?)/iu.test(firstLine)) {
+    return `The request could not be completed (HTTP ${status}).`;
+  }
+  const safeMessage = firstLine.replace(/https?:\/\/[^\s"'<>]+/giu, "the service");
+  return safeMessage.length <= 180 ? safeMessage : `The request could not be completed (HTTP ${status}).`;
+}
+
+export function safeErrorMessage(error: unknown, fallback = "The request could not be completed."): string {
+  if (!(error instanceof Error)) return fallback;
+  const message = error.message.split(/\r?\n/u, 1)[0]?.trim() ?? "";
+  if (!message || /(?:node_modules|internal\/| at \S+\s*\(|[A-Z]:\\|file:\/\/|\/(?:app|home|Users|workspace|tmp|var|etc|opt|root)\/|(?:localhost|127\.0\.0\.1)(?::\d+)?|https?:\/\/)/iu.test(message)) return fallback;
+  return message.length <= 180 ? message : fallback;
+}
+
+class ApiResponseError extends Error {}
+
+async function fetchApi<T>(path: string, init: RequestInit | undefined, consume: (response: Response) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  const signal = init?.signal;
+  let timedOut = false;
+  let receivedResponse = false;
+  const forwardAbort = () => controller.abort();
+  if (signal?.aborted) controller.abort();
+  else signal?.addEventListener("abort", forwardAbort, { once: true });
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutForPath(path));
+  try {
+    const response = await fetch(`${apiBaseUrl}${path}`, {
+      ...init,
+      headers: requestHeaders(init),
+      signal: controller.signal,
+    });
+    receivedResponse = true;
+    return await consume(response);
+  } catch (error) {
+    if (timedOut) {
+      throw new Error("The backend is taking longer than expected, possibly waking from sleep. Please retry in a moment.");
+    }
+    if (signal?.aborted) throw new Error("The request was cancelled.");
+    if (error instanceof ApiResponseError) throw error;
+    if (receivedResponse) throw new Error("The backend returned an invalid response. Please retry in a moment.");
+    throw new Error("The backend may be waking from sleep or temporarily unavailable. Please retry in a moment.");
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", forwardAbort);
+  }
 }
 
 function cacheDuration(path: string): number {
@@ -65,24 +127,25 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
 
   const controller = new AbortController();
   const operation = (async () => {
-    const response = await fetch(`${apiBaseUrl}${path}`, {
-      ...init,
-      headers: requestHeaders(init),
-      signal: init?.signal ?? controller.signal,
-    });
-    if (!response.ok) {
-      let message = `Request failed with HTTP ${response.status}.`;
-      try {
-        const body: unknown = await response.json();
-        if (typeof body === "object" && body !== null && "error" in body && typeof body.error === "string") {
-          message = body.error;
+    const result = await fetchApi(path, { ...init, signal: init?.signal ?? controller.signal }, async (response) => {
+      if (!response.ok) {
+        let message = `Request failed with HTTP ${response.status}.`;
+        try {
+          const body: unknown = await response.json();
+          if (typeof body === "object" && body !== null && "error" in body && typeof body.error === "string") {
+            message = body.error;
+          }
+        } catch {
+          // Keep the HTTP status when the server does not return JSON.
         }
-      } catch {
-        // Keep the HTTP status as the surfaced error when no JSON body is available.
+        throw new ApiResponseError(safeHttpMessage(message, response.status));
       }
-      throw new Error(message);
-    }
-    const result = await response.json() as T;
+      try {
+        return await response.json() as T;
+      } catch {
+        throw new Error("The backend returned an invalid response.");
+      }
+    });
     if (cacheMs) responseCache.set(path, { expiresAt: Date.now() + cacheMs, value: result });
     if (method !== "GET") {
       responseCache.clear();
@@ -137,24 +200,25 @@ export function scanCreatorUrl(url: string): Promise<ScanAutofillResponse> {
 }
 
 export async function exportCreatedResume(draft: ResumeDraft, format: "pdf" | "docx"): Promise<Blob> {
-  const response = await fetch(`${apiBaseUrl}/creator/export`, {
+  return fetchApi("/creator/export", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ draft, format } satisfies CreatorExportRequest),
-  });
-  if (!response.ok) {
-    let message = `Resume export failed with HTTP ${response.status}.`;
-    try {
-      const body: unknown = await response.json();
-      if (typeof body === "object" && body !== null && "error" in body && typeof body.error === "string") message = body.error;
-    } catch {
-      // Use the HTTP status when the server does not return JSON.
+  }, async (response) => {
+    if (!response.ok) {
+      let message = `Resume export failed with HTTP ${response.status}.`;
+      try {
+        const body: unknown = await response.json();
+        if (typeof body === "object" && body !== null && "error" in body && typeof body.error === "string") message = body.error;
+      } catch {
+        // Keep the HTTP status when the server does not return JSON.
+      }
+      throw new ApiResponseError(safeHttpMessage(message, response.status));
     }
-    throw new Error(message);
-  }
-  const blob = await response.blob();
-  if (!blob.size) throw new Error("Resume export returned an empty file.");
-  return blob;
+    const blob = await response.blob();
+    if (!blob.size) throw new Error("Resume export returned an empty file.");
+    return blob;
+  });
 }
 
 export function saveAndAnalyzeResume(draft: ResumeDraft): Promise<CreatorSaveResponse> {
@@ -294,9 +358,10 @@ export function deleteProfileVault(profileId: string, pinHash?: string): Promise
 }
 
 export async function downloadResumeFile(resumeId: string): Promise<Blob> {
-  const response = await fetch(`${apiBaseUrl}/resumes/${encodeURIComponent(resumeId)}/file`, {
-    headers: requestHeaders(),
+  return fetchApi(`/resumes/${encodeURIComponent(resumeId)}/file`, undefined, async (response) => {
+    if (!response.ok) {
+      throw new ApiResponseError(safeHttpMessage(`Resume download failed with HTTP ${response.status}.`, response.status));
+    }
+    return response.blob();
   });
-  if (!response.ok) throw new Error(`Resume download failed with HTTP ${response.status}.`);
-  return response.blob();
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import {
   ArrowRight, BriefcaseBusiness, FileCheck2, FileUp, LoaderCircle,
   MessageSquareText, ScanEye, ShieldCheck, Sparkles, Target, WandSparkles,
@@ -71,6 +71,7 @@ export default function CareerIntelligenceLandingPage() {
   const [skipped, setSkipped] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
+  const [dragOver, setDragOver] = useState(false);
 
   const ownedResumes = useMemo(
     () => resumes.filter((resume) => settings.ownedResumeIds.includes(resume.id)),
@@ -133,6 +134,10 @@ export default function CareerIntelligenceLandingPage() {
   async function handleUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
+    await uploadFile(file);
+  }
+
+  async function uploadFile(file: File | undefined) {
     if (!file) return;
     if (!/\.(?:pdf|docx|png|jpe?g|webp)$/iu.test(file.name)) {
       setError("Choose a PDF, DOCX, PNG, JPG, JPEG, or WEBP file.");
@@ -165,6 +170,12 @@ export default function CareerIntelligenceLandingPage() {
     }
   }
 
+  function onDrop(event: DragEvent<HTMLElement>) {
+    event.preventDefault();
+    setDragOver(false);
+    void uploadFile(event.dataTransfer.files[0]);
+  }
+
   function chooseRole(role: string) {
     updateAppSettings({ defaultDreamRole: role });
     if (career.profile && !career.isLocked) router.push("/home");
@@ -185,7 +196,18 @@ export default function CareerIntelligenceLandingPage() {
   return (
     <main>
       <input ref={picker} accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg,image/webp" aria-label="Upload a PDF, DOCX, or image resume" className="sr-only" onChange={(event) => void handleUpload(event)} type="file" />
-      <section className="landing-hero" id="upload">
+      <section
+        className={`landing-hero ${dragOver ? "drag-over" : ""}`}
+        id="upload"
+        onDragEnter={(event) => {
+          if (Array.from(event.dataTransfer.types).includes("Files")) setDragOver(true);
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragOver(false);
+        }}
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={onDrop}
+      >
         <div className="landing-hero-inner">
           <div className="landing-copy">
             <p className="eyebrow">Your career intelligence hub</p>
@@ -208,7 +230,7 @@ export default function CareerIntelligenceLandingPage() {
 
       <section className="role-band" id="roles">
         <div className="role-band-inner">
-          <div><h2 className="editorial">Find the right role or<br />internship for your skills</h2><p>Choose a target to benchmark skill alignment and shortlist probability.</p></div>
+          <div><h2>Find the right role or<br />internship for your skills</h2><p>Choose a target to benchmark skill alignment and shortlist probability.</p></div>
           <div className="role-pill-list">
             {roles.slice(0, visibleRoles).map((role) => <button className={`button role-pill ${role === settings.defaultDreamRole ? "role-pill-selected" : ""}`} key={role} onClick={() => chooseRole(role)} type="button">{role}</button>)}
             {visibleRoles < roles.length && <button className="button role-pill" onClick={() => setVisibleRoles(roles.length)} type="button">+ Show more</button>}
@@ -217,7 +239,7 @@ export default function CareerIntelligenceLandingPage() {
       </section>
 
       <section className="engine-section page-shell" id="engines">
-        <div className="engine-intro"><h2 className="editorial">Analyze and upgrade every part of your application</h2><p>Eight precision engines working together on your resume and profile.</p></div>
+        <div className="engine-intro"><h2>Analyze and upgrade every part of your application</h2><p>Eight precision engines working together on your resume and profile.</p></div>
         <div className="engine-grid">{engines.map(({ title, description, icon: Icon, path }) => <Link className="engine-card" href={engineHref(path, activeResume?.id)} key={title} onClick={(event) => {
           if (!activeResume && path !== "creator" && path !== "settings") {
             event.preventDefault();
@@ -227,10 +249,10 @@ export default function CareerIntelligenceLandingPage() {
       </section>
 
       <section className="probability-spotlight">
-        <div><p className="eyebrow">Transparent role benchmarking</p><h2 className="editorial">Know your real shortlist probability before you apply</h2><p>ATS parsability, canonical skill coverage, and quantified impact help explain what supports a strong application.</p></div>
+        <div><p className="eyebrow">Transparent role benchmarking</p><h2>Know your real shortlist probability before you apply</h2><p>ATS parsability, canonical skill coverage, and quantified impact help explain what supports a strong application.</p></div>
         <div className="probability-showcase">
           <div className="flex-row"><strong>{dreamJob?.targetRole || settings.defaultDreamRole || "Backend Developer"}</strong><span className={`pill ${dreamJob?.probabilityBand === "High" ? "pill-green" : "pill-amber"}`}>{dreamJob?.probabilityBand ?? (activeResume ? "Analyzing" : "Sample preview")}</span></div>
-          <p className="editorial">{dreamJob ? `${dreamJob.hiringProbability}%` : "88%"}</p>
+          <p className="tabular-nums">{dreamJob ? `${dreamJob.hiringProbability}%` : "88%"}</p>
           <div className="progress-track"><div className="progress-fill" style={{ width: `${dreamJob?.hiringProbability ?? 88}%`, background: "#15803d" }} /></div>
           <small className="fine-print">{dreamJob ? "Calculated from your resume and target-role skills." : "Illustrative 88% preview; your score is calculated after resume analysis."}</small>
         </div>
@@ -242,10 +264,10 @@ export default function CareerIntelligenceLandingPage() {
       </section>
 
       <section className="audience-section">
-        <div className="audience-inner"><div><h2 className="editorial">Who is ResumeScreen for?</h2><p>Anyone navigating their next career milestone.</p><div className="audience-list"><div>Students & Freshers building an ATS-clean profile from scratch <ArrowRight size={14} /></div><div>Engineers & Analysts switching into AI, ML, or Cloud roles <ArrowRight size={14} /></div><div>Experienced candidates fixing hidden PDF/DOCX parser traps <ArrowRight size={14} /></div></div></div><div className="audience-art"><span /><i /><b /><em /></div></div>
+        <div className="audience-inner"><div><h2>Who is ResumeScreen for?</h2><p>Anyone navigating their next career milestone.</p><div className="audience-list"><div>Students & Freshers building an ATS-clean profile from scratch <ArrowRight size={14} /></div><div>Engineers & Analysts switching into AI, ML, or Cloud roles <ArrowRight size={14} /></div><div>Experienced candidates fixing hidden PDF/DOCX parser traps <ArrowRight size={14} /></div></div></div><div className="audience-art"><span /><i /><b /><em /></div></div>
       </section>
 
-      <section className="bottom-cta"><h2 className="editorial">Complete your secured career<br />profile and launch your workspace</h2><Link className="button button-primary" href={career.profile ? "/home" : "/profile?mode=manual"}>{career.profile ? "Continue to Home" : "Create Profile"} <ArrowRight size={14} /></Link><div className="cta-blocks"><span /><span /><span /><i /><b /></div></section>
+      <section className="bottom-cta"><h2>Complete your secured career<br />profile and launch your workspace</h2><Link className="button button-primary" href={career.profile ? "/home" : "/profile?mode=manual"}>{career.profile ? "Continue to Home" : "Create Profile"} <ArrowRight size={14} /></Link><div className="cta-blocks"><span /><span /><span /><i /><b /></div></section>
       <footer className="site-footer"><div><Link className="brand footer-brand" href="/"><span className="brand-mark"><FileCheck2 size={18} /></span>ResumeScreen</Link><p>Local-first ATS & career intelligence.</p></div><div><strong>Profile Builder</strong><Link href="/profile">Auto-Fill from Resume</Link><Link href="/profile?mode=manual">Manual Setup</Link></div><div><strong>Resume Creator</strong><Link href="/creator">Certificate OCR</Link><Link href="/creator">ATS PDF / DOCX Export</Link></div><div><strong>Recent Activity</strong><Link href="/activity">Saved Resumes</Link><Link href="/activity">Role Benchmarks</Link></div><div><strong>Settings</strong><Link href="/settings">PIN Security</Link><Link href="/settings">Browser Data Controls</Link></div></footer>
     </main>
   );

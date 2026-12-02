@@ -16,6 +16,7 @@ import { useCareerProfile } from "@/lib/profileStore";
 import { PICK_RESUME_EVENT, setProfileSkipped } from "@/lib/navigation";
 import { useAppSettings } from "@/lib/settingsStore";
 import { useToast } from "@/components/layout/ToastProvider";
+import { ActivityRowSkeleton, ProfileCardSkeleton, ScoreCardSkeleton } from "@/components/layout/Skeletons";
 
 const scoreBars = [
   { key: "parsabilityFormatting", label: "Parsability" },
@@ -60,6 +61,8 @@ export default function ActiveHomeDashboardPage() {
   const [dreamJob, setDreamJob] = useState<DreamJobResponse | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [resumesLoading, setResumesLoading] = useState(true);
+  const [dragOver, setDragOver] = useState(false);
 
   const ownedResumes = useMemo(
     () => resumes.filter((resume) => settings.ownedResumeIds.includes(resume.id)),
@@ -77,6 +80,7 @@ export default function ActiveHomeDashboardPage() {
       else setError(messageOf(healthResult.reason));
       if (resumesResult.status === "fulfilled") setResumes(resumesResult.value);
       else setError(messageOf(resumesResult.reason));
+      setResumesLoading(false);
     });
     const openPicker = () => picker.current?.click();
     window.addEventListener(PICK_RESUME_EVENT, openPicker);
@@ -157,6 +161,7 @@ export default function ActiveHomeDashboardPage() {
 
   function onDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
+    setDragOver(false);
     void uploadFile(event.dataTransfer.files[0]);
   }
 
@@ -175,7 +180,7 @@ export default function ActiveHomeDashboardPage() {
       {error && <p className="error-note mb-4" role="alert">{error}</p>}
       <div className="dashboard-grid">
         <aside className="card profile-summary-card">
-          {career.profile && !career.isLocked ? <>
+          {!career.loaded ? <ProfileCardSkeleton /> : career.profile && !career.isLocked ? <>
             <div className="profile-summary-cover" />
             <div className="profile-avatar">{initials}</div>
             <h1 className="profile-summary-name">{career.profile.personal.fullName || "Career Profile"}</h1>
@@ -203,7 +208,15 @@ export default function ActiveHomeDashboardPage() {
 
         <div className="dashboard-main" id="upload">
           <section className="card dashboard-quick-actions">
-            <div className="quick-action-box upload-dropzone" onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
+            <div
+              className={`quick-action-box upload-dropzone ${dragOver ? "drag-over" : ""}`}
+              onDragEnter={() => setDragOver(true)}
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragOver(false);
+              }}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={onDrop}
+            >
               <span className="quick-icon"><FileUp size={21} /></span>
               <h2>Upload New Resume (PDF, DOCX, or Image)</h2>
               <p>Drop a file here or choose it from your device.</p>
@@ -219,12 +232,12 @@ export default function ActiveHomeDashboardPage() {
             </div>
           </section>
 
-          {activeResume ? <section className="card dashboard-latest">
+          {resumesLoading ? <section aria-label="Resume analysis loading" className="card dashboard-latest"><ScoreCardSkeleton /></section> : activeResume ? <section className="card dashboard-latest">
             <div className="dashboard-section-heading">
               <div><p className="eyebrow">Latest analyzed resume</p><h2>{activeResume.fileName}</h2></div>
               <span className="pill pill-green">ATS Score: {xray?.atsParsabilityScore ?? "—"} / 100 · {xray?.parserTraps.length ?? "—"} Traps</span>
             </div>
-            <div className="score-bars dashboard-score-bars">
+            {!xray ? <ScoreCardSkeleton /> : <div className="score-bars dashboard-score-bars">
               {scoreBars.map(({ key, label }) => {
                 const score = categories.find((category) => category.key === key)?.score;
                 return <div key={key}>
@@ -232,7 +245,7 @@ export default function ActiveHomeDashboardPage() {
                   <div className="progress-track"><div className="progress-fill" style={{ width: `${score ?? 0}%` }} /></div>
                 </div>;
               })}
-            </div>
+            </div>}
             <Link className="button button-primary dashboard-open-link" href={`/workspace/${activeResume.id}`}>Open Full Analyzer & Upgrader <ArrowRight size={16} /></Link>
           </section> : <section className="card dashboard-latest empty-state">
             <p className="eyebrow">Your first analysis</p><h2>Upload a resume to see its ATS score and role fit.</h2>
@@ -245,11 +258,12 @@ export default function ActiveHomeDashboardPage() {
 
           <section className="card dashboard-activity">
             <div className="dashboard-section-heading"><h2>Recent Workspace Activity</h2><Link href="/activity">View All <ArrowRight size={14} /></Link></div>
-            {ownedResumes.slice(0, 3).map((resume) => <Link className="activity-row" href={`/workspace/${resume.id}`} key={resume.id}>
+            {resumesLoading && <div className="activity-skeleton-list"><ActivityRowSkeleton /><ActivityRowSkeleton /><ActivityRowSkeleton /></div>}
+            {!resumesLoading && ownedResumes.slice(0, 3).map((resume) => <Link className="activity-row" href={`/workspace/${resume.id}`} key={resume.id}>
               <span><strong>{resume.fileName}</strong><small>{resume.selectedDreamJob || "Resume analysis"} · {formatUpdatedAt(resume.updatedAt)}</small></span>
               <span className="pill pill-blue">{resume.fileType.toLowerCase().includes("pdf") ? "PDF" : "DOCX"}</span>
             </Link>)}
-            {!ownedResumes.length && <p className="muted-copy">Activity stays scoped to resumes uploaded in this browser.</p>}
+            {!resumesLoading && !ownedResumes.length && <p className="muted-copy">Activity stays scoped to resumes uploaded in this browser.</p>}
           </section>
         </div>
 

@@ -24,6 +24,10 @@ export function TopNavBar() {
   const [profileSkipped, setProfileSkipped] = useState(false);
 
   useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
     const readSkipped = () => {
       try { setProfileSkipped(localStorage.getItem(PROFILE_SKIPPED_KEY) === "true"); }
       catch (error) { console.error("Could not read the profile setup preference.", error); }
@@ -93,10 +97,10 @@ export function TopNavBar() {
         <Link aria-label="ResumeScreen home" className="brand" href="/">
           <span className="brand-mark"><FileText size={20} /></span><span>ResumeScreen</span>
         </Link>
-        <button aria-expanded={menuOpen} aria-label={menuOpen ? "Close navigation" : "Open navigation"} className="mobile-menu-toggle" onClick={() => setMenuOpen((open) => !open)} type="button">
+        <button aria-controls="primary-navigation" aria-expanded={menuOpen} aria-label={menuOpen ? "Close navigation" : "Open navigation"} className="mobile-menu-toggle" onClick={() => setMenuOpen((open) => !open)} type="button">
           {menuOpen ? <X size={19} /> : <Menu size={19} />}
         </button>
-        <nav aria-label="Main navigation" className={`top-nav-links ${menuOpen ? "nav-open" : ""}`}>
+        <nav aria-label="Main navigation" className={`top-nav-links ${menuOpen ? "nav-open" : ""}`} id="primary-navigation">
           {showHomeLink && <Link aria-current={pathname === "/home" ? "page" : undefined} className={`top-nav-link ${pathname === "/home" ? "top-nav-link-active" : ""}`} href="/home" onClick={() => setMenuOpen(false)}><Home aria-hidden="true" size={16} /><span>Home</span></Link>}
           {features.map(({ name, href, icon: Icon, active }) => href
             ? <Link aria-current={active ? "page" : undefined} className={`top-nav-link ${active ? "top-nav-link-active" : ""}`} href={href} key={name} onClick={() => setMenuOpen(false)}><Icon aria-hidden="true" size={16} /><span>{name}</span></Link>

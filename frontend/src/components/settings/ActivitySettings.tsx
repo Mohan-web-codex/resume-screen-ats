@@ -8,17 +8,18 @@ import {
 } from "lucide-react";
 import type { ResumeSummary } from "@resume-screening/shared/types";
 import {
-  analyzeDreamJob, deleteResume, evaluateCareerProfile, getHealth, getParserXray, getResumes,
-  matchRoles, suggestRoles, type HealthResponse,
+  analyzeDreamJob, deleteResume, evaluateCareerProfile, getHealth, getParserXray, getResume, getResumes,
+  matchRoles, safeErrorMessage, suggestRoles, type HealthResponse,
 } from "@/lib/apiClient";
 import { useAppSettings, updateAppSettings, removeOwnedResumeId } from "@/lib/settingsStore";
 import { useCareerProfile } from "@/lib/profileStore";
 import { useToast } from "@/components/layout/ToastProvider";
+import { ActivityRowSkeleton } from "@/components/layout/Skeletons";
 
-type ActivityFilter = "all" | "pdf" | "docx" | "creator";
+type ActivityFilter = "all" | "pdf" | "docx" | "image" | "creator";
 
 function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : "The request could not be completed.";
+  return safeErrorMessage(error);
 }
 
 function saveDownload(data: unknown, fileName: string) {
@@ -64,7 +65,8 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
     const matchesText = resume.fileName.toLowerCase().includes(query.trim().toLowerCase());
     const isCreator = settings.creatorResumeIds.includes(resume.id);
     const matchesFilter = filter === "all" || (filter === "pdf" && resume.fileType === "application/pdf") ||
-      (filter === "docx" && resume.fileType.includes("wordprocessingml")) || (filter === "creator" && isCreator);
+      (filter === "docx" && resume.fileType.includes("wordprocessingml")) ||
+      (filter === "image" && resume.fileType.startsWith("image/")) || (filter === "creator" && isCreator);
     return matchesText && matchesFilter;
   }), [filter, owned, query, settings.creatorResumeIds]);
 
@@ -159,9 +161,7 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
     setBusy("export");
     try {
       const resumeData = await Promise.all(owned.map(async (resume) => {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5101/api"}/resumes/${encodeURIComponent(resume.id)}`);
-        if (!response.ok) throw new Error(`Could not export ${resume.fileName} (HTTP ${response.status}).`);
-        return response.json();
+        return getResume(resume.id);
       }));
       const profile = career.profile ? await evaluateCareerProfile(career.profile).then((result) => result.profile) : null;
       saveDownload({ exportedAt: new Date().toISOString(), profile, settings: { ...settings, showDeveloperJson: settings.showDeveloperJson }, resumes: resumeData }, "resumescreen-export.json");
@@ -177,13 +177,13 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
           <div><p className="eyebrow"><Activity size={13} /> Private browser history</p><h1 className="page-title">Recent Activity</h1><p className="page-subtitle">Only resumes in this browser’s owned-resume list are shown. Server records from other browsers stay hidden.</p></div>
           <div className="activity-filters">
             <label className="activity-search"><Search size={16} /><input aria-label="Search resumes" onChange={(event) => setQuery(event.target.value)} placeholder="Search resumes…" value={query} /></label>
-            {(["all", "pdf", "docx", "creator"] as ActivityFilter[]).map((kind) => <button className={`filter-pill ${filter === kind ? "selected" : ""}`} key={kind} onClick={() => setFilter(kind)} type="button">{kind === "all" ? "All" : kind === "pdf" ? "PDF Resumes" : kind === "docx" ? "DOCX Resumes" : "Creator Exports"}</button>)}
+            {(["all", "pdf", "docx", "image", "creator"] as ActivityFilter[]).map((kind) => <button className={`filter-pill ${filter === kind ? "selected" : ""}`} key={kind} onClick={() => setFilter(kind)} type="button">{kind === "all" ? "All" : kind === "pdf" ? "PDF" : kind === "docx" ? "DOCX" : kind === "image" ? "Images" : "Creator Exports"}</button>)}
           </div>
         </section>
         <section aria-label="Resume activity list" className="activity-list">
-          {loading && <div className="card empty-activity"><LoaderCircle className="animate-spin" size={18} /> Loading browser-owned resumes…</div>}
+          {loading && <div className="activity-skeleton-list"><ActivityRowSkeleton /><ActivityRowSkeleton /><ActivityRowSkeleton /></div>}
           {!loading && visible.map((resume) => <article className="card activity-resume-row" key={resume.id}>
-            <span className={`file-icon ${resume.fileType === "application/pdf" ? "pdf" : "docx"}`}><FileText size={22} /></span>
+            <span className={`file-icon ${resume.fileType === "application/pdf" ? "pdf" : resume.fileType.startsWith("image/") ? "image" : "docx"}`}><FileText size={22} /></span>
             <div className="activity-resume-name"><strong>{resume.fileName}</strong><small>{resume.selectedDreamJob || "Resume analysis"} · {new Date(resume.updatedAt).toLocaleString()}</small></div>
             {settings.creatorResumeIds.includes(resume.id) && <span className="pill pill-blue">Creator Export</span>}
             <span className={`pill ${(scores[resume.id] ?? 0) >= settings.targetAtsScore ? "pill-green" : "pill-amber"}`}>ATS {scores[resume.id] ?? "—"}%</span>

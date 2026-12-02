@@ -28,6 +28,7 @@ import {
 import { RawJsonPanel } from "@/components/RawJsonPanel";
 import { useCareerProfile } from "@/lib/profileStore";
 import { useToast } from "@/components/layout/ToastProvider";
+import { ScoreCardSkeleton } from "@/components/layout/Skeletons";
 
 const cardClass = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
 const inputClass = "w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
@@ -299,7 +300,7 @@ export default function OverviewPage() {
     <section className="mx-auto max-w-7xl">
       <header className="analyzer-commandbar">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2"><FileCheck2 size={20} /><h1 className="break-all text-xl font-bold">{resume?.fileName ?? "Loading resume…"}</h1><span className="pill pill-green"><Check size={14} />{xray?.parserTraps.length ?? resume?.parserTraps.length ?? "—"} Parser Traps</span><span className="pill pill-blue">Execution: {xray?.executionMode ?? roles?.executionMode ?? "…"}</span></div>
+          <div className="flex flex-wrap items-center gap-2"><FileCheck2 size={20} />{resume ? <h1 className="break-all text-xl font-bold">{resume.fileName}</h1> : error ? <h1 className="text-xl font-bold">Resume workspace</h1> : <span aria-label="Loading resume" className="skeleton-line workspace-title-skeleton" role="status" />}<span className="pill pill-green"><Check size={14} />{xray?.parserTraps.length ?? resume?.parserTraps.length ?? "—"} Parser Traps</span><span className="pill pill-blue">Execution: {xray?.executionMode ?? roles?.executionMode ?? "…"}</span></div>
           <p className="mt-2 text-sm text-slate-500">{resume?.parsedProfile.contact.name ?? "Profile overview"}{resume?.parsedProfile.contact.location ? ` · ${resume.parsedProfile.contact.location}` : ""}</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -310,7 +311,7 @@ export default function OverviewPage() {
       </header>
 
       {error && <p className="mt-5 rounded-xl bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>}
-      {!resume && !error && <p className="mt-8 text-sm text-slate-500">Loading resume and analysis…</p>}
+      {!resume && !error && <section aria-label="Resume analysis loading" className="card mt-6 p-5"><ScoreCardSkeleton /></section>}
       {resume && <>
         <section className="mt-6 grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(270px,0.7fr)]">
           <article className={cardClass}>
@@ -393,7 +394,7 @@ export default function OverviewPage() {
                   <button className="mt-3 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50" disabled={Boolean(busy)} onClick={() => void runDreamJob(role.roleTitle)} type="button"><Target className="h-3.5 w-3.5" /> Set as target</button>
                 </article>
               ))}
-              {!roles && <p className="text-sm text-slate-500">Loading role matches…</p>}
+              {!roles && <ScoreCardSkeleton />}
             </div>
           </article>
 
@@ -402,7 +403,7 @@ export default function OverviewPage() {
             <div className="relative mt-4">
               <label className="mb-1.5 block text-xs font-semibold text-slate-600" htmlFor="target-role">Target role</label>
               <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input autoComplete="off" className={`${inputClass} pl-9`} id="target-role" onChange={(event) => { setTargetRole(event.target.value); setShowSuggestions(true); }} onFocus={() => setShowSuggestions(Boolean(targetRole))} placeholder="Try ml, ai, backend, frontend…" value={targetRole} /></div>
-              {showSuggestions && suggestions.length > 0 && targetRole.trim() && <ul className="absolute z-10 mt-1 max-h-52 w-full overflow-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg">{suggestions.map((suggestion) => <li key={suggestion.title}><button className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-indigo-50" onClick={() => { setTargetRole(suggestion.title); setSuggestions([]); setShowSuggestions(false); }} type="button"><span>{suggestion.title}</span><span className="text-xs text-slate-400">{suggestion.matchScore}%</span></button></li>)}</ul>}
+              {showSuggestions && suggestions.length > 0 && targetRole.trim() && <ul className="absolute z-10 mt-1 max-h-52 w-full overflow-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm">{suggestions.map((suggestion) => <li key={suggestion.title}><button className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-indigo-50" onClick={() => { setTargetRole(suggestion.title); setSuggestions([]); setShowSuggestions(false); }} type="button"><span>{suggestion.title}</span><span className="text-xs text-slate-400">{suggestion.matchScore}%</span></button></li>)}</ul>}
             </div>
             <label className="mt-3 block text-xs font-semibold text-slate-600" htmlFor="dream-job-description">Optional job description</label>
             <textarea className={`${inputClass} mt-1.5 min-h-24`} id="dream-job-description" onChange={(event) => setJobDescription(event.target.value)} placeholder="Paste a job description to refine required skills" value={jobDescription} />
