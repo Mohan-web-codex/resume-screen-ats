@@ -36,7 +36,7 @@ Run only the backend certification suite:
 npm run verify:backend
 ```
 
-The backend verifier uses an already reachable API at `VERIFY_BASE_URL`, if available. Otherwise it starts an isolated local backend, forces local storage and heuristic mode, waits for health, runs the test suite, and stops its child process. To require an externally managed server rather than auto-starting one, set `VERIFY_FORCE_EXTERNAL=1`. In PowerShell:
+The backend verifier starts an isolated local backend by default, forces local storage and heuristic mode, waits for health, runs the test suite, and stops its child process. It will not run tests against Supabase. To explicitly use an externally managed local-only server, set `VERIFY_FORCE_EXTERNAL=1` and provide `VERIFY_BASE_URL`. In PowerShell:
 
 ```powershell
 $env:VERIFY_BASE_URL = "http://127.0.0.1:5101/api"

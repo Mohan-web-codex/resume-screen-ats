@@ -1,128 +1,259 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, CircleCheck, CircleX, FileUp, LoaderCircle, PenTool, Trash2 } from "lucide-react";
-import type { ResumeSummary } from "@resume-screening/shared/types";
-import { deleteResume, getHealth, getResumes, uploadResume, type HealthResponse } from "@/lib/apiClient";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import {
+  ArrowRight, BriefcaseBusiness, FileCheck2, FileUp, LoaderCircle,
+  MessageSquareText, ScanEye, ShieldCheck, Sparkles, Target, WandSparkles,
+} from "lucide-react";
+import type { DreamJobResponse, ResumeSummary, RoleMatchResponse } from "@resume-screening/shared/types";
+import { analyzeDreamJob, autoFillProfile, getHealth, getResumes, matchRoles, uploadResume, type HealthResponse } from "@/lib/apiClient";
+import { useCareerProfile } from "@/lib/profileStore";
+import { PICK_RESUME_EVENT, PROFILE_SKIPPED_KEY, setProfileSkipped } from "@/lib/navigation";
+import { useAppSettings, updateAppSettings } from "@/lib/settingsStore";
+import { useToast } from "@/components/layout/ToastProvider";
 
-export default function HomePage() {
+const roles = [
+  "Machine Learning Engineer", "Backend Developer", "Full-Stack Developer", "Data Scientist",
+  "AI / GenAI Engineer", "Frontend Engineer", "DevOps / Cloud Engineer", "Cybersecurity Analyst",
+  "Data Analyst", "Product Manager", "QA Automation Engineer", "Mobile Engineer",
+];
+const engines = [
+  { title: "Real-Time ATS Score & X-Ray", description: "Parser traps, text extraction, and layout risks.", icon: ScanEye, path: "xray" },
+  { title: "Shortlist Probability Engine", description: "Compare best-fit roles and dream-job readiness.", icon: Target, path: "role" },
+  { title: "Truth-Locked Bullet Rewriter", description: "Strengthen phrasing without inventing evidence.", icon: WandSparkles, path: "rewriter" },
+  { title: "6-Second Recruiter Scan", description: "Check anchors, dense text, and metric coverage.", icon: Sparkles, path: "scan" },
+  { title: "3–7 Day Micro-Project Generator", description: "Turn a skill gap into scoped proof of ability.", icon: BriefcaseBusiness, path: "dream-job" },
+  { title: "Stress-Test Mock Interview", description: "Practice defending claims from your resume.", icon: MessageSquareText, path: "interview" },
+  { title: "OCR & Portfolio Resume Creator", description: "Scan certificates and export ATS-clean files.", icon: FileCheck2, path: "creator" },
+  { title: "Workspace Settings & History", description: "Browser-scoped activity, profile privacy, and AI controls.", icon: ShieldCheck, path: "settings" },
+];
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : "The request could not be completed.";
+}
+
+function profileCompleteness(profile: NonNullable<ReturnType<typeof useCareerProfile>["profile"]>): number {
+  const values: unknown[] = [
+    profile.personal.fullName, profile.personal.headline, profile.personal.dateOfBirth, profile.personal.gender,
+    profile.personal.email, profile.personal.phone, profile.personal.location, profile.personal.nationality,
+    profile.personal.workAuthorization, profile.personal.languages.length, profile.personal.portfolioUrl,
+    profile.workingStatus.status, profile.workingStatus.currentRole, profile.workingStatus.currentOrganization,
+    profile.workingStatus.totalExperienceYears, profile.workingStatus.noticePeriod, profile.workingStatus.workMode,
+    profile.workingStatus.targetDreamRole, profile.workingStatus.expectedCompensation,
+    profile.summary, profile.skills.length, profile.experience.length, profile.projects.length,
+    profile.education.length, profile.certifications.length, profile.achievements.length,
+  ];
+  return Math.round(values.filter((value) => value !== null && value !== "").length / values.length * 100);
+}
+
+function engineHref(path: string, resumeId?: string): string {
+  if (path === "creator") return "/creator";
+  if (path === "settings") return "/settings";
+  if (!resumeId) return "/home";
+  if (path === "role") return `/workspace/${resumeId}#role-matcher`;
+  return path === "xray" ? `/workspace/${resumeId}` : `/workspace/${resumeId}/${path}`;
+}
+
+export default function CareerIntelligenceLandingPage() {
+  const router = useRouter();
+  const picker = useRef<HTMLInputElement>(null);
+  const career = useCareerProfile();
+  const settings = useAppSettings();
+  const { toast } = useToast();
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [resumes, setResumes] = useState<ResumeSummary[]>([]);
-  const [file, setFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [matches, setMatches] = useState<RoleMatchResponse | null>(null);
+  const [dreamJob, setDreamJob] = useState<DreamJobResponse | null>(null);
+  const [visibleRoles, setVisibleRoles] = useState(10);
+  const [previewRole, setPreviewRole] = useState("Backend Developer");
+  const [skipped, setSkipped] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
 
-  const refresh = useCallback(async () => {
-    try {
-      const [healthResult, resumeResult] = await Promise.all([getHealth(), getResumes()]);
-      setHealth(healthResult);
-      setResumes(resumeResult);
-    } catch (requestError) {
-      setHealth(null);
-      setError(requestError instanceof Error ? requestError.message : "Unable to load backend data.");
-    }
+  const ownedResumes = useMemo(
+    () => resumes.filter((resume) => settings.ownedResumeIds.includes(resume.id)),
+    [resumes, settings.ownedResumeIds],
+  );
+  const activeResume = ownedResumes[0];
+  const completeness = career.profile ? profileCompleteness(career.profile) : 0;
+  const requiredSkills = matches?.roles.find((role) => role.roleTitle === previewRole)?.realtimeRequiredSkills.core.slice(0, 3) ?? [];
+
+  useEffect(() => {
+    let active = true;
+    const readSkipped = () => {
+      try { setSkipped(localStorage.getItem(PROFILE_SKIPPED_KEY) === "true"); }
+      catch (cause) { console.error("Could not read the profile setup preference.", cause); }
+    };
+    readSkipped();
+    window.addEventListener("storage", readSkipped);
+    window.addEventListener("resumescreen:profile-skipped", readSkipped);
+    const openPicker = () => picker.current?.click();
+    window.addEventListener(PICK_RESUME_EVENT, openPicker);
+    void Promise.allSettled([getHealth(), getResumes()]).then(([healthResult, resumesResult]) => {
+      if (!active) return;
+      if (healthResult.status === "fulfilled") setHealth(healthResult.value);
+      else setError(messageOf(healthResult.reason));
+      if (resumesResult.status === "fulfilled") setResumes(resumesResult.value);
+      else setError(messageOf(resumesResult.reason));
+    });
+    return () => {
+      active = false;
+      window.removeEventListener("storage", readSkipped);
+      window.removeEventListener("resumescreen:profile-skipped", readSkipped);
+      window.removeEventListener(PICK_RESUME_EVENT, openPicker);
+    };
   }, []);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  async function submitUpload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!file) {
-      setError("Choose a PDF or DOCX file first.");
+    if (!activeResume) {
+      setMatches(null);
+      setDreamJob(null);
       return;
     }
-    setBusy(true);
+    let active = true;
+    void matchRoles(activeResume.id).then(async (result) => {
+      if (!active) return;
+      setMatches(result);
+      const target = career.profile?.workingStatus.targetDreamRole || activeResume.selectedDreamJob ||
+        settings.defaultDreamRole || result.roles[0]?.roleTitle;
+      if (target) {
+        try {
+          const gap = await analyzeDreamJob(activeResume.id, { targetRole: target });
+          if (active) setDreamJob(gap);
+        } catch (cause) {
+          if (active) setError(messageOf(cause));
+        }
+      }
+    }).catch((cause: unknown) => { if (active) setError(messageOf(cause)); });
+    return () => { active = false; };
+  }, [activeResume?.id, career.profile?.workingStatus.targetDreamRole, settings.defaultDreamRole]);
+
+  async function handleUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!/\.(?:pdf|docx|png|jpe?g|webp)$/iu.test(file.name)) {
+      setError("Choose a PDF, DOCX, PNG, JPG, JPEG, or WEBP file.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Choose a resume no larger than 5 MB.");
+      return;
+    }
+    if (career.profile && career.isLocked) {
+      setError("Unlock your Career Profile before uploading a resume for profile auto-fill.");
+      router.push("/profile");
+      return;
+    }
+    setUploading(true);
     setError("");
     try {
-      const result = await uploadResume(file);
-      window.location.assign(`/workspace/${result.resume.id}`);
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Resume upload failed.");
+      const { resume } = await uploadResume(file);
+      const evaluation = await autoFillProfile(resume.id, career.profile ?? undefined);
+      career.saveProfile(evaluation.profile);
+      setProfileSkipped(false);
+      toast("Resume uploaded and Career Profile filled. Review the missing details.", "success");
+      router.push("/profile?wizard=1");
+    } catch (cause) {
+      const message = messageOf(cause);
+      setError(message);
+      toast(message, "error");
     } finally {
-      setBusy(false);
+      setUploading(false);
     }
   }
 
-  async function remove(id: string) {
-    setError("");
+  function chooseRole(role: string) {
+    updateAppSettings({ defaultDreamRole: role });
+    if (career.profile && !career.isLocked) router.push("/home");
+    else router.push("/profile?mode=manual");
+  }
+
+  function skipProfileSetup() {
     try {
-      await deleteResume(id);
-      setResumes((current) => current.filter((resume) => resume.id !== id));
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Resume could not be deleted.");
+      setProfileSkipped(true);
+      router.push("/home");
+    } catch (cause) {
+      const message = messageOf(cause);
+      setError(message);
+      toast(message, "error");
     }
   }
 
   return (
-    <main className="min-h-screen px-5 py-12 sm:px-8">
-      <div className="mx-auto max-w-5xl">
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-sm font-bold uppercase tracking-[0.18em] text-indigo-600">Resume Screen</p>
-            <h1 className="mt-3 text-4xl font-bold tracking-tight text-slate-950">A clearer path from resume to opportunity.</h1>
-          </div>
-          <div className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ${health ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`} role="status">
-            {health ? <CircleCheck className="h-4 w-4" /> : <CircleX className="h-4 w-4" />}
-            {health ? `Backend connected · ${health.databaseMode ?? "ready"} storage · ${health.executionMode ?? "heuristic"} mode` : "Backend unavailable"}
-          </div>
-          <Link className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700" href="/creator">
-            <PenTool className="h-4 w-4" /> Resume Creator
-          </Link>
-        </header>
-        <p className="mt-4 max-w-2xl text-slate-600">Upload a resume to inspect ATS parsing, role fit, skill gaps, bullet strength, recruiter scannability, and interview readiness.</p>
-
-        <section className="mt-9 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <div className="flex items-center gap-3">
-            <span className="rounded-xl bg-indigo-50 p-2 text-indigo-700"><FileUp className="h-5 w-5" /></span>
-            <div>
-              <h2 className="font-semibold text-slate-900">Analyze a resume</h2>
-              <p className="text-sm text-slate-500">PDF or DOCX, up to 5 MB</p>
+    <main>
+      <input ref={picker} accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg,image/webp" aria-label="Upload a PDF, DOCX, or image resume" className="sr-only" onChange={(event) => void handleUpload(event)} type="file" />
+      <section className="landing-hero" id="upload">
+        <div className="landing-hero-inner">
+          <div className="landing-copy">
+            <p className="eyebrow">Your career intelligence hub</p>
+            <h1 className="editorial">Welcome to your<br />career intelligence hub</h1>
+            <p>Build a complete, locally secured career profile from your resume or from scratch—then audit ATS traps, shortlist probability, and interview readiness.</p>
+            <div className="landing-actions">
+              <button className="button button-primary" disabled={uploading || !health} onClick={() => picker.current?.click()} type="button">
+                {uploading ? <><LoaderCircle className="animate-spin" size={16} /> Uploading…</> : <><FileUp size={16} /> Upload Resume & Auto-Fill Profile</>}
+              </button>
+              <Link className="button" href="/profile?mode=manual">Create Profile Manually</Link>
+              {career.profile && <Link className="button button-soft-blue" href="/profile">Open Secured Profile ({career.profile.personal.fullName || "Career Profile"} · {completeness}%)</Link>}
+              <button className="skip-profile-link" onClick={skipProfileSetup} type="button">{skipped ? "Continue to Workspace" : "Skip profile setup for now — Continue to Workspace"} <ArrowRight size={14} /></button>
+              {error && <p className="error-note" role="alert">{error}</p>}
+              <p className="privacy-note"><ShieldCheck size={15} /> Zero account signup · Stored privately in your browser · Protected with optional PIN lock.</p>
             </div>
           </div>
-          <form className="mt-5 flex flex-col gap-3 sm:flex-row" onSubmit={submitUpload}>
-            <input
-              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              className="min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-3 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:font-semibold file:text-indigo-700"
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-              type="file"
-            />
-            <button className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50" disabled={busy || !health} type="submit">
-              {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : "Upload and analyze"}
-            </button>
-          </form>
-        </section>
+          <CareerIllustration />
+        </div>
+      </section>
 
-        <section className="mt-10">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold text-slate-950">Recent resumes</h2>
-            <button className="text-sm font-semibold text-indigo-700 hover:text-indigo-900" onClick={() => void refresh()} type="button">Refresh</button>
+      <section className="role-band" id="roles">
+        <div className="role-band-inner">
+          <div><h2 className="editorial">Find the right role or<br />internship for your skills</h2><p>Choose a target to benchmark skill alignment and shortlist probability.</p></div>
+          <div className="role-pill-list">
+            {roles.slice(0, visibleRoles).map((role) => <button className={`button role-pill ${role === settings.defaultDreamRole ? "role-pill-selected" : ""}`} key={role} onClick={() => chooseRole(role)} type="button">{role}</button>)}
+            {visibleRoles < roles.length && <button className="button role-pill" onClick={() => setVisibleRoles(roles.length)} type="button">+ Show more</button>}
           </div>
-          {resumes.length ? (
-            <div className="mt-4 grid gap-3">
-              {resumes.map((resume) => (
-                <article className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4" key={resume.id}>
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-slate-900">{resume.fileName}</p>
-                    <p className="mt-1 text-xs text-slate-500">{resume.pageCount} page{resume.pageCount === 1 ? "" : "s"} · {new Date(resume.createdAt).toLocaleString()}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Link className="inline-flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-700" href={`/workspace/${resume.id}`}>
-                      Open <ArrowRight className="h-4 w-4" />
-                    </Link>
-                    <button aria-label={`Delete ${resume.fileName}`} className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-700" onClick={() => void remove(resume.id)} type="button">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : <p className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">No resumes uploaded yet.</p>}
-        </section>
-        {error && <p className="mt-5 rounded-lg bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>}
-      </div>
+        </div>
+      </section>
+
+      <section className="engine-section page-shell" id="engines">
+        <div className="engine-intro"><h2 className="editorial">Analyze and upgrade every part of your application</h2><p>Eight precision engines working together on your resume and profile.</p></div>
+        <div className="engine-grid">{engines.map(({ title, description, icon: Icon, path }) => <Link className="engine-card" href={engineHref(path, activeResume?.id)} key={title} onClick={(event) => {
+          if (!activeResume && path !== "creator" && path !== "settings") {
+            event.preventDefault();
+            toast("Upload or sync a resume first to open this tool.", "info");
+          }
+        }}><span className="engine-icon"><Icon size={18} /></span><span><strong>{title}</strong><small>{description}</small></span></Link>)}</div>
+      </section>
+
+      <section className="probability-spotlight">
+        <div><p className="eyebrow">Transparent role benchmarking</p><h2 className="editorial">Know your real shortlist probability before you apply</h2><p>ATS parsability, canonical skill coverage, and quantified impact help explain what supports a strong application.</p></div>
+        <div className="probability-showcase">
+          <div className="flex-row"><strong>{dreamJob?.targetRole || settings.defaultDreamRole || "Backend Developer"}</strong><span className={`pill ${dreamJob?.probabilityBand === "High" ? "pill-green" : "pill-amber"}`}>{dreamJob?.probabilityBand ?? (activeResume ? "Analyzing" : "Sample preview")}</span></div>
+          <p className="editorial">{dreamJob ? `${dreamJob.hiringProbability}%` : "88%"}</p>
+          <div className="progress-track"><div className="progress-fill" style={{ width: `${dreamJob?.hiringProbability ?? 88}%`, background: "#15803d" }} /></div>
+          <small className="fine-print">{dreamJob ? "Calculated from your resume and target-role skills." : "Illustrative 88% preview; your score is calculated after resume analysis."}</small>
+        </div>
+      </section>
+
+      <section className="two-feature-section page-shell" id="interview">
+        <article className="card feature-spot-card"><div className="feature-illustration claim-art"><span /><i /><b /></div><h2>Defend every claim before the real interview</h2><p>Get six targeted questions grounded in your experience and project claims.</p><button className="button" onClick={() => activeResume ? router.push(`/workspace/${activeResume.id}/interview`) : toast("Upload or sync a resume first to start the interview audit.", "info")} type="button">Try Stress-Test Interview <ArrowRight size={14} /></button></article>
+        <article className="card feature-spot-card"><div className="feature-illustration skill-art"><span /><i /><b /></div><h2>Learn the exact skills required for your dream role</h2><label className="field-label mt-3">Live role skill preview<select className="field" onChange={(event) => setPreviewRole(event.target.value)} value={previewRole}>{roles.slice(0, 10).map((role) => <option key={role}>{role}</option>)}</select></label><div className="chip-row mt-3">{requiredSkills.length ? requiredSkills.map((skill) => <span className="pill pill-blue" key={skill}>{skill}</span>) : <span className="fine-print">{activeResume ? "No role requirements loaded yet." : "Upload or sync a resume to see live role requirements."}</span>}</div></article>
+      </section>
+
+      <section className="audience-section">
+        <div className="audience-inner"><div><h2 className="editorial">Who is ResumeScreen for?</h2><p>Anyone navigating their next career milestone.</p><div className="audience-list"><div>Students & Freshers building an ATS-clean profile from scratch <ArrowRight size={14} /></div><div>Engineers & Analysts switching into AI, ML, or Cloud roles <ArrowRight size={14} /></div><div>Experienced candidates fixing hidden PDF/DOCX parser traps <ArrowRight size={14} /></div></div></div><div className="audience-art"><span /><i /><b /><em /></div></div>
+      </section>
+
+      <section className="bottom-cta"><h2 className="editorial">Complete your secured career<br />profile and launch your workspace</h2><Link className="button button-primary" href={career.profile ? "/home" : "/profile?mode=manual"}>{career.profile ? "Continue to Home" : "Create Profile"} <ArrowRight size={14} /></Link><div className="cta-blocks"><span /><span /><span /><i /><b /></div></section>
+      <footer className="site-footer"><div><Link className="brand footer-brand" href="/"><span className="brand-mark"><FileCheck2 size={18} /></span>ResumeScreen</Link><p>Local-first ATS & career intelligence.</p></div><div><strong>Profile Builder</strong><Link href="/profile">Auto-Fill from Resume</Link><Link href="/profile?mode=manual">Manual Setup</Link></div><div><strong>Resume Creator</strong><Link href="/creator">Certificate OCR</Link><Link href="/creator">ATS PDF / DOCX Export</Link></div><div><strong>Recent Activity</strong><Link href="/activity">Saved Resumes</Link><Link href="/activity">Role Benchmarks</Link></div><div><strong>Settings</strong><Link href="/settings">PIN Security</Link><Link href="/settings">Browser Data Controls</Link></div></footer>
     </main>
   );
+}
+
+function CareerIllustration() {
+  return <div aria-hidden="true" className="career-illustration">
+    <div className="illustration-sheet"><div className="illus-avatar" /><span className="illus-line line-long" /><span className="illus-line" /><span className="illus-line line-short" /><div className="illus-cards"><i /><i /></div></div>
+    <div className="illustration-float"><span /><b /><i /></div><div className="illustration-person person-left"><i /><b /></div><div className="illustration-person person-right"><i /><b /></div>
+  </div>;
 }

@@ -26,7 +26,7 @@ export const xrayResponseSchema = z.object({
   layoutSummary: z.object({ pageCount: z.number(), blockCount: z.number(), averageBlocksPerPage: z.number() }),
   parserTraps: z.array(z.object({
     severity: z.enum(["low", "medium", "high"]),
-    type: z.enum(["scanned_page", "low_text", "column_collision", "header_footer", "icon_character", "table_layout", "embedded_image"]),
+    type: z.enum(["scanned_page", "low_text", "column_collision", "header_footer", "icon_character", "table_layout", "embedded_image", "image_only_resume"]),
     page: z.number(), snippet: z.string(), fixAdvice: z.string(),
   })),
   executionMode: z.enum(["ai", "heuristic"]),

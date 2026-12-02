@@ -8,7 +8,8 @@ export const errorMiddleware: ErrorRequestHandler = (error, _request, response, 
     return;
   }
   if (error instanceof HttpError) {
-    response.status(error.status).json({ error: error.message });
+    const code = "code" in error ? error.code : undefined;
+    response.status(error.status).json(code ? { error: error.message, code } : { error: error.message });
     return;
   }
   if (error instanceof multer.MulterError) {

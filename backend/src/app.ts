@@ -12,6 +12,7 @@ import roleMatcherRoutes from "./modules/role-matcher/role-matcher.routes.js";
 import skillProjectsRoutes from "./modules/skill-projects/skill-projects.routes.js";
 import stressInterviewRoutes from "./modules/stress-interview/stress-interview.routes.js";
 import resumeCreatorRoutes from "./modules/resume-creator/creator.routes.js";
+import careerProfileRoutes from "./modules/career-profile/profile.routes.js";
 
 export const app = express();
 
@@ -54,6 +55,7 @@ app.use("/api/bullet-rewriter", bulletRewriterRoutes);
 app.use("/api/stress-interview", stressInterviewRoutes);
 app.use("/api/recruiter-scan", recruiterScanRoutes);
 app.use("/api/creator", resumeCreatorRoutes);
+app.use("/api/profile", careerProfileRoutes);
 
 app.use((_request, response) => {
   response.status(404).json({ error: "Route not found." });

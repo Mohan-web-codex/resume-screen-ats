@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
 import { access, readFile, readdir, rm, rmdir } from "node:fs/promises";
 import { createServer } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { deflateSync } from "node:zlib";
+import sharp from "sharp";
 import {
   Document,
   Packer,
@@ -23,6 +24,7 @@ const dataDirectory = path.resolve(scriptDirectory, "../.local-data");
 const filesDirectory = path.join(dataDirectory, "files");
 const report = [];
 const createdResumeIds = new Set();
+const createdProfileVaults = new Map();
 let activeHttpStatus = "—";
 let failure;
 let baseline;
@@ -41,6 +43,87 @@ async function check(name, operation) {
     report.push({ name, status: activeHttpStatus, ms: performance.now() - started, passed: false });
     throw new Error(`${name} failed (HTTP ${activeHttpStatus}): ${error instanceof Error ? error.message : String(error)}`);
   }
+}
+
+function makeCareerProfile(id = randomUUID()) {
+  const now = new Date().toISOString();
+  return {
+    id,
+    personal: {
+      fullName: "Aarav Sharma",
+      headline: "Backend Software Engineer",
+      dateOfBirth: "1998-04-12",
+      age: null,
+      gender: "Prefer not to say",
+      email: "aarav.sharma@example.com",
+      phone: "+91-98450-11223",
+      location: "Bengaluru, India",
+      nationality: "Indian",
+      workAuthorization: "Authorized to work in India",
+      languages: ["English", "Hindi"],
+      portfolioUrl: "https://aarav.example.com",
+    },
+    workingStatus: {
+      status: "employed_fulltime",
+      currentRole: "Backend Engineer",
+      currentOrganization: "Northstar Labs",
+      totalExperienceYears: 5,
+      noticePeriod: "30 days",
+      workMode: "Hybrid",
+      targetDreamRole: "Backend Developer",
+      expectedCompensation: "Open to discussion",
+    },
+    summary: "Backend engineer building reliable API services and data products with maintainable delivery practices.",
+    skills: ["TypeScript", "Node.js", "PostgreSQL", "Docker", "AWS"],
+    experience: [{
+      id: randomUUID(),
+      role: "Backend Engineer",
+      organization: "Northstar Labs",
+      location: "Bengaluru",
+      startDate: "2021-06",
+      endDate: "",
+      current: true,
+      bullets: [
+        "Built maintainable Node.js API services using TypeScript and PostgreSQL.",
+        "Improved service reliability through automated testing and monitoring.",
+      ],
+    }],
+    projects: [{
+      id: randomUUID(),
+      name: "Service Observability Dashboard",
+      role: "Developer",
+      techStack: ["Node.js", "PostgreSQL"],
+      link: "https://aarav.example.com/observability",
+      bullets: ["Created operational views for service health and request errors."],
+    }],
+    education: [{
+      id: randomUUID(),
+      degree: "Bachelor of Engineering in Computer Science",
+      institution: "Northstar University",
+      location: "Bengaluru",
+      startDate: "2016",
+      endDate: "2020",
+      score: "8.5/10",
+      coursework: ["Data Structures", "Database Systems"],
+    }],
+    certifications: [{
+      id: randomUUID(),
+      name: "Cloud Developer Certificate",
+      issuer: "Cloud Academy",
+      date: "2024",
+      credentialId: "CA-1234",
+    }],
+    achievements: [{
+      id: randomUUID(),
+      title: "Finalist, Campus Buildathon",
+      organizer: "Tech Association",
+      date: "2023",
+      category: "hackathon",
+      description: "Presented a prototype for campus service discovery.",
+    }],
+    linkedResumeId: null,
+    updatedAt: now,
+  };
 }
 
 async function api(pathname, init = {}) {
@@ -300,111 +383,44 @@ for (const word of wallText.split(/\s+/u)) {
 const metricBullet = "Reduced p95 latency by 35% and supported 120,000 monthly requests through optimized caching.";
 const zeroMetricBullet = "Built scalable backend APIs using Node.js and PostgreSQL for product workflows.";
 
-function crc32(buffer) {
-  let crc = 0xffffffff;
-  for (const byte of buffer) {
-    crc ^= byte;
-    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
-  }
-  return (crc ^ 0xffffffff) >>> 0;
+async function makeTextPng(lines) {
+  const fontSize = 34;
+  const lineHeight = 54;
+  const width = Math.max(1300, ...lines.map((line) => line.length * 22 + 100));
+  const height = lines.length * lineHeight + 80;
+  const escapeXml = (value) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const text = lines.map((line, index) =>
+    `<text x="50" y="${55 + index * lineHeight}" font-family="Arial, sans-serif" font-size="${fontSize}" fill="#111">${escapeXml(line)}</text>`,
+  ).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="white"/>${text}</svg>`;
+  return sharp(Buffer.from(svg)).png().toBuffer();
 }
 
-function pngChunk(name, data) {
-  const type = Buffer.from(name, "ascii");
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(data.length);
-  const checksum = Buffer.alloc(4);
-  checksum.writeUInt32BE(crc32(Buffer.concat([type, data])));
-  return Buffer.concat([length, type, data, checksum]);
-}
-
-const glyphs = {
-  A: ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
-  B: ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
-  C: ["01111", "10000", "10000", "10000", "10000", "10000", "01111"],
-  D: ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
-  E: ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
-  F: ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
-  G: ["01111", "10000", "10000", "10111", "10001", "10001", "01111"],
-  H: ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
-  I: ["11111", "00100", "00100", "00100", "00100", "00100", "11111"],
-  J: ["00111", "00010", "00010", "00010", "10010", "10010", "01100"],
-  K: ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
-  L: ["10000", "10000", "10000", "10000", "10000", "10000", "11111"],
-  M: ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
-  N: ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
-  O: ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
-  P: ["11110", "10001", "10001", "11110", "10000", "10000", "10000"],
-  Q: ["01110", "10001", "10001", "10001", "10101", "10010", "01101"],
-  R: ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
-  S: ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
-  T: ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
-  U: ["10001", "10001", "10001", "10001", "10001", "10001", "01110"],
-  V: ["10001", "10001", "10001", "10001", "10001", "01010", "00100"],
-  W: ["10001", "10001", "10001", "10101", "10101", "10101", "01010"],
-  X: ["10001", "10001", "01010", "00100", "01010", "10001", "10001"],
-  Y: ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
-  Z: ["11111", "00001", "00010", "00100", "01000", "10000", "11111"],
-  0: ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
-  1: ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-  2: ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
-  3: ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
-  4: ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
-  5: ["11111", "10000", "10000", "11110", "00001", "00001", "11110"],
-  6: ["01110", "10000", "10000", "11110", "10001", "10001", "01110"],
-  7: ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
-  8: ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
-  9: ["01110", "10001", "10001", "01111", "00001", "00001", "01110"],
-  "-": ["00000", "00000", "00000", "11111", "00000", "00000", "00000"],
-  ".": ["00000", "00000", "00000", "00000", "00000", "00110", "00110"],
-};
-
-function makeCertificatePng() {
-  const lines = [
+async function makeCertificatePng() {
+  return makeTextPng([
     "CERTIFICATE OF ACHIEVEMENT",
     "AWARDED TO AARAV SHARMA",
     "WINNER BENGALURU HACKATHON 2025",
     "TECH INNOVATORS ASSOCIATION",
-  ];
-  const scale = 7;
-  const margin = 35;
-  const lineHeight = 9 * scale;
-  const width = Math.max(...lines.map((line) => line.length * 6 * scale)) + margin * 2;
-  const height = lines.length * lineHeight + margin * 2;
-  const pixels = Buffer.alloc((width * 4 + 1) * height, 255);
-  for (let y = 0; y < height; y += 1) pixels[y * (width * 4 + 1)] = 0;
-  lines.forEach((line, lineIndex) => {
-    [...line].forEach((character, characterIndex) => {
-      const bitmap = glyphs[character];
-      if (!bitmap) return;
-      bitmap.forEach((row, rowIndex) => {
-        [...row].forEach((on, columnIndex) => {
-          if (on !== "1") return;
-          for (let dy = 0; dy < scale; dy += 1) {
-            for (let dx = 0; dx < scale; dx += 1) {
-              const x = margin + (characterIndex * 6 + columnIndex) * scale + dx;
-              const y = margin + lineIndex * lineHeight + rowIndex * scale + dy;
-              const offset = y * (width * 4 + 1) + 1 + x * 4;
-              pixels[offset] = 0;
-              pixels[offset + 1] = 0;
-              pixels[offset + 2] = 0;
-              pixels[offset + 3] = 255;
-            }
-          }
-        });
-      });
-    });
-  });
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width, 0);
-  header.writeUInt32BE(height, 4);
-  header[8] = 8;
-  header[9] = 6;
-  return Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    pngChunk("IHDR", header),
-    pngChunk("IDAT", deflateSync(pixels)),
-    pngChunk("IEND", Buffer.alloc(0)),
+    "SKILLS PYTHON",
+  ]);
+}
+
+async function makeResumePng() {
+  return makeTextPng([
+    "JANE DOE",
+    "SOFTWARE ENGINEER",
+    "SUMMARY",
+    "ENGINEER BUILDING RELIABLE BACKEND SERVICES",
+    "TECHNICAL SKILLS",
+    "TYPESCRIPT PYTHON NODE JS AWS",
+    "WORK EXPERIENCE",
+    "SOFTWARE ENGINEER AT NORTHSTAR LABS 2024 PRESENT",
+    "BUILT API SERVICES WITH NODE JS",
+    "PROJECTS",
+    "SERVICE OBSERVABILITY DASHBOARD",
+    "EDUCATION",
+    "BACHELOR COMPUTER SCIENCE NORTHSTAR UNIVERSITY",
   ]);
 }
 
@@ -426,6 +442,30 @@ async function createTableDocx() {
     ],
   });
   return Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph("Sample Resume"), table] }] }));
+}
+
+async function createResumeDocx() {
+  const lines = [
+    "Mira Chen",
+    "Software Engineer",
+    "mira.chen@example.com",
+    "SUMMARY",
+    "Software engineer building reliable API services and cloud products.",
+    "TECHNICAL SKILLS",
+    "TypeScript, Python, Node.js, AWS, PostgreSQL, Terraform",
+    "WORK EXPERIENCE",
+    "Software Engineer at Northstar Labs 2023 - Present",
+    "Built API services and improved deployment reliability.",
+    "PROJECTS",
+    "Service Observability Dashboard",
+    "EDUCATION",
+    "Bachelor of Computer Science, Northstar University",
+    "CERTIFICATIONS",
+    "AWS Certified Developer",
+  ];
+  return Packer.toBuffer(new Document({
+    sections: [{ children: lines.map((line) => new Paragraph(line)) }],
+  }));
 }
 
 function makeDraft() {
@@ -516,7 +556,16 @@ async function takeLocalSnapshot() {
     if (error?.code !== "ENOENT") throw error;
     filesDirectoryExists = false;
   }
-  return { database, databaseExists, files, filesDirectoryExists };
+  let profiles = [];
+  let profilesFileExists = true;
+  try {
+    profiles = JSON.parse(await readFile(path.join(dataDirectory, "profiles.json"), "utf8"));
+    assert(Array.isArray(profiles), "Local career profile vault must contain a JSON array.");
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+    profilesFileExists = false;
+  }
+  return { database, databaseExists, files, filesDirectoryExists, profiles, profilesFileExists };
 }
 
 function uploadForm(fieldName, filename, contentType, data) {
@@ -529,6 +578,17 @@ async function uploadPdf(name, entries) {
   const result = assertStatus(await api("/resumes/upload", {
     method: "POST",
     body: uploadForm("resume", name, "application/pdf", buildPdf(entries)),
+  }), 201);
+  const id = result.body?.resume?.id;
+  assert.equal(typeof id, "string", "Upload response omitted resume.id");
+  createdResumeIds.add(id);
+  return result.body.resume;
+}
+
+async function uploadResumeFile(name, contentType, data) {
+  const result = assertStatus(await api("/resumes/upload", {
+    method: "POST",
+    body: uploadForm("resume", name, contentType, data),
   }), 201);
   const id = result.body?.resume?.id;
   assert.equal(typeof id, "string", "Upload response omitted resume.id");
@@ -564,12 +624,234 @@ async function runVerification() {
     return resume;
   });
 
+  const docxSample = await createResumeDocx();
+  await check("DOCX resume extraction, ATS scoring, and profile hydration", async () => {
+    const resume = await uploadResumeFile(
+      "sample-resume.docx",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      docxSample,
+    );
+    assert.match(resume.rawText, /TypeScript/u);
+    assert(resume.parsedProfile.skills.includes("TypeScript"));
+    assert.equal(resume.fileType, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    const xray = assertStatus(await api(`/parser-xray/${resume.id}`), 200).body;
+    assert(Number.isInteger(xray.atsParsabilityScore));
+    const profile = assertStatus(await api(`/profile/from-resume/${resume.id}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    }), 200).body;
+    assert(profile.extractedFields.includes("personal.email"));
+    assert(profile.profile.skills.includes("TypeScript"));
+    return resume;
+  });
+
+  const imageResume = await check("PNG resume OCR, ATS scoring, and profile hydration", async () => {
+    const resume = await uploadResumeFile("sample-resume.png", "image/png", await makeResumePng());
+    assert(resume.rawText.trim().length > 30, "OCR extracted no resume text");
+    assert(resume.parserTraps.some((trap) => trap.type === "image_only_resume"), "Image-only warning was not returned");
+    assert(resume.parsedProfile.skills.length > 0, "OCR resume did not hydrate skills");
+    const xray = assertStatus(await api(`/parser-xray/${resume.id}`), 200).body;
+    assert(Number.isInteger(xray.atsParsabilityScore));
+    const profile = assertStatus(await api(`/profile/from-resume/${resume.id}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    }), 200).body;
+    assert(profile.profile.skills.length > 0, "OCR profile extraction returned no skills");
+    assert(profile.profile.experience.length > 0, `OCR profile extraction returned no experience. Text: ${resume.rawText}`);
+    assert(profile.profile.education.length > 0, "OCR profile extraction returned no education");
+    const roles = assertStatus(await api(`/role-matcher/${resume.id}/match`, { method: "POST" }), 200).body;
+    assert.equal(roles.roles.length, 5);
+    return resume;
+  });
+
   const cleanXray = await check("Clean PDF X-Ray and weighted score", async () => {
     const result = assertStatus(await api(`/parser-xray/${clean.id}`), 200);
     assert(!result.body.parserTraps.some((trap) => trap.type === "column_collision"), "Clean dated experience was flagged as two-column");
     assert(result.body.atsParsabilityScore >= 85, `ATS score was ${result.body.atsParsabilityScore}`);
     assert.equal(result.body.scoreBreakdown.overall, result.body.atsParsabilityScore);
     return result.body;
+  });
+
+  await check("Merge certificate-image profile details without overwriting user fields", async () => {
+    const existing = makeCareerProfile();
+    const form = uploadForm("file", "certificate.png", "image/png", await makeCertificatePng());
+    form.append("mode", "merge");
+    form.append("existingProfile", JSON.stringify(existing));
+    const result = assertStatus(await api("/profile/enrich-from-file", { method: "POST", body: form }), 200);
+    assert.equal(result.body.profile.personal.fullName, existing.personal.fullName);
+    assert.equal(result.body.profile.personal.email, existing.personal.email);
+    assert(result.body.profile.skills.some((skill) => skill.toLowerCase() === "python"));
+    assert(result.body.profile.certifications.length > existing.certifications.length ||
+      result.body.profile.achievements.length > existing.achievements.length,
+    "Certificate image did not add credentials or achievements");
+    assert.equal(result.body.completenessPercent, 100);
+  });
+
+  await check("Merge DOCX profile updates and deduplicate existing details", async () => {
+    const existing = makeCareerProfile();
+    const form = uploadForm("file", "career-update.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", docxSample);
+    form.append("mode", "merge");
+    form.append("existingProfile", JSON.stringify(existing));
+    const result = assertStatus(await api("/profile/enrich-from-file", { method: "POST", body: form }), 200);
+    assert.equal(result.body.profile.personal.fullName, existing.personal.fullName);
+    assert(result.body.profile.skills.some((skill) => skill.toLowerCase() === "terraform"));
+    assert(result.body.profile.certifications.some((item) => /aws certified developer/iu.test(item.name)));
+    assert.equal(new Set(result.body.profile.skills.map((skill) => skill.toLowerCase())).size, result.body.profile.skills.length);
+  });
+
+  await check("Create profile directly from a DOCX file", async () => {
+    const form = uploadForm("file", "profile-source.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", docxSample);
+    form.append("mode", "create");
+    const result = assertStatus(await api("/profile/enrich-from-file", { method: "POST", body: form }), 200);
+    assert(result.body.extractedFields.includes("personal.email"));
+    assert(result.body.profile.skills.includes("TypeScript"));
+    assert(result.body.missingFields.some((field) => field.key === "workingStatus.noticePeriod"));
+  });
+
+  await check("Create profile directly from a PDF file", async () => {
+    const form = uploadForm("file", "profile-source.pdf", "application/pdf", buildPdf(cleanPdfEntries));
+    form.append("mode", "create");
+    const result = assertStatus(await api("/profile/enrich-from-file", { method: "POST", body: form }), 200);
+    assert(result.body.profile.skills.length > 0);
+    assert(result.body.profile.experience.length > 0);
+    assert(result.body.profile.education.length > 0);
+  });
+
+  const autoProfile = await check("Career profile extraction and missing details", async () => {
+    const existingProfileId = randomUUID();
+    const result = assertStatus(await api(`/profile/from-resume/${clean.id}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        existingProfile: {
+          id: existingProfileId,
+          personal: { fullName: "User-Entered Name" },
+          workingStatus: { targetDreamRole: "Backend Developer" },
+        },
+      }),
+    }), 200);
+    assert.equal(result.body.profile.id, existingProfileId);
+    assert.equal(result.body.profile.personal.fullName, "User-Entered Name", "Resume extraction overwrote a user-entered name");
+    assert.equal(result.body.profile.workingStatus.targetDreamRole, "Backend Developer", "Resume extraction overwrote the user-entered target role");
+    assert.equal(result.body.profile.personal.email, "aarav.sharma@example.com");
+    assert(result.body.extractedFields.includes("personal.email"));
+    assert(result.body.extractedFields.includes("personal.fullName"));
+    assert(result.body.extractedFields.includes("workingStatus.currentRole"));
+    assert(result.body.missingFields.some((field) => field.key === "personal.dateOfBirth"));
+    assert(result.body.missingFields.some((field) => field.key === "workingStatus.noticePeriod"));
+    assert(result.body.extractedFields.includes("personal.languages"));
+    assert.equal(result.body.executionMode, "heuristic");
+    return result.body;
+  });
+  await check("Career profile extraction rejects missing resume", async () => {
+    assertStatus(await api("/profile/from-resume/00000000-0000-4000-8000-000000000000", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    }), 404);
+  });
+
+  const manualProfile = makeCareerProfile();
+  await check("Career profile manual evaluation and completeness", async () => {
+    const result = assertStatus(await api("/profile/evaluate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(manualProfile),
+    }), 200);
+    assert.equal(result.body.executionMode, "heuristic");
+    assert.deepEqual(result.body.extractedFields, []);
+    assert.equal(result.body.completenessPercent, 100);
+    assert.equal(result.body.missingFields.length, 0);
+    assert(Number.isInteger(result.body.profile.personal.age) && result.body.profile.personal.age > 0);
+    return result.body;
+  });
+
+  const syncedCareerResume = await check("Career profile sync through creator ingestion", async () => {
+    const result = assertStatus(await api("/profile/sync-to-resume", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(manualProfile),
+    }), 201);
+    assert.equal(result.body.profile.linkedResumeId, result.body.resumeId);
+    assert(Number.isInteger(result.body.atsScore) && result.body.atsScore >= 0 && result.body.atsScore <= 100);
+    createdResumeIds.add(result.body.resumeId);
+    return result.body;
+  });
+  await check("Career profile synced resume parser analysis", async () => {
+    const result = assertStatus(await api(`/parser-xray/${syncedCareerResume.resumeId}`), 200);
+    assert.equal(result.body.parserTraps.length, 0, JSON.stringify(result.body.parserTraps));
+    assert(result.body.atsParsabilityScore >= 85, `Career-profile ATS score was ${result.body.atsParsabilityScore}`);
+  });
+
+  const vaultProfileId = randomUUID();
+  const vaultPinHash = createHash("sha256").update("verification-pin").digest("hex");
+  createdProfileVaults.set(vaultProfileId, vaultPinHash);
+  const vaultProfile = makeCareerProfile(vaultProfileId);
+  await check("Career profile vault save with PIN", async () => {
+    const result = assertStatus(await api(`/profile/vault/${vaultProfileId}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "x-profile-pin-hash": vaultPinHash,
+      },
+      body: JSON.stringify(vaultProfile),
+    }), 200);
+    assert.equal(result.body.profile.id, vaultProfileId);
+    assert(!JSON.stringify(result.body).includes(vaultPinHash), "Vault response exposed the stored PIN hash");
+    return result.body;
+  });
+  await check("Career profile vault rejects missing PIN", async () => {
+    const result = assertStatus(await api(`/profile/vault/${vaultProfileId}`), 401);
+    assert.equal(result.body.code, "PROFILE_LOCKED");
+    assert.equal(result.body.error, "Profile PIN required or invalid");
+  });
+  await check("Career profile vault rejects incorrect PIN", async () => {
+    const result = assertStatus(await api(`/profile/vault/${vaultProfileId}`, {
+      headers: { "x-profile-pin-hash": createHash("sha256").update("incorrect-pin").digest("hex") },
+    }), 401);
+    assert.equal(result.body.code, "PROFILE_LOCKED");
+  });
+  await check("Career profile vault rejects update without PIN", async () => {
+    const updatedProfile = { ...vaultProfile, personal: { ...vaultProfile.personal, headline: "Unauthorized update" } };
+    const result = assertStatus(await api(`/profile/vault/${vaultProfileId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updatedProfile),
+    }), 401);
+    assert.equal(result.body.code, "PROFILE_LOCKED");
+  });
+  await check("Career profile vault updates with matching PIN", async () => {
+    const updatedProfile = { ...vaultProfile, personal: { ...vaultProfile.personal, headline: "Updated profile headline" } };
+    const result = assertStatus(await api(`/profile/vault/${vaultProfileId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "x-profile-pin-hash": vaultPinHash },
+      body: JSON.stringify(updatedProfile),
+    }), 200);
+    assert.equal(result.body.profile.personal.headline, "Updated profile headline");
+  });
+  await check("Career profile vault unlocks with matching PIN", async () => {
+    const result = assertStatus(await api(`/profile/vault/${vaultProfileId}`, {
+      headers: { "x-profile-pin-hash": vaultPinHash },
+    }), 200);
+    assert.equal(result.body.profile.id, vaultProfileId);
+    assert.equal(result.body.profile.personal.headline, "Updated profile headline");
+    assert(!JSON.stringify(result.body).includes(vaultPinHash), "Vault response exposed the stored PIN hash");
+  });
+  await check("Career profile vault requires PIN to delete", async () => {
+    const result = assertStatus(await api(`/profile/vault/${vaultProfileId}`, { method: "DELETE" }), 401);
+    assert.equal(result.body.code, "PROFILE_LOCKED");
+  });
+  await check("Career profile vault deletion and cleanup", async () => {
+    const deleted = assertStatus(await api(`/profile/vault/${vaultProfileId}`, {
+      method: "DELETE",
+      headers: { "x-profile-pin-hash": vaultPinHash },
+    }), 200);
+    assert.equal(deleted.body.deleted, true);
+    createdProfileVaults.delete(vaultProfileId);
+    assertStatus(await api(`/profile/vault/${vaultProfileId}`), 404);
+    activeHttpStatus = 200;
   });
 
   const twoColumn = await check("Two-column PDF ingestion", async () => uploadPdf("two-column.pdf", twoColumnEntries));
@@ -780,14 +1062,27 @@ async function runVerification() {
   await check("OCR certificate and award image scan", async () => {
     const result = assertStatus(await api("/creator/scan-image", {
       method: "POST",
-      body: uploadForm("image", "certificate.png", "image/png", makeCertificatePng()),
+      body: uploadForm("image", "certificate.png", "image/png", await makeCertificatePng()),
     }), 200);
     assert(result.body.extractedText.trim().length > 15, "OCR extracted no readable text");
     assert(Object.keys(result.body.suggestedPatch).length > 0, "OCR returned no structured field suggestions");
     assert(result.body.suggestedPatch.certifications?.length || result.body.suggestedPatch.achievements?.length, "OCR did not map the certificate/award");
     return result.body;
   });
-  await check("Reject non-image scan upload", async () => assertStatus(await api("/creator/scan-image", {
+  await check("Creator scanner extracts PDF and DOCX documents", async () => {
+    const pdfResult = assertStatus(await api("/creator/scan-image", {
+      method: "POST",
+      body: uploadForm("image", "creator-scan.pdf", "application/pdf", buildPdf(cleanPdfEntries)),
+    }), 200);
+    assert(pdfResult.body.extractedText.includes("TypeScript"));
+    const docxResult = assertStatus(await api("/creator/scan-image", {
+      method: "POST",
+      body: uploadForm("image", "creator-scan.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", docxSample),
+    }), 200);
+    assert(docxResult.body.extractedText.includes("TypeScript"));
+    assert(Object.keys(docxResult.body.suggestedPatch).length > 0);
+  });
+  await check("Reject unsupported creator scan upload", async () => assertStatus(await api("/creator/scan-image", {
     method: "POST",
     body: uploadForm("image", "not-image.txt", "text/plain", Buffer.from("not an image")),
   }), 400));
@@ -864,6 +1159,25 @@ async function runVerification() {
 }
 
 async function cleanupAndVerifyPersistence() {
+  if (createdProfileVaults.size) {
+    const started = performance.now();
+    try {
+      const results = await Promise.all([...createdProfileVaults].map(([id, pinHash]) =>
+        api(`/profile/vault/${id}`, {
+          method: "DELETE",
+          headers: { "x-profile-pin-hash": pinHash },
+        }),
+      ));
+      const invalid = results.filter((result) => ![200, 404].includes(result.response.status));
+      assert.equal(invalid.length, 0, `Could not delete ${invalid.length} test career profile(s)`);
+      createdProfileVaults.clear();
+      report.push({ name: "Delete test career profile vault records", status: 200, ms: performance.now() - started, passed: true });
+    } catch (error) {
+      report.push({ name: "Delete test career profile vault records", status: 500, ms: performance.now() - started, passed: false });
+      failure ??= error;
+    }
+  }
+
   if (createdResumeIds.size) {
     const started = performance.now();
     activeHttpStatus = "—";
@@ -888,6 +1202,8 @@ async function cleanupAndVerifyPersistence() {
       const afterResumeIds = after.database.resumes.map((resume) => resume.id).sort();
       assert.deepEqual(afterResumeIds, beforeResumeIds, "Local resume records differ from the pre-test snapshot");
       assert.deepEqual(after.files, baseline.local.files, "Local resume files differ from the pre-test snapshot");
+      assert.deepEqual(after.profiles, baseline.local.profiles, "Local career profile vault records differ from the pre-test snapshot");
+      assert.equal(after.profilesFileExists, baseline.local.profilesFileExists, "Local career profile store file existence changed");
       const liveIds = new Set(afterResumeIds);
       for (const table of ["role_analyses", "skill_projects", "bullet_rewrites", "interview_sessions"]) {
         assert(after.database[table].every((record) => liveIds.has(record.resumeId)), `${table} contains an orphaned module record`);
@@ -901,6 +1217,9 @@ async function cleanupAndVerifyPersistence() {
           await rmdir(filesDirectory);
         } catch (error) {
           if (error?.code !== "ENOENT") throw error;
+        }
+        if (!baseline.local.profilesFileExists) {
+          await rm(path.join(dataDirectory, "profiles.json"), { force: true });
         }
       }
       report.push({ name: "Local DB, module, and file integrity", status: 200, ms: performance.now() - started, passed: true });
@@ -929,17 +1248,21 @@ function printReport() {
 try {
   const healthResponse = await check("Backend availability (existing or auto-start)", async () => {
     const existing = await probeHealth(apiBase);
-    if (existing) {
-      activeHttpStatus = existing.response.status;
-      return existing;
-    }
     if (forceExternalServer) {
-      throw new Error(`No healthy external backend at ${apiBase}. Start it or unset VERIFY_FORCE_EXTERNAL.`);
+      if (existing?.body.databaseMode === "local") {
+        activeHttpStatus = existing.response.status;
+        return existing;
+      }
+      if (existing?.body.databaseMode === "supabase") {
+        throw new Error("Refusing to run destructive verification against a live Supabase-backed server.");
+      }
+      throw new Error(`No healthy local external backend at ${apiBase}. Start one or unset VERIFY_FORCE_EXTERNAL.`);
     }
     const started = await startIsolatedBackend();
     activeHttpStatus = started.response.status;
     return started;
   });
+  assert.equal(healthResponse.body?.databaseMode, "local", "Verification must only run against isolated local storage.");
   baseline = {
     databaseMode: healthResponse.body?.databaseMode,
     local: healthResponse.body?.databaseMode === "local" ? await takeLocalSnapshot() : null,

@@ -18,8 +18,16 @@ function parseBody<T>(schema: z.ZodType<T>, body: unknown): T {
 }
 
 export async function scanCreatorImageController(request: Request, response: Response): Promise<void> {
-  if (!request.file) throw new HttpError(400, "Select an image in the 'image' field.");
-  response.status(200).json(await scanCreatorImage(request.file));
+  if (!request.file) throw new HttpError(400, "Select a supported document in the 'image' field.");
+  const header = request.headers["x-gemini-api-key"];
+  if (Array.isArray(header)) throw new HttpError(400, "Invalid x-gemini-api-key header.");
+  let apiKey: string | undefined;
+  if (header !== undefined) {
+    const parsed = z.string().trim().min(1).max(512).safeParse(header);
+    if (!parsed.success) throw new RequestValidationError(parsed.error.flatten());
+    apiKey = parsed.data;
+  }
+  response.status(200).json(await scanCreatorImage(request.file, apiKey));
 }
 
 export async function scanCreatorUrlController(request: Request, response: Response): Promise<void> {

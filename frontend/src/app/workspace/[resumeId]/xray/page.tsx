@@ -5,11 +5,13 @@ import { useEffect, useState } from "react";
 import type { ParserXrayResponse } from "@resume-screening/shared/types";
 import { getParserXray } from "@/lib/apiClient";
 import { WorkspacePage } from "@/components/WorkspacePage";
+import { useAppSettings } from "@/lib/settingsStore";
 
 type Tab = "text" | "profile";
 
 export default function XrayPage() {
   const { resumeId } = useParams<{ resumeId: string }>();
+  const { showDeveloperJson } = useAppSettings();
   const [result, setResult] = useState<ParserXrayResponse | null>(null);
   const [tab, setTab] = useState<Tab>("text");
   const [error, setError] = useState("");
@@ -27,10 +29,10 @@ export default function XrayPage() {
           <section className="min-w-0 rounded-2xl border border-slate-200 bg-white">
             <div className="flex border-b border-slate-100 p-2">
               <button className={`rounded-lg px-4 py-2 text-sm font-semibold ${tab === "text" ? "bg-indigo-50 text-indigo-700" : "text-slate-500"}`} onClick={() => setTab("text")} type="button">Extracted raw text</button>
-              <button className={`rounded-lg px-4 py-2 text-sm font-semibold ${tab === "profile" ? "bg-indigo-50 text-indigo-700" : "text-slate-500"}`} onClick={() => setTab("profile")} type="button">Parsed JSON</button>
+              {showDeveloperJson && <button className={`rounded-lg px-4 py-2 text-sm font-semibold ${tab === "profile" ? "bg-indigo-50 text-indigo-700" : "text-slate-500"}`} onClick={() => setTab("profile")} type="button">Parsed JSON</button>}
             </div>
             <div className="max-h-[36rem] overflow-auto p-5">
-              {tab === "text"
+              {tab === "text" || !showDeveloperJson
                 ? <pre className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{result.rawText || "No selectable text found."}</pre>
                 : <pre className="overflow-auto text-xs leading-5 text-slate-600">{JSON.stringify(result.parsedProfile, null, 2)}</pre>}
             </div>

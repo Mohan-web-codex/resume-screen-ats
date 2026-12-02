@@ -8,3 +8,4 @@ coverage/
 !.env.example
 !.env.local.example
 backend/.local-data/
+frontend/figma design/

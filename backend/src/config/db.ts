@@ -1,10 +1,11 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { env } from "./env.js";
 import type { ResumeRecord } from "../../../shared/types/resume.types.js";
+import type { UserCareerProfile } from "../../../shared/types/career-profile.types.js";
 
 type LocalDatabase = {
   resumes: ResumeRecord[];
@@ -14,9 +15,18 @@ type LocalDatabase = {
   interview_sessions: Record<string, unknown>[];
 };
 
+export interface CareerProfileVaultRecord {
+  id: string;
+  pinHash: string | null;
+  profile: UserCareerProfile;
+  createdAt: string;
+  updatedAt: string;
+}
+
 const dataDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.local-data");
 const databaseFile = path.join(dataDirectory, "database.json");
 const filesDirectory = path.join(dataDirectory, "files");
+const profilesFile = path.join(dataDirectory, "profiles.json");
 let localWriteQueue: Promise<void> = Promise.resolve();
 const useSupabase = Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
 const supabase: SupabaseClient | null = useSupabase
@@ -25,6 +35,47 @@ const supabase: SupabaseClient | null = useSupabase
 
 function emptyDatabase(): LocalDatabase {
   return { resumes: [], role_analyses: [], skill_projects: [], bullet_rewrites: [], interview_sessions: [] };
+}
+
+function isCareerProfileTableMissing(error: { code?: string } | null): boolean {
+  return error?.code === "42P01" || error?.code === "PGRST205";
+}
+
+async function readLocalCareerProfiles(): Promise<CareerProfileVaultRecord[]> {
+  await mkdir(dataDirectory, { recursive: true });
+  try {
+    const records: unknown = JSON.parse(await readFile(profilesFile, "utf8"));
+    if (!Array.isArray(records)) throw new Error("Local career profile store must contain a JSON array.");
+    return records as CareerProfileVaultRecord[];
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+async function writeLocalCareerProfiles(records: CareerProfileVaultRecord[]): Promise<void> {
+  await writeJsonFileAtomically(profilesFile, records);
+}
+
+function fromCareerProfileRow(row: Record<string, unknown>): CareerProfileVaultRecord {
+  return {
+    id: String(row.id),
+    pinHash: typeof row.pin_hash === "string" ? row.pin_hash : null,
+    profile: row.profile_json as UserCareerProfile,
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+function toCareerProfileRow(record: CareerProfileVaultRecord): Record<string, unknown> {
+  return {
+    id: record.id,
+    pin_hash: record.pinHash,
+    profile_json: record.profile,
+    linked_resume_id: record.profile.linkedResumeId,
+    created_at: record.createdAt,
+    updated_at: record.updatedAt,
+  };
 }
 
 async function serializeLocalWrite<T>(operation: () => Promise<T>): Promise<T> {
@@ -44,10 +95,35 @@ async function readDatabase(): Promise<LocalDatabase> {
 }
 
 async function writeDatabase(database: LocalDatabase): Promise<void> {
+  await writeJsonFileAtomically(databaseFile, database);
+}
+
+async function writeJsonFileAtomically(filePath: string, value: unknown): Promise<void> {
   await mkdir(dataDirectory, { recursive: true });
-  const temporary = `${databaseFile}.${randomUUID()}.tmp`;
-  await writeFile(temporary, JSON.stringify(database, null, 2), "utf8");
-  await rename(temporary, databaseFile);
+  const temporary = `${filePath}.${randomUUID()}.tmp`;
+  await writeFile(temporary, JSON.stringify(value, null, 2), "utf8");
+  try {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        await rename(temporary, filePath);
+        return;
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (process.platform !== "win32" || !["EPERM", "EBUSY", "EACCES"].includes(code ?? "") || attempt >= 5) {
+          if (process.platform === "win32" && ["EPERM", "EBUSY", "EACCES"].includes(code ?? "")) {
+            await copyFile(temporary, filePath);
+            await rm(temporary, { force: true });
+            return;
+          }
+          throw error;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20 * (attempt + 1)));
+      }
+    }
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw error;
+  }
 }
 
 function fromDatabaseRow(row: Record<string, unknown>): ResumeRecord {
@@ -252,6 +328,46 @@ export async function updateModuleRecord(
     database[table][index] = { ...database[table][index], ...updates };
     await writeDatabase(database);
     return database[table][index];
+  });
+}
+
+export async function getCareerProfileVaultRecord(id: string): Promise<CareerProfileVaultRecord | null> {
+  if (supabase) {
+    const { data, error } = await supabase.from("career_profiles").select("*").eq("id", id).maybeSingle();
+    if (!error) return data ? fromCareerProfileRow(data as Record<string, unknown>) : null;
+    if (!isCareerProfileTableMissing(error)) throw new Error(`Career profile lookup failed: ${error.message}`);
+  }
+  return (await readLocalCareerProfiles()).find((record) => record.id === id) ?? null;
+}
+
+export async function saveCareerProfileVaultRecord(record: CareerProfileVaultRecord): Promise<void> {
+  if (supabase) {
+    const { error } = await supabase.from("career_profiles").upsert(toCareerProfileRow(record), { onConflict: "id" });
+    if (!error) return;
+    if (!isCareerProfileTableMissing(error)) throw new Error(`Career profile save failed: ${error.message}`);
+  }
+  await serializeLocalWrite(async () => {
+    const records = await readLocalCareerProfiles();
+    const index = records.findIndex((entry) => entry.id === record.id);
+    if (index < 0) records.push(record);
+    else records[index] = record;
+    await writeLocalCareerProfiles(records);
+  });
+}
+
+export async function deleteCareerProfileVaultRecord(id: string): Promise<boolean> {
+  if (supabase) {
+    const { data, error } = await supabase.from("career_profiles").delete().eq("id", id).select("id");
+    if (!error) return Boolean(data?.length);
+    if (!isCareerProfileTableMissing(error)) throw new Error(`Career profile deletion failed: ${error.message}`);
+  }
+  return serializeLocalWrite(async () => {
+    const records = await readLocalCareerProfiles();
+    if (!records.some((record) => record.id === id)) return false;
+    const remaining = records.filter((record) => record.id !== id);
+    if (remaining.length) await writeLocalCareerProfiles(remaining);
+    else await rm(profilesFile, { force: true });
+    return true;
   });
 }
 

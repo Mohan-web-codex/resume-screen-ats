@@ -8,19 +8,35 @@ export interface JsonGenerationResult<T> {
   executionMode: ExecutionMode;
 }
 
-const ai = env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: env.GEMINI_API_KEY }) : null;
-export const executionMode: "ai" | "heuristic" = ai ? "ai" : "heuristic";
+export interface JsonImageInput {
+  data: Buffer;
+  mimeType: string;
+}
+
+const defaultAi = env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: env.GEMINI_API_KEY }) : null;
+export const executionMode: "ai" | "heuristic" = defaultAi ? "ai" : "heuristic";
 
 export async function generateJson<T>(
   prompt: string,
   schema: ZodType<T>,
   fallback: () => T,
+  options: { apiKey?: string; image?: JsonImageInput } = {},
 ): Promise<JsonGenerationResult<T>> {
+  const apiKey = options.apiKey?.trim();
+  const ai = apiKey ? new GoogleGenAI({ apiKey }) : defaultAi;
   if (!ai) return { data: schema.parse(fallback()), executionMode: "heuristic" };
   try {
     const result = await ai.models.generateContent({
       model: env.GEMINI_MODEL,
-      contents: prompt,
+      contents: options.image
+        ? [{
+          role: "user",
+          parts: [
+            { text: prompt },
+            { inlineData: { mimeType: options.image.mimeType, data: options.image.data.toString("base64") } },
+          ],
+        }]
+        : prompt,
       config: {
         responseMimeType: "application/json",
         abortSignal: AbortSignal.timeout(env.GEMINI_TIMEOUT_MS),

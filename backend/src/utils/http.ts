@@ -14,6 +14,15 @@ export class RequestValidationError extends HttpError {
   }
 }
 
+export class ProfileLockedError extends HttpError {
+  public readonly code = "PROFILE_LOCKED";
+
+  constructor() {
+    super(401, "Profile PIN required or invalid");
+    this.name = "ProfileLockedError";
+  }
+}
+
 export function getUuidParam(value: unknown): string {
   const parsed = z.string().uuid().safeParse(value);
   if (!parsed.success) throw new HttpError(400, "Invalid resource ID.");

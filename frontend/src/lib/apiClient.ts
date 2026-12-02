@@ -21,7 +21,10 @@ import type {
   StressInterviewEvaluation,
   StressInterviewStartResponse,
   UploadResponse,
+  ProfileEvaluationResult,
+  UserCareerProfile,
 } from "@resume-screening/shared/types";
+import { addCreatorResumeId, addOwnedResumeId } from "./settingsStore";
 
 export interface HealthResponse {
   status: "ok";
@@ -30,23 +33,70 @@ export interface HealthResponse {
   executionMode?: "ai" | "heuristic";
 }
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000/api";
+const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5101/api";
+const responseCache = new Map<string, { expiresAt: number; value: unknown }>();
+const inFlightGets = new Map<string, { promise: Promise<unknown>; controller: AbortController }>();
+
+function requestHeaders(init?: RequestInit): Headers {
+  const headers = new Headers(init?.headers);
+  if (typeof window !== "undefined") {
+    const key = sessionStorage.getItem("byokGeminiKey");
+    if (key) headers.set("x-gemini-api-key", key);
+  }
+  return headers;
+}
+
+function cacheDuration(path: string): number {
+  if (path === "/health") return 10_000;
+  if (path === "/resumes") return 5_000;
+  if (path.startsWith("/role-matcher/suggest?")) return 30_000;
+  return 0;
+}
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${apiBaseUrl}${path}`, init);
-  if (!response.ok) {
-    let message = `Request failed with HTTP ${response.status}.`;
-    try {
-      const body: unknown = await response.json();
-      if (typeof body === "object" && body !== null && "error" in body && typeof body.error === "string") {
-        message = body.error;
-      }
-    } catch {
-      // Keep the HTTP status as the surfaced error when no JSON body is available.
-    }
-    throw new Error(message);
+  const method = (init?.method ?? "GET").toUpperCase();
+  const cacheMs = method === "GET" ? cacheDuration(path) : 0;
+  const cached = responseCache.get(path);
+  if (cacheMs && cached && cached.expiresAt > Date.now()) return cached.value as T;
+  if (cacheMs) {
+    const pending = inFlightGets.get(path);
+    if (pending) return pending.promise as Promise<T>;
   }
-  return response.json() as Promise<T>;
+
+  const controller = new AbortController();
+  const operation = (async () => {
+    const response = await fetch(`${apiBaseUrl}${path}`, {
+      ...init,
+      headers: requestHeaders(init),
+      signal: init?.signal ?? controller.signal,
+    });
+    if (!response.ok) {
+      let message = `Request failed with HTTP ${response.status}.`;
+      try {
+        const body: unknown = await response.json();
+        if (typeof body === "object" && body !== null && "error" in body && typeof body.error === "string") {
+          message = body.error;
+        }
+      } catch {
+        // Keep the HTTP status as the surfaced error when no JSON body is available.
+      }
+      throw new Error(message);
+    }
+    const result = await response.json() as T;
+    if (cacheMs) responseCache.set(path, { expiresAt: Date.now() + cacheMs, value: result });
+    if (method !== "GET") {
+      responseCache.clear();
+      inFlightGets.forEach(({ controller }) => controller.abort());
+      inFlightGets.clear();
+    }
+    return result;
+  })();
+  if (cacheMs) inFlightGets.set(path, { promise: operation, controller });
+  try {
+    return await operation;
+  } finally {
+    if (cacheMs) inFlightGets.delete(path);
+  }
 }
 
 export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
@@ -68,7 +118,10 @@ export function getResume(resumeId: string): Promise<ResumeRecord> {
 export function uploadResume(file: File): Promise<UploadResponse> {
   const form = new FormData();
   form.append("resume", file);
-  return requestJson("/resumes/upload", { method: "POST", body: form });
+  return requestJson<UploadResponse>("/resumes/upload", { method: "POST", body: form }).then((result) => {
+    addOwnedResumeId(result.resume.id);
+    return result;
+  });
 }
 
 export function scanCreatorImage(file: File): Promise<ScanAutofillResponse> {
@@ -105,8 +158,12 @@ export async function exportCreatedResume(draft: ResumeDraft, format: "pdf" | "d
 }
 
 export function saveAndAnalyzeResume(draft: ResumeDraft): Promise<CreatorSaveResponse> {
-  return requestJson("/creator/save-and-analyze", {
+  return requestJson<CreatorSaveResponse>("/creator/save-and-analyze", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ draft }),
+  }).then((result) => {
+    addOwnedResumeId(result.resume.id);
+    addCreatorResumeId(result.resume.id);
+    return result;
   });
 }
 
@@ -171,4 +228,75 @@ export function evaluateStressInterview(
   return requestJson(`/stress-interview/${encodeURIComponent(resumeId)}/evaluate`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
+}
+
+export interface ProfileSyncResponse {
+  resumeId: string;
+  atsScore: number;
+  profile: UserCareerProfile;
+}
+
+export function autoFillProfile(resumeId: string, existingProfile?: Partial<UserCareerProfile>): Promise<ProfileEvaluationResult> {
+  return requestJson(`/profile/from-resume/${encodeURIComponent(resumeId)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(existingProfile ? { existingProfile } : {}),
+  });
+}
+
+export function enrichProfileFromFile(
+  file: File,
+  mode: "create" | "merge",
+  existingProfile?: Partial<UserCareerProfile>,
+): Promise<ProfileEvaluationResult> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("mode", mode);
+  if (existingProfile) form.append("existingProfile", JSON.stringify(existingProfile));
+  return requestJson("/profile/enrich-from-file", { method: "POST", body: form });
+}
+
+export function evaluateCareerProfile(profile: UserCareerProfile): Promise<ProfileEvaluationResult> {
+  return requestJson("/profile/evaluate", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(profile),
+  });
+}
+
+export function syncCareerProfile(profile: UserCareerProfile): Promise<ProfileSyncResponse> {
+  return requestJson<ProfileSyncResponse>("/profile/sync-to-resume", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(profile),
+  }).then((result) => {
+    addOwnedResumeId(result.resumeId);
+    return result;
+  });
+}
+
+function pinHeaders(pinHash?: string): HeadersInit | undefined {
+  return pinHash ? { "x-profile-pin-hash": pinHash } : undefined;
+}
+
+export function saveProfileVault(profile: UserCareerProfile, pinHash?: string): Promise<{ profile: UserCareerProfile }> {
+  return requestJson(`/profile/vault/${encodeURIComponent(profile.id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...pinHeaders(pinHash) },
+    body: JSON.stringify(profile),
+  });
+}
+
+export function loadProfileVault(profileId: string, pinHash?: string): Promise<{ profile: UserCareerProfile }> {
+  return requestJson(`/profile/vault/${encodeURIComponent(profileId)}`, { headers: pinHeaders(pinHash) });
+}
+
+export function deleteProfileVault(profileId: string, pinHash?: string): Promise<{ deleted: true }> {
+  return requestJson(`/profile/vault/${encodeURIComponent(profileId)}`, {
+    method: "DELETE", headers: pinHeaders(pinHash),
+  });
+}
+
+export async function downloadResumeFile(resumeId: string): Promise<Blob> {
+  const response = await fetch(`${apiBaseUrl}/resumes/${encodeURIComponent(resumeId)}/file`, {
+    headers: requestHeaders(),
+  });
+  if (!response.ok) throw new Error(`Resume download failed with HTTP ${response.status}.`);
+  return response.blob();
 }

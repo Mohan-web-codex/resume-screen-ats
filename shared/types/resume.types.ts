@@ -41,7 +41,7 @@ export interface ExtractionBlock {
 
 export interface ParserTrap {
   severity: "low" | "medium" | "high";
-  type: "scanned_page" | "low_text" | "column_collision" | "header_footer" | "icon_character" | "table_layout" | "embedded_image";
+  type: "scanned_page" | "low_text" | "column_collision" | "header_footer" | "icon_character" | "table_layout" | "embedded_image" | "image_only_resume";
   page: number;
   snippet: string;
   fixAdvice: string;
@@ -67,7 +67,7 @@ export interface ParsedProfile {
 export interface ResumeRecord {
   id: string;
   fileName: string;
-  fileType: "application/pdf" | "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  fileType: "application/pdf" | "application/vnd.openxmlformats-officedocument.wordprocessingml.document" | "image/png" | "image/jpeg" | "image/webp";
   fileSize: number;
   pageCount: number;
   storagePath: string;

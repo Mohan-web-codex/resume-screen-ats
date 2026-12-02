@@ -4,7 +4,6 @@ import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { createWorker } from "tesseract.js";
 import { Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
 import { load } from "cheerio";
 import { z } from "zod";
@@ -12,6 +11,7 @@ import type { ResumeDraft, ScanAutofillResponse } from "../../../../shared/types
 import { generateJson } from "../../config/llm.js";
 import { newId } from "../../config/db.js";
 import { HttpError } from "../../utils/http.js";
+import { extractDocument } from "../../utils/documentExtractor.js";
 import { extractCanonicalSkills } from "../../utils/skillTaxonomy.js";
 import { ingestResumeBuffer } from "../resumes/resumes.service.js";
 
@@ -173,32 +173,31 @@ const imagePatchSchema = z.object({
   activities: suggestedPatchSchema.shape.activities.optional(),
 });
 
-export async function scanCreatorImage(file: Express.Multer.File): Promise<ScanAutofillResponse> {
+export async function scanCreatorImage(file: Express.Multer.File, apiKey?: string): Promise<ScanAutofillResponse> {
   if (file.size === 0 || file.size > 5 * 1024 * 1024) {
-    throw new HttpError(400, "Upload a non-empty image no larger than 5 MB.");
+    throw new HttpError(400, "Upload a non-empty PDF, DOCX, PNG, JPG, JPEG, or WEBP file no larger than 5 MB.");
   }
-  const extension = file.originalname.toLowerCase().split(".").pop();
-  const validSignature = extension === "png"
-    ? file.buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-    : extension === "jpg" || extension === "jpeg"
-      ? file.buffer[0] === 0xff && file.buffer[1] === 0xd8
-      : extension === "webp" && file.buffer.toString("ascii", 0, 4) === "RIFF" &&
-        file.buffer.toString("ascii", 8, 12) === "WEBP";
-  if (!validSignature) throw new HttpError(400, "The image data does not match its file extension.");
-
-  const worker = await createWorker("eng");
   let extractedText: string;
+  let image: { data: Buffer; mimeType: string } | undefined;
   try {
-    const result = await worker.recognize(file.buffer);
-    extractedText = result.data.text.trim();
-  } finally {
-    await worker.terminate();
+    const extraction = await extractDocument(file.buffer, file.originalname, file.mimetype);
+    extractedText = extraction.rawText.trim();
+    if (extraction.format === "png" || extraction.format === "jpeg" || extraction.format === "webp") {
+      image = {
+        data: file.buffer,
+        mimeType: extraction.format === "png" ? "image/png" : extraction.format === "webp" ? "image/webp" : "image/jpeg",
+      };
+    }
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "The document parser returned an unknown error.";
+    throw new HttpError(400, `Unable to scan this file: ${detail}`);
   }
   const heuristic = heuristicImagePatch(extractedText);
   const generated = await generateJson(
     `Map only facts present in this OCR text into the provided resume draft fields. Never invent missing details. Classify awards and hackathon outcomes under achievements, credentials under certifications, and project evidence under projects. Extract canonical-looking skill names only when present. Input text:\n${extractedText.slice(0, 12000)}`,
     imagePatchSchema,
     () => heuristic,
+    { apiKey, image },
   );
   const suggestedPatch = generated.data;
   return imageScanResponseSchema.parse({

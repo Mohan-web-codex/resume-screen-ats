@@ -2,7 +2,7 @@
 
 Base URL: `http://localhost:5101/api` (or the configured backend port). JSON requests use `Content-Type: application/json`. Uploads use `multipart/form-data`. Module response payloads are runtime-validated against Zod schemas.
 
-Current modules: `resumes`, `parser-xray`, `role-matcher`, `skill-projects`, `bullet-rewriter`, `recruiter-scan`, `stress-interview`, and `resume-creator`.
+Current modules: `resumes`, `parser-xray`, `role-matcher`, `skill-projects`, `bullet-rewriter`, `recruiter-scan`, `stress-interview`, `resume-creator`, and `career-profile`.
 
 ## Shared response and error conventions
 
@@ -35,7 +35,7 @@ No request body.
 
 ### `POST /resumes/upload`
 
-Multipart field `resume`: a PDF or DOCX file, at most 5 MB.
+Multipart field `resume`: a PDF, DOCX, PNG, JPG, JPEG, or WEBP file, at most 5 MB. Extension, MIME type, and file signature must agree. Image resumes are OCR-processed and include an `image_only_resume` parser notice.
 
 `201` returns `{ "resume": ResumeRecord, "executionMode": "ai" | "heuristic" }`.
 
@@ -47,9 +47,9 @@ Multipart field `resume`: a PDF or DOCX file, at most 5 MB.
 - `parsedProfile` (`contact`, `summary`, `skills`, `experience`, `projects`, `education`)
 - `selectedDreamJob`, `createdAt`, `updatedAt`
 
-Each extracted block contains `id`, `page`, `text`, `x`, `y`, `width`, `height`, `fontSize`, `fontName`, `pageWidth`, and `pageHeight`. Parser trap types are `scanned_page`, `low_text`, `column_collision`, `header_footer`, `icon_character`, `table_layout`, and `embedded_image`.
+Each extracted block contains `id`, `page`, `text`, `x`, `y`, `width`, `height`, `fontSize`, `fontName`, `pageWidth`, and `pageHeight`. Parser trap types include `scanned_page`, `low_text`, `column_collision`, `header_footer`, `icon_character`, `table_layout`, `embedded_image`, and `image_only_resume`.
 
-Errors: `400` missing/invalid/corrupt PDF or DOCX; `413` file larger than 5 MB.
+Errors: `400` missing/invalid/corrupt or mismatched file; `413` file larger than 5 MB.
 
 ### `GET /resumes`
 
@@ -76,7 +76,7 @@ Returns `200` with the full `ResumeRecord`; `404` if no record exists.
 
 ### `GET /resumes/:id/file`
 
-Returns `200` with the stored original PDF or DOCX bytes, its original `Content-Type`, and `Content-Disposition: inline`. Errors: `400` invalid UUID; `404` missing resume or file.
+Returns `200` with the stored original PDF, DOCX, or image bytes, its original `Content-Type`, and `Content-Disposition: inline`. Errors: `400` invalid UUID; `404` missing resume or file.
 
 ### `DELETE /resumes/:id`
 
@@ -243,7 +243,7 @@ Each answer has a UUID `questionId` from the session and an answer of at most 8,
 
 ### `POST /creator/scan-image`
 
-Multipart field `image`: `.png`, `.jpg`, `.jpeg`, or `.webp`, at most 5 MB. OCR is local Tesseract English recognition. `200` returns:
+Multipart field `image`: `.png`, `.jpg`, `.jpeg`, `.webp`, `.pdf`, or `.docx`, at most 5 MB. Image files use pooled local Tesseract English OCR; PDF/DOCX use the shared text/layout extractor. `200` returns:
 
 ```ts
 {
@@ -254,7 +254,7 @@ Multipart field `image`: `.png`, `.jpg`, `.jpeg`, or `.webp`, at most 5 MB. OCR 
 }
 ```
 
-Errors: `400` missing, unsupported, or invalid image; `413` over 5 MB.
+Errors: `400` missing, unsupported, or invalid document; `413` over 5 MB.
 
 ### `POST /creator/scan-url`
 
@@ -303,6 +303,82 @@ JSON body `{ draft: ResumeDraft; format: "pdf" | "docx" }`. The full `ResumeDraf
 ### `POST /creator/save-and-analyze`
 
 JSON body `{ draft: ResumeDraft }` using the same full schema as export. The generated ATS-clean PDF is sent directly through the existing resume extraction and persistence pipeline. `201` returns `{ resume: ResumeRecord, executionMode }`, so clients can open `/workspace/:resumeId`. Errors: `400` invalid draft or failed PDF extraction; `413` body exceeds 2 MB.
+
+## Career Profile
+
+The shared contracts `WorkingStatusType`, `WorkModeType`, `UserCareerProfile`, `MissingProfileField`, and `ProfileEvaluationResult` are exported from `shared/types/index.ts`. The vault is browser-keyed and does not create authentication accounts. Optional PIN protection uses a client-computed SHA-256 hex digest in `x-profile-pin-hash`; the server stores only this digest and never includes it in responses.
+
+### `POST /profile/from-resume/:resumeId`
+
+Optional JSON body:
+
+```ts
+{ existingProfile?: Partial<UserCareerProfile> }
+```
+
+Nested `personal` and `workingStatus` values may also be partial. Explicitly supplied values are preserved while extracted resume details fill remaining profile fields. Optional `x-gemini-api-key` overrides the configured Gemini key for this request only; when absent, the configured key is used, otherwise deterministic extraction is used. AI output is Zod-validated and falls back to heuristic extraction if generation fails.
+
+`200` returns `ProfileEvaluationResult`:
+
+```ts
+{
+  profile: UserCareerProfile;
+  extractedFields: string[]; // dot paths such as "personal.email", "skills"
+  missingFields: {
+    key: string;
+    group: "personal" | "working_status" | "background";
+    label: string;
+    prompt: string;
+    inputType: "text" | "date" | "select" | "multiselect" | "number" | "textarea";
+    options?: string[];
+    requiredForAccuracy: boolean;
+  }[];
+  completenessPercent: number; // 0–100
+  executionMode: "ai" | "heuristic";
+}
+```
+
+`UserCareerProfile` includes UUID `id`; `personal` (full name, headline, date of birth, optional age, gender, email, phone, location, nationality, work authorization, languages, portfolio URL); `workingStatus` (status, current role/organization, experience years, notice period, work mode, target role, expected compensation); `summary`, `skills`, `experience[]`, `projects[]`, `education[]`, `certifications[]`, `achievements[]`, nullable `linkedResumeId`, and ISO `updatedAt`. Working-status values are `student_fresher`, `employed_fulltime`, `employed_parttime`, `internship`, `freelance`, `actively_looking`, `career_break`, or empty. Work-mode values are `On-site`, `Hybrid`, `Remote`, `Open to All`, or empty. Achievement categories are `hackathon`, `award`, `publication`, `milestone`, and `other`.
+
+Errors: `400` invalid UUID/body/header; `404` resume not found; `413` body exceeds 2 MB.
+
+### `POST /profile/enrich-from-file`
+
+Multipart fields: `file` (PDF, DOCX, PNG, JPG, JPEG, or WEBP, at most 5 MB), `mode` (`"create"` or `"merge"`), and optional `existingProfile` (JSON-encoded partial `UserCareerProfile`). Merge mode requires `existingProfile`; non-empty user-entered personal and working-status values are retained while skills and background records are merged and deduplicated. It extracts document text/OCR, validates structured AI output when available, and otherwise uses deterministic extraction.
+
+`200` returns the same `ProfileEvaluationResult` shape as `/profile/from-resume/:resumeId`. Errors: `400` invalid file/body or missing profile for merge mode; `413` file larger than 5 MB.
+
+### `POST /profile/evaluate`
+
+JSON body is a complete `UserCareerProfile`. The server recomputes age from a valid `YYYY-MM-DD` date of birth and reports profile gaps without running AI. `200` returns `ProfileEvaluationResult` with `extractedFields: []` and `executionMode: "heuristic"`. Errors: `400` invalid profile; `413` request body exceeds 2 MB.
+
+### `POST /profile/sync-to-resume`
+
+JSON body is a complete `UserCareerProfile`. Converts its resume-relevant fields to the shared ATS-clean creator draft format, ingests/analyzes the generated PDF through the existing pipeline, and links the resulting resume ID to the returned profile.
+
+`201`:
+
+```ts
+{ resumeId: string; atsScore: number; profile: UserCareerProfile }
+```
+
+Errors: `400` invalid profile or generated PDF; `413` request body exceeds 2 MB.
+
+### `PUT /profile/vault/:profileId`
+
+`profileId` must be a UUID and match the profile body's `id`. JSON body is a complete `UserCareerProfile`. Optional `x-profile-pin-hash` must be a 64-character SHA-256 hex string. Creates or updates the browser-keyed profile in Supabase when the career profile table is available, otherwise in the local JSON vault. An existing PIN-protected profile requires the matching digest to update; a new digest may be supplied when creating or locking an unprotected profile.
+
+`200`: `{ profile: UserCareerProfile }`. The stored digest is never returned. Errors: `400` invalid UUID/body/header or mismatched profile ID; `401` locked profile with absent/incorrect PIN digest; `413` request body exceeds 2 MB.
+
+### `GET /profile/vault/:profileId`
+
+Optional `x-profile-pin-hash` must be a 64-character SHA-256 hex string when supplied. Unlocked profiles return without a PIN; locked profiles require the matching digest.
+
+`200`: `{ profile: UserCareerProfile }`. Errors: `400` invalid UUID/header; `401` `{ "error": "Profile PIN required or invalid", "code": "PROFILE_LOCKED" }`; `404` profile not found.
+
+### `DELETE /profile/vault/:profileId`
+
+Optional `x-profile-pin-hash`; a matching digest is required for a locked profile. `200`: `{ "deleted": true }`. Errors: `400` invalid UUID/header; `401` locked profile with absent/incorrect digest; `404` profile not found.
 
 ## TypeScript contracts
 

@@ -1,16 +1,23 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { TopNavBar } from "@/components/layout/TopNavBar";
+import { ToastProvider } from "@/components/layout/ToastProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Resume Screen",
-  description: "AI resume analysis and ATS screening workspace.",
+  title: "ResumeScreen — Career Intelligence",
+  description: "A private, browser-scoped workspace for resume analysis, role matching, and career profile building.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <ToastProvider>
+          <TopNavBar />
+          {children}
+        </ToastProvider>
+      </body>
     </html>
   );
 }

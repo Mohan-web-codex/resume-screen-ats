@@ -5,8 +5,7 @@ import type { ResumeRecord, ResumeSummary } from "../../../../shared/types/resum
 import { calculateAtsScore, calculateShortlistProbability } from "../../utils/atsScoring.js";
 import { HttpError } from "../../utils/http.js";
 import { parseResumeProfile } from "../../utils/profileParser.js";
-import { extractDocx } from "../../utils/docxExtractor.js";
-import { extractPdf, type ExtractionResult } from "../../utils/pdfExtractor.js";
+import { extractDocument } from "../../utils/documentExtractor.js";
 import { requiredSkillsForCustomRole, resolveRole, roleCatalog } from "../../utils/roleCatalog.js";
 import { normalizeSkillList } from "../../utils/skillTaxonomy.js";
 
@@ -25,7 +24,7 @@ export const uploadResponseSchema = z.object({
   resume: z.object({
     id: z.string().uuid(),
     fileName: z.string(),
-    fileType: z.enum(["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]),
+    fileType: z.enum(["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "image/png", "image/jpeg", "image/webp"]),
     fileSize: z.number().int().positive(),
     pageCount: z.number().int().positive(),
     storagePath: z.string(),
@@ -42,7 +41,7 @@ export const uploadResponseSchema = z.object({
     })),
     parserTraps: z.array(z.object({
       severity: z.enum(["low", "medium", "high"]),
-      type: z.enum(["scanned_page", "low_text", "column_collision", "header_footer", "icon_character", "table_layout", "embedded_image"]),
+      type: z.enum(["scanned_page", "low_text", "column_collision", "header_footer", "icon_character", "table_layout", "embedded_image", "image_only_resume"]),
       page: z.number().int(), snippet: z.string(), fixAdvice: z.string(),
     })),
     parsedProfile: z.object({
@@ -96,26 +95,22 @@ export const simulateScoreResponseSchema = z.object({
   executionMode: z.enum(["ai", "heuristic"]),
 });
 
-export async function uploadResume(file: Express.Multer.File) {
-  return ingestResumeBuffer(file.originalname, file.buffer);
+export async function uploadResume(file: Express.Multer.File, apiKey?: string) {
+  return ingestResumeBuffer(file.originalname, file.buffer, file.mimetype, apiKey);
 }
 
-export async function ingestResumeBuffer(fileName: string, buffer: Buffer) {
-  const extension = fileName.toLowerCase().split(".").pop();
-  const isPdf = extension === "pdf";
-  const isDocx = extension === "docx";
-  if ((!isPdf && !isDocx) || buffer.length > 5 * 1024 * 1024 || buffer.length === 0) {
-    throw new HttpError(400, "Upload a non-empty PDF or DOCX file no larger than 5 MB.");
+export async function ingestResumeBuffer(
+  fileName: string,
+  buffer: Buffer,
+  mimeType = "application/pdf",
+  apiKey?: string,
+) {
+  if (buffer.length > 5 * 1024 * 1024 || buffer.length === 0) {
+    throw new HttpError(400, "Upload a non-empty PDF, DOCX, PNG, JPG, JPEG, or WEBP file no larger than 5 MB.");
   }
-  if (isPdf && !buffer.subarray(0, 5).toString("ascii").startsWith("%PDF-")) {
-    throw new HttpError(400, "The uploaded file does not contain a valid PDF signature.");
-  }
-  if (isDocx && buffer.subarray(0, 2).toString("ascii") !== "PK") {
-    throw new HttpError(400, "The uploaded file does not contain a valid DOCX archive.");
-  }
-  let extraction: ExtractionResult;
+  let extraction;
   try {
-    extraction = isPdf ? await extractPdf(buffer) : await extractDocx(buffer);
+    extraction = await extractDocument(buffer, fileName, mimeType);
   } catch (error) {
     const detail = error instanceof Error ? error.message : "The file parser returned an unknown error.";
     throw new HttpError(400, `Unable to extract text from the uploaded file: ${detail}`);
@@ -124,21 +119,49 @@ export async function ingestResumeBuffer(fileName: string, buffer: Buffer) {
     `Extract a resume profile from the supplied text. Do not infer missing facts; use null for missing contact values and empty arrays for absent sections. Keep experience bullets and project descriptions faithful to the source. Text:\n${extraction.rawText.slice(0, 18000)}`,
     parsedProfileSchema,
     () => parseResumeProfile(extraction.rawText),
+    {
+      apiKey,
+      ...(extraction.format === "png" || extraction.format === "jpeg" || extraction.format === "webp"
+        ? {
+          image: {
+            data: buffer,
+            mimeType: extraction.format === "png" ? "image/png" : extraction.format === "webp" ? "image/webp" : "image/jpeg",
+          },
+        }
+        : {}),
+    },
   );
   const parsedProfile = parsedProfileResult.data;
   const now = new Date().toISOString();
+  const parserTraps = extraction.parserTraps.slice();
+  if (["png", "jpeg", "webp"].includes(extraction.format)) {
+    parserTraps.push({
+      severity: "medium",
+      type: "image_only_resume",
+      page: 1,
+      snippet: extraction.rawText.slice(0, 100),
+      fixAdvice: "Image resumes rely on OCR and can lose layout or text details. A text-based PDF or DOCX usually earns a more reliable ATS score.",
+    });
+  }
+  const fileType: ResumeRecord["fileType"] = extraction.format === "pdf"
+    ? "application/pdf"
+    : extraction.format === "docx"
+      ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      : extraction.format === "png"
+        ? "image/png"
+        : extraction.format === "webp"
+          ? "image/webp"
+          : "image/jpeg";
   const resume: ResumeRecord = {
     id: newId(),
     fileName,
-    fileType: isPdf
-      ? "application/pdf"
-      : "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    fileType,
     fileSize: buffer.length,
     pageCount: extraction.pageCount,
-    storagePath: `${newId()}.${extension}`,
+    storagePath: `${newId()}.${extraction.format === "jpeg" ? "jpg" : extraction.format}`,
     rawText: extraction.rawText,
     extractedPages: extraction.pages,
-    parserTraps: extraction.parserTraps,
+    parserTraps,
     parsedProfile,
     selectedDreamJob: null,
     createdAt: now,

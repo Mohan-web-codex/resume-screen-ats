@@ -1,10 +1,15 @@
 import type { Request, Response } from "express";
 import { getUuidParam, HttpError, RequestValidationError } from "../../utils/http.js";
+import { z } from "zod";
 import { deleteResponseSchema, getResumeFile, getResumeOrThrow, listResumeSummaries, removeResume, resumeListResponseSchema, simulateResumeScore, simulateScoreRequestSchema, simulateScoreResponseSchema, uploadResume, uploadResponseSchema } from "./resumes.service.js";
 
 export async function uploadResumeController(request: Request, response: Response): Promise<void> {
-  if (!request.file) throw new HttpError(400, "Select a PDF or DOCX file in the 'resume' field.");
-  response.status(201).json(uploadResponseSchema.parse(await uploadResume(request.file)));
+  if (!request.file) throw new HttpError(400, "Select a supported resume file in the 'resume' field.");
+  const header = request.headers["x-gemini-api-key"];
+  if (Array.isArray(header)) throw new HttpError(400, "Invalid x-gemini-api-key header.");
+  const parsedKey = header === undefined ? undefined : z.string().trim().min(1).max(512).safeParse(header);
+  if (parsedKey && !parsedKey.success) throw new RequestValidationError(parsedKey.error.flatten());
+  response.status(201).json(uploadResponseSchema.parse(await uploadResume(request.file, parsedKey?.data)));
 }
 
 export async function listResumesController(_request: Request, response: Response): Promise<void> {

@@ -3,11 +3,15 @@
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { DreamJobResponse, RoleMatchResponse, RoleSuggestionResponse, SkillProjectsResponse } from "@resume-screening/shared/types";
-import { analyzeDreamJob, generateSkillProjects, getResume, matchRoles, suggestRoles } from "@/lib/apiClient";
+import { analyzeDreamJob, generateSkillProjects, getResume, getSkillProjects, matchRoles, suggestRoles } from "@/lib/apiClient";
 import { WorkspacePage } from "@/components/WorkspacePage";
+import { useToast } from "@/components/layout/ToastProvider";
+import { useAppSettings } from "@/lib/settingsStore";
 
 export default function DreamJobPage() {
   const { resumeId } = useParams<{ resumeId: string }>();
+  const settings = useAppSettings();
+  const { toast } = useToast();
   const [targetRole, setTargetRole] = useState("");
   const [jobDescription, setJobDescription] = useState("");
   const [roles, setRoles] = useState<RoleMatchResponse | null>(null);
@@ -22,15 +26,16 @@ export default function DreamJobPage() {
 
   useEffect(() => {
     let active = true;
-    void Promise.all([matchRoles(resumeId), getResume(resumeId)])
-      .then(([matches, resume]) => {
+    void Promise.all([matchRoles(resumeId), getResume(resumeId), getSkillProjects(resumeId)])
+      .then(([matches, resume, savedProjects]) => {
         if (!active) return;
         setRoles(matches);
-        if (resume.selectedDreamJob) setTargetRole(resume.selectedDreamJob);
+        setTargetRole(resume.selectedDreamJob || settings.defaultDreamRole);
+        setProjects(savedProjects);
       })
       .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : "Could not load roadmap data."); });
     return () => { active = false; };
-  }, [resumeId]);
+  }, [resumeId, settings.defaultDreamRole]);
 
   useEffect(() => {
     if (!targetRole.trim() || !showSuggestions) {
@@ -52,8 +57,8 @@ export default function DreamJobPage() {
   async function run<T>(action: string, operation: () => Promise<T>, apply: (result: T) => void) {
     setBusy(action);
     setError("");
-    try { apply(await operation()); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "The request failed."); }
+    try { apply(await operation()); toast(action === "projects" ? "Micro-projects generated and saved." : "Analysis updated.", "success"); }
+    catch (cause) { const message = cause instanceof Error ? cause.message : "The request failed."; setError(message); toast(message, "error"); }
     finally { setBusy(""); }
   }
 
@@ -112,6 +117,9 @@ export default function DreamJobPage() {
           <ol className="mt-2 space-y-1 text-sm text-slate-600">{project.dailyMilestones.map((milestone) => <li key={`${milestone.day}-${milestone.milestone}`}>Day {milestone.day}: {milestone.milestone}</li>)}</ol>
           <p className="mt-4 text-sm text-slate-700"><strong>Deliverables:</strong> {project.deliverables.join(" · ")}</p>
           <blockquote className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">{project.draftBullet}</blockquote>
+          <button className="mt-3 rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-indigo-50" onClick={() => {
+            void navigator.clipboard.writeText(project.draftBullet).then(() => toast("Draft bullet copied.", "success")).catch((cause: unknown) => toast(cause instanceof Error ? cause.message : "Could not access clipboard.", "error"));
+          }} type="button">Copy Draft Bullet</button>
         </article>)}
       </section>}
     </WorkspacePage>

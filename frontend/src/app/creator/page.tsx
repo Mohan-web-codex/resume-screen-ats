@@ -3,8 +3,12 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Download, FileImage, FileText, LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
-import type { ResumeDraft, ScanAutofillResponse } from "@resume-screening/shared/types";
-import { exportCreatedResume, saveAndAnalyzeResume, scanCreatorImage, scanCreatorUrl } from "@/lib/apiClient";
+import type { ResumeDraft, ScanAutofillResponse, UserCareerProfile } from "@resume-screening/shared/types";
+import { evaluateCareerProfile, exportCreatedResume, saveAndAnalyzeResume, scanCreatorImage, scanCreatorUrl } from "@/lib/apiClient";
+import { useCareerProfile } from "@/lib/profileStore";
+import { useAppSettings } from "@/lib/settingsStore";
+import { useToast } from "@/components/layout/ToastProvider";
+import { setProfileSkipped } from "@/lib/navigation";
 
 const cardClass = "rounded-xl border border-slate-200 bg-white p-4";
 const fieldClass = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
@@ -199,6 +203,9 @@ function isResumeDraft(value: unknown): value is ResumeDraft {
 }
 
 export default function ResumeCreatorPage() {
+  const career = useCareerProfile();
+  const settings = useAppSettings();
+  const { toast } = useToast();
   const [draft, setDraft] = useState<ResumeDraft>(createEmptyDraft);
   const [loaded, setLoaded] = useState(false);
   const [imageResult, setImageResult] = useState<ScanAutofillResponse | null>(null);
@@ -294,8 +301,12 @@ export default function ResumeCreatorPage() {
 
   async function submitImage(file: File | undefined) {
     if (!file) return;
+    if (!/\.(?:pdf|docx|png|jpe?g|webp)$/iu.test(file.name)) {
+      setError("Choose a PDF, DOCX, PNG, JPG, JPEG, or WEBP file.");
+      return;
+    }
     if (file.size > 5 * 1024 * 1024) {
-      setError("Choose an image no larger than 5 MB.");
+      setError("Choose a file no larger than 5 MB.");
       return;
     }
     setBusy("image");
@@ -329,8 +340,10 @@ export default function ResumeCreatorPage() {
     try {
       const blob = await exportCreatedResume(draft, format);
       downloadBlob(blob, `${draft.personal.fullName.trim().replace(/\s+/gu, "-") || "resume"}.${format}`);
+      toast(`Your ${format.toUpperCase()} export is ready.`, "success");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Resume export failed.");
+      toast(cause instanceof Error ? cause.message : "Resume export failed.", "error");
     } finally {
       setBusy("");
     }
@@ -341,11 +354,92 @@ export default function ResumeCreatorPage() {
     setError("");
     try {
       const result = await saveAndAnalyzeResume(draft);
+      toast("Resume saved and analyzed.", "success");
       window.location.assign(`/workspace/${result.resume.id}`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Resume could not be saved and analyzed.");
-      setBusy("");
+    } finally { setBusy(""); }
+  }
+
+  async function syncFromCareerProfile() {
+    if (!career.profile || career.isLocked) {
+      setError(career.isLocked ? "Unlock your career profile before syncing it here." : "Create or auto-fill your career profile first.");
+      return;
     }
+    setBusy("profile");
+    setError("");
+    try {
+      const { profile } = await evaluateCareerProfile(career.profile);
+      setDraft((current) => ({
+        ...current,
+        personal: {
+          ...current.personal,
+          fullName: current.personal.fullName || profile.personal.fullName,
+          headline: current.personal.headline || profile.personal.headline,
+          email: current.personal.email || profile.personal.email,
+          phone: current.personal.phone || profile.personal.phone,
+          location: current.personal.location || profile.personal.location,
+          portfolioUrl: current.personal.portfolioUrl || profile.personal.portfolioUrl,
+        },
+        summary: current.summary || profile.summary,
+        skills: current.skills.length ? current.skills : profile.skills.length ? [{ category: "Skills", items: profile.skills }] : [],
+        experience: current.experience.length ? current.experience : profile.experience,
+        projects: current.projects.length ? current.projects : profile.projects,
+        education: current.education.length ? current.education : profile.education,
+        certifications: current.certifications.length ? current.certifications : profile.certifications,
+        achievements: current.achievements.length ? current.achievements : profile.achievements,
+      }));
+      setNotice("Career profile details synced into the creator draft. Review them before export.");
+      toast("Career profile synced into the draft.", "success");
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Career profile could not be synced.";
+      setError(message); toast(message, "error");
+    } finally { setBusy(""); }
+  }
+
+  function saveDraftToCareerProfile() {
+    const previous = career.profile;
+    const profile: UserCareerProfile = {
+      id: previous?.id ?? crypto.randomUUID(),
+      personal: {
+        fullName: draft.personal.fullName,
+        headline: draft.personal.headline,
+        dateOfBirth: previous?.personal.dateOfBirth ?? "",
+        age: previous?.personal.age ?? null,
+        gender: previous?.personal.gender ?? "",
+        email: draft.personal.email,
+        phone: draft.personal.phone,
+        location: draft.personal.location,
+        nationality: previous?.personal.nationality ?? "",
+        workAuthorization: previous?.personal.workAuthorization ?? "",
+        languages: previous?.personal.languages ?? [],
+        portfolioUrl: draft.personal.portfolioUrl,
+      },
+      workingStatus: previous?.workingStatus ?? {
+        status: "",
+        currentRole: "",
+        currentOrganization: "",
+        totalExperienceYears: null,
+        noticePeriod: "",
+        workMode: "",
+        targetDreamRole: "",
+        expectedCompensation: "",
+      },
+      summary: draft.summary,
+      skills: Array.from(new Set(draft.skills.flatMap((group) => group.items.map((skill) => skill.trim()).filter(Boolean)))),
+      experience: draft.experience,
+      projects: draft.projects,
+      education: draft.education,
+      certifications: draft.certifications,
+      achievements: draft.achievements,
+      linkedResumeId: previous?.linkedResumeId ?? null,
+      updatedAt: new Date().toISOString(),
+    };
+    career.saveProfile(profile);
+    try { setProfileSkipped(false); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "The profile was saved, but workspace preferences could not be updated."); }
+    setNotice("Creator details saved to your local Career Profile. Identity and work-preference details were preserved.");
+    toast("Creator edits saved to the Career Profile in this browser.", "success");
   }
 
   function clearDraft() {
@@ -399,13 +493,22 @@ export default function ResumeCreatorPage() {
           <h2 className="font-semibold text-indigo-950">Auto-fill tools</h2>
           <p className="mt-1 text-xs text-indigo-900/70">Scan a certificate, award, resume image, or your personal website. Review detected values and merge only what you want.</p>
           <div className="mt-4 grid gap-4 xl:grid-cols-2">
+            <article className="rounded-xl border border-indigo-100 bg-white p-4 xl:col-span-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div><p className="font-semibold text-slate-900">Career Profile</p><p className="mt-1 text-xs text-slate-500">{career.profile && !career.isLocked ? `Ready to sync ${career.profile.personal.fullName || "your profile"} into this draft.` : career.isLocked ? "Unlock your PIN-protected profile to use it here." : "Create or auto-fill a profile to bring its details into the draft."}</p></div>
+                <div className="flex flex-wrap gap-2">
+                  <ActionButton disabled={busy !== "" || !career.profile || career.isLocked} onClick={() => void syncFromCareerProfile()}><FileText className="h-3.5 w-3.5" />{busy === "profile" ? "Syncing…" : "Import from Career Profile"}</ActionButton>
+                  <ActionButton disabled={busy !== "" || career.isLocked} onClick={saveDraftToCareerProfile}><Save className="h-3.5 w-3.5" />Save & Update Career Profile</ActionButton>
+                </div>
+              </div>
+            </article>
             <article className="rounded-xl border border-indigo-100 bg-white p-4">
               <div className="flex items-center gap-2 font-semibold text-slate-900"><FileImage className="h-4 w-4 text-indigo-600" /> Scan image / certificate</div>
-              <label className="mt-3 block text-xs text-slate-600">PNG, JPG, JPEG, or WEBP · maximum 5 MB
-                <input accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" className="mt-2 block w-full rounded-lg border border-slate-300 p-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-indigo-700" disabled={Boolean(busy)} onChange={(event) => void submitImage(event.target.files?.[0])} type="file" />
+              <label className="mt-3 block text-xs text-slate-600">PDF, DOCX, PNG, JPG, JPEG, or WEBP · maximum 5 MB
+                <input accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg,image/webp" className="mt-2 block w-full rounded-lg border border-slate-300 p-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-indigo-700" disabled={Boolean(busy)} onChange={(event) => void submitImage(event.target.files?.[0])} type="file" />
               </label>
-              {busy === "image" && <p className="mt-3 flex items-center gap-2 text-xs text-indigo-700"><LoaderCircle className="h-4 w-4 animate-spin" /> Reading image text…</p>}
-              {imageResult && <ScanResult result={imageResult} onMerge={() => mergeScan(imageResult)} />}
+              {busy === "image" && <p className="mt-3 flex items-center gap-2 text-xs text-indigo-700"><LoaderCircle className="h-4 w-4 animate-spin" /> Reading document text…</p>}
+              {imageResult && <ScanResult result={imageResult} onMerge={() => mergeScan(imageResult)} showJson={settings.showDeveloperJson} />}
             </article>
             <article className="rounded-xl border border-indigo-100 bg-white p-4">
               <div className="flex items-center gap-2 font-semibold text-slate-900"><FileText className="h-4 w-4 text-indigo-600" /> Scan portfolio / personal website</div>
@@ -415,7 +518,7 @@ export default function ResumeCreatorPage() {
               </form>
               <p className="mt-2 text-[11px] leading-4 text-slate-500">Only public HTTP(S) pages are scanned; local/private hosts and social-code platform scrapers are not supported.</p>
               {busy === "url" && <p className="mt-3 flex items-center gap-2 text-xs text-indigo-700"><LoaderCircle className="h-4 w-4 animate-spin" /> Scanning webpage…</p>}
-              {urlResult && <ScanResult result={urlResult} onMerge={() => mergeScan(urlResult)} />}
+              {urlResult && <ScanResult result={urlResult} onMerge={() => mergeScan(urlResult)} showJson={settings.showDeveloperJson} />}
             </article>
           </div>
         </section>
@@ -534,7 +637,7 @@ export default function ResumeCreatorPage() {
               <div><h2 className="font-semibold text-slate-900">Live ATS preview</h2><p className="text-xs text-slate-500">Single column · standard section headings · updates as you type</p></div>
               <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">ATS-clean layout</span>
             </div>
-            <article className="max-h-[calc(100vh-190px)] min-h-[480px] overflow-y-auto rounded-lg border border-slate-200 bg-white p-7 shadow-lg sm:p-10">
+            <article className={`creator-paper creator-paper-${settings.preferredPageSize} max-h-[calc(100vh-190px)] min-h-[480px] overflow-y-auto rounded-lg border border-slate-200 bg-white p-7 shadow-lg sm:p-10`}>
               <div className="border-b border-slate-300 pb-3 text-center">
                 <h2 className="break-words text-2xl font-bold uppercase tracking-wide text-slate-900">{sectionName || "Your Name"}</h2>
                 {draft.personal.headline && <p className="mt-1 text-sm font-semibold text-slate-700">{draft.personal.headline}</p>}
@@ -550,11 +653,11 @@ export default function ResumeCreatorPage() {
               <PreviewSection title="LEADERSHIP & ACTIVITIES">{draft.activities.map((item) => <div className="mb-2" key={item.id}><p className="text-xs font-semibold text-slate-800">{[item.role, item.organization, item.dates].filter(Boolean).join(" | ")}</p>{item.description && <p className="text-xs text-slate-600">{item.description}</p>}</div>)}</PreviewSection>
             </article>
             <div className="mt-3 grid gap-2 sm:grid-cols-3">
-              <ActionButton disabled={Boolean(busy)} onClick={() => void download("pdf")}><Download className="h-3.5 w-3.5" /> {busy === "pdf" ? "Preparing…" : "Download PDF"}</ActionButton>
-              <ActionButton disabled={Boolean(busy)} onClick={() => void download("docx")}><Download className="h-3.5 w-3.5" /> {busy === "docx" ? "Preparing…" : "Download DOCX"}</ActionButton>
+              <ActionButton disabled={Boolean(busy)} onClick={() => void download("pdf")}><Download className="h-3.5 w-3.5" /> {busy === "pdf" ? "Preparing…" : `Download PDF${settings.preferredExportFormat === "pdf" ? " · Default" : ""}`}</ActionButton>
+              <ActionButton disabled={Boolean(busy)} onClick={() => void download("docx")}><Download className="h-3.5 w-3.5" /> {busy === "docx" ? "Preparing…" : `Download DOCX${settings.preferredExportFormat === "docx" ? " · Default" : ""}`}</ActionButton>
               <ActionButton disabled={Boolean(busy)} onClick={() => void saveAnalyze()} variant="primary"><Save className="h-3.5 w-3.5" /> {busy === "save" ? "Analyzing…" : "Save & Analyze Now"}</ActionButton>
             </div>
-            <p className="mt-2 text-center text-[11px] text-slate-500">Export uses a single-column document with no layout tables or columns.</p>
+            <p className="mt-2 text-center text-[11px] text-slate-500">Preview: {settings.preferredPageSize.toUpperCase()}. Exports use the backend’s current US Letter, single-column layout.</p>
           </aside>
         </div>
       </div>
@@ -562,10 +665,10 @@ export default function ResumeCreatorPage() {
   );
 }
 
-function ScanResult({ result, onMerge }: { result: ScanAutofillResponse; onMerge: () => void }) {
+function ScanResult({ result, onMerge, showJson }: { result: ScanAutofillResponse; onMerge: () => void; showJson: boolean }) {
   return <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
     <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold text-slate-800">Detected: {result.detectedSection} · {result.executionMode} mode</p><ActionButton onClick={onMerge} variant="primary"><Plus className="h-3.5 w-3.5" /> Merge into Draft</ActionButton></div>
-    <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold text-indigo-700">Preview extracted text & suggested fields</summary><p className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap rounded bg-white p-2 text-[11px] text-slate-600">{result.extractedText || "No readable text detected."}</p><pre className="mt-2 max-h-32 overflow-auto rounded bg-white p-2 text-[10px] text-slate-600">{JSON.stringify(result.suggestedPatch, null, 2)}</pre></details>
+    <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold text-indigo-700">Preview extracted text{showJson ? " & suggested fields" : ""}</summary><p className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap rounded bg-white p-2 text-[11px] text-slate-600">{result.extractedText || "No readable text detected."}</p>{showJson && <pre className="mt-2 max-h-32 overflow-auto rounded bg-white p-2 text-[10px] text-slate-600">{JSON.stringify(result.suggestedPatch, null, 2)}</pre>}</details>
   </div>;
 }
 

@@ -5,8 +5,8 @@ export const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 1 },
   fileFilter: (_request, file, callback) => {
-    const supported = /\.(pdf|docx)$/iu.test(file.originalname);
+    const supported = /\.(?:pdf|docx|png|jpe?g|webp)$/iu.test(file.originalname);
     if (supported) callback(null, true);
-    else callback(new HttpError(400, "Only .pdf and .docx resume files are supported."));
+    else callback(new HttpError(400, "Supported resume formats are PDF, DOCX, PNG, JPG, JPEG, and WEBP."));
   },
 });
