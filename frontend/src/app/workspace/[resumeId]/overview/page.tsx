@@ -32,7 +32,7 @@ import { useToast } from "@/components/layout/ToastProvider";
 import { ScoreCardSkeleton } from "@/components/layout/Skeletons";
 
 const cardClass = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
-const inputClass = "w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
+const inputClass = "w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100";
 
 function renderTruthLockedBullet(
   text: string,
@@ -392,7 +392,7 @@ export default function OverviewPage() {
                   </div>
                   <p className="mt-3 text-xs text-emerald-800">Matched: {role.matchingSkills.join(", ") || "Build evidence for core skills"}</p>
                   <p className="mt-1 text-xs text-slate-600">Gaps: {role.missingSkills.slice(0, 5).join(", ") || "Core skills covered"}</p>
-                  <button className="mt-3 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50" disabled={Boolean(busy)} onClick={() => void runDreamJob(role.roleTitle)} type="button"><Target className="h-3.5 w-3.5" /> Set as target</button>
+                  <button className="mt-3 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50" disabled={Boolean(busy)} onClick={() => void runDreamJob(role.roleTitle)} type="button"><Target className="h-3.5 w-3.5" /> Set as target</button>
                 </article>
               ))}
               {!roles && <ScoreCardSkeleton />}
@@ -408,9 +408,9 @@ export default function OverviewPage() {
             </div>
             <label className="mt-3 block text-xs font-semibold text-slate-600" htmlFor="dream-job-description">Optional job description</label>
             <textarea className={`${inputClass} mt-1.5 min-h-24`} id="dream-job-description" onChange={(event) => setJobDescription(event.target.value)} placeholder="Paste a job description to refine required skills" value={jobDescription} />
-            <button className="mt-3 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50" disabled={!targetRole.trim() || Boolean(busy)} onClick={() => void runDreamJob()} type="button">{busy === "dream-job" ? "Analyzing…" : "Run skill-gap analysis"}</button>
+            <button className="mt-3 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50" disabled={!targetRole.trim() || Boolean(busy)} onClick={() => void runDreamJob()} type="button">{busy === "dream-job" ? "Analyzing…" : "Run skill-gap analysis"}</button>
             {gap && <div className="mt-4 rounded-xl bg-indigo-50 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold text-slate-950">{gap.targetRole}</h3><p className="text-xs text-indigo-800">{gap.probabilityBand} shortlist outlook</p></div><div className="text-right"><strong className="text-xl text-indigo-800">{gap.matchScore}%</strong><span className="ml-1 text-xs text-indigo-700">match</span><strong className="ml-3 text-xl text-emerald-700">{dreamProbability}%</strong><span className="ml-1 text-xs text-emerald-800">shortlist</span></div></div>
+              <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold text-slate-950">{gap.targetRole}</h3><p className="text-xs text-slate-600">{gap.probabilityBand} shortlist outlook</p></div><div className="text-right"><strong className="tabular-nums text-xl text-blue-600">{gap.matchScore}%</strong><span className="ml-1 text-xs text-slate-600">match</span><strong className="ml-3 tabular-nums text-xl text-emerald-700">{dreamProbability}%</strong><span className="ml-1 text-xs text-emerald-800">shortlist</span></div></div>
               <p className="mt-2 text-xs text-slate-600">Recommended job probability: {recommendedProbability}%</p>
               <div className="probability-comparison">
                 <div><strong>Current: {currentProbability}%</strong><strong>Simulated: {dreamProbability}%</strong></div>
@@ -435,7 +435,7 @@ export default function OverviewPage() {
             <p className="mt-1 text-xs text-slate-500">Missing impact metrics remain explicit editable placeholders. Nothing is invented.</p>
             <label className="mt-4 block text-xs font-semibold text-slate-600" htmlFor="rewriter-jd">Job description</label>
             <textarea className={`${inputClass} mt-1.5 min-h-24`} id="rewriter-jd" onChange={(event) => setRewriterJobDescription(event.target.value)} placeholder="Paste a job description to align your bullets" value={rewriterJobDescription} />
-            <button className="mt-3 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50" disabled={!rewriterJobDescription.trim() || Boolean(busy)} onClick={() => void submitRewrites()} type="button">{busy === "rewriter" ? "Rewriting…" : "Rewrite resume bullets"}</button>
+            <button className="mt-3 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50" disabled={!rewriterJobDescription.trim() || Boolean(busy)} onClick={() => void submitRewrites()} type="button">{busy === "rewriter" ? "Rewriting…" : "Rewrite resume bullets"}</button>
             {rewrites && <div className="mt-4 space-y-3">{rewrites.rewrites.map((rewrite, index) => {
               const candidateBullet = rewrite.rewrittenBullet.replace(/\[add [^\]]+\]/giu, (placeholder) => placeholderValues[index]?.[placeholder]?.trim() || placeholder);
               const accepted = acceptedRewrites[index] === candidateBullet;
@@ -453,7 +453,7 @@ export default function OverviewPage() {
             <p className="mt-1 text-xs leading-5 text-slate-500">Add a skill you can genuinely evidence. It immediately recalculates ATS score and target-role shortlist probability.</p>
             <form className="mt-4 flex gap-2" onSubmit={addSkill}>
               <input className={inputClass} onChange={(event) => setSkillDraft(event.target.value)} placeholder="e.g. PostgreSQL" value={skillDraft} />
-              <button aria-label="Add skill and recalculate" className="shrink-0 rounded-xl bg-indigo-600 px-3 text-white hover:bg-indigo-700 disabled:opacity-50" disabled={!skillDraft.trim() || Boolean(busy)} type="submit"><Plus className="mr-1 inline h-4 w-4" />Add Skill to Simulate</button>
+              <button aria-label="Add skill and recalculate" className="shrink-0 rounded-xl bg-blue-600 px-3 text-white hover:bg-blue-700 disabled:opacity-50" disabled={!skillDraft.trim() || Boolean(busy)} type="submit"><Plus className="mr-1 inline h-4 w-4" />Add Skill to Simulate</button>
             </form>
             {busy === "score" && <p className="mt-3 flex items-center gap-2 text-xs text-indigo-700"><LoaderCircle className="h-3.5 w-3.5 animate-spin" />Updating ATS score and hiring probability…</p>}
             <div className="mt-5 rounded-xl bg-slate-50 p-4"><p className="text-xs font-semibold text-slate-500">Current projection · {activeRole || simulation?.targetRole || "best-fit role"}</p><div className="mt-2 flex items-end justify-between"><div><span className="text-2xl font-bold text-slate-900">{score}%</span><span className="ml-2 text-xs text-slate-500">ATS</span></div><div className="text-right"><span className="text-2xl font-bold text-emerald-700">{dreamProbability}%</span><span className="ml-1 text-xs text-slate-500">shortlist</span></div></div></div>

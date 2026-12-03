@@ -428,9 +428,8 @@ export async function enrichProfileFromFile(
   let extraction;
   try {
     extraction = await extractDocument(file.buffer, file.originalname, file.mimetype);
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : "The file parser returned an unknown error.";
-    throw new HttpError(400, `Unable to extract profile details from the uploaded file: ${detail}`);
+  } catch {
+    throw new HttpError(400, "Unable to extract profile details from the uploaded file.");
   }
   const parsedProfile = parseResumeProfile(extraction.rawText);
   const image = extraction.format === "png" || extraction.format === "jpeg" || extraction.format === "webp"

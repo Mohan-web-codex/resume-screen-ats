@@ -189,9 +189,8 @@ export async function scanCreatorImage(file: Express.Multer.File, apiKey?: strin
         mimeType: extraction.format === "png" ? "image/png" : extraction.format === "webp" ? "image/webp" : "image/jpeg",
       };
     }
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : "The document parser returned an unknown error.";
-    throw new HttpError(400, `Unable to scan this file: ${detail}`);
+  } catch {
+    throw new HttpError(400, "Unable to scan this file.");
   }
   const heuristic = heuristicImagePatch(extractedText);
   const generated = await generateJson(
@@ -337,9 +336,9 @@ export async function scanCreatorUrl(value: string): Promise<ScanAutofillRespons
     let response: IncomingMessage;
     try {
       response = await requestPortfolioPage(url, addresses, controller.signal);
-    } catch (error) {
+    } catch {
       if (controller.signal.aborted) throw new HttpError(504, "Portfolio scan timed out after 8 seconds.");
-      throw new HttpError(502, `Portfolio page could not be fetched: ${error instanceof Error ? error.message : "network error"}`);
+      throw new HttpError(502, "Portfolio page could not be fetched.");
     }
     if (!response.statusCode || response.statusCode < 200 || response.statusCode >= 300) {
       throw new HttpError(502, `Portfolio page returned HTTP ${response.statusCode ?? "unknown"}.`);
@@ -395,7 +394,7 @@ export async function scanCreatorUrl(value: string): Promise<ScanAutofillRespons
   } catch (error) {
     if (error instanceof HttpError) throw error;
     if (controller.signal.aborted) throw new HttpError(504, "Portfolio scan timed out after 8 seconds.");
-    throw new HttpError(502, `Portfolio page could not be scanned: ${error instanceof Error ? error.message : "unknown error"}`);
+    throw new HttpError(502, "Portfolio page could not be scanned.");
   } finally {
     clearTimeout(timeout);
   }

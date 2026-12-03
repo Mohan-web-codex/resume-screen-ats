@@ -11,7 +11,7 @@ import { useAppSettings } from "@/lib/settingsStore";
 import { useToast } from "@/components/layout/ToastProvider";
 
 const cardClass = "rounded-xl border border-slate-200 bg-white p-4";
-const fieldClass = "mt-1 min-h-10 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
+const fieldClass = "mt-1 min-h-10 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100";
 
 function createEmptyDraft(): ResumeDraft {
   return {
@@ -157,7 +157,7 @@ function ActionButton({
   type?: "button" | "submit";
 }) {
   const styles = variant === "primary"
-    ? "bg-indigo-600 text-white hover:bg-indigo-700"
+    ? "bg-blue-600 text-white hover:bg-blue-700"
     : variant === "danger"
       ? "bg-rose-50 text-rose-700 hover:bg-rose-100"
       : "bg-slate-100 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700";

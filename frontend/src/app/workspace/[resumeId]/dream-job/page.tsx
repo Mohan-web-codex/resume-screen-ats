@@ -68,11 +68,11 @@ export default function DreamJobPage() {
       <section className="rounded-2xl border border-slate-200 bg-white p-5" id="role-matcher">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div><h2 className="font-semibold text-slate-900">Role matcher</h2><p className="mt-1 text-sm text-slate-500">Find five roles based on skills in this resume.</p></div>
-          <button className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50" disabled={Boolean(busy)} onClick={() => void run("match", () => matchRoles(resumeId), setRoles)} type="button">{busy === "match" ? "Matching…" : "Run Role Matcher"}</button>
+          <button className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50" disabled={Boolean(busy)} onClick={() => void run("match", () => matchRoles(resumeId), setRoles)} type="button">{busy === "match" ? "Matching…" : "Run Role Matcher"}</button>
         </div>
         {roles && <div className="mt-5 grid gap-3 md:grid-cols-2">
           {roles.roles.map((role) => <article className="rounded-xl border border-slate-200 p-4" key={role.roleTitle}>
-            <div className="flex justify-between gap-3"><h3 className="font-semibold text-slate-900">{role.roleTitle}</h3><span className="font-bold text-indigo-700">{role.matchScore}%</span></div>
+            <div className="flex justify-between gap-3"><h3 className="font-semibold text-slate-900">{role.roleTitle}</h3><span className="font-bold tabular-nums text-blue-600">{role.matchScore}%</span></div>
             <p className="mt-2 text-sm text-slate-600">{role.rationale}</p>
             <p className="mt-2 text-xs font-semibold text-emerald-700">{role.hiringProbability}% shortlist · {role.probabilityBand}</p>
             <p className="mt-3 text-xs text-emerald-700">Match: {role.matchingSkills.join(", ") || "No direct skill match"}</p>
@@ -91,13 +91,13 @@ export default function DreamJobPage() {
           </div>
           <textarea className="min-h-32 rounded-xl border border-slate-300 px-4 py-3 text-sm" onChange={(event) => setJobDescription(event.target.value)} placeholder="Optional job description to identify role-specific skills" value={jobDescription} />
           <div className="flex flex-wrap gap-3">
-            <button className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50" disabled={!targetRole.trim() || Boolean(busy)} onClick={() => void run("gap", () => analyzeDreamJob(resumeId, { targetRole, ...(jobDescription.trim() ? { jobDescription } : {}) }), setGap)} type="button">{busy === "gap" ? "Analyzing…" : "Run Skill Gap"}</button>
+            <button className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50" disabled={!targetRole.trim() || Boolean(busy)} onClick={() => void run("gap", () => analyzeDreamJob(resumeId, { targetRole, ...(jobDescription.trim() ? { jobDescription } : {}) }), setGap)} type="button">{busy === "gap" ? "Analyzing…" : "Run Skill Gap"}</button>
             <button className="rounded-lg border border-indigo-200 px-4 py-2.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50" disabled={Boolean(busy) || (!gap && !targetRole.trim())} onClick={() => void run("projects", () => generateSkillProjects(resumeId, { ...(targetRole.trim() ? { targetRole } : {}), ...(gap ? { missingSkills: [...gap.missingCoreSkills, ...gap.missingTrendingSkills, ...gap.missingNiceToHave] } : {}) }), setProjects)} type="button">{busy === "projects" ? "Generating…" : "Generate Micro-Projects"}</button>
           </div>
         </div>
         {gap && <article className="mt-5 rounded-xl bg-indigo-50 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold text-slate-950">{gap.targetRole} readiness</h3><span className="text-xl font-bold text-indigo-700">{gap.readinessScore}% match · {gap.hiringProbability}% shortlist</span></div>
-          <p className="mt-1 text-xs font-medium text-indigo-800">{gap.probabilityBand} shortlist outlook</p>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold text-slate-950">{gap.targetRole} readiness</h3><span className="tabular-nums text-xl font-bold text-blue-600">{gap.readinessScore}% match · {gap.hiringProbability}% shortlist</span></div>
+          <p className="mt-1 text-xs font-medium text-slate-600">{gap.probabilityBand} shortlist outlook</p>
           <p className="mt-3 text-sm text-emerald-800"><strong>Matched:</strong> {gap.matchedSkills.join(", ") || "None identified"}</p>
           <p className="mt-1 text-sm text-amber-900"><strong>Core gaps:</strong> {gap.missingCoreSkills.join(", ") || "None identified"}</p>
           <p className="mt-1 text-sm text-amber-900"><strong>Trending gaps:</strong> {gap.missingTrendingSkills.join(", ") || "None identified"}</p>

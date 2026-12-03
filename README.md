@@ -1,120 +1,92 @@
 # ResumeScreen
 
-**A practical career intelligence workspace for clearer, more defensible resumes.** ResumeScreen turns PDF, DOCX, and image resumes into an ATS review, role-fit analysis, recruiter readability scan, and an editable career profile—without requiring an account.
+**A practical career workspace for turning a resume into clearer, defensible evidence.** Upload a PDF, DOCX, or image and get ATS analysis, role fit, recruiter readability, and an editable career profile—without an account.
 
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Next.js](https://img.shields.io/badge/Next.js-App_Router-black?logo=next.js)](https://nextjs.org/)
-[![Node.js and Express](https://img.shields.io/badge/Node.js-Express-339933?logo=nodedotjs&logoColor=white)](https://expressjs.com/)
-[![Supabase](https://img.shields.io/badge/Supabase-Postgres_Storage-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com/)
-[![Gemini AI](https://img.shields.io/badge/Gemini-Optional_AI-4285F4?logo=googlegemini&logoColor=white)](https://ai.google.dev/)
-[![Verification](https://img.shields.io/badge/Verification-70%2F70_passing-brightgreen)](#verification)
+[![Next.js](https://img.shields.io/badge/Next.js-App_Router-black?logo=next.js)](https://nextjs.org/) [![Express](https://img.shields.io/badge/Express-5-339933?logo=express&logoColor=white)](https://expressjs.com/) [![Supabase](https://img.shields.io/badge/Supabase-Postgres_Storage-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com/) [![Render](https://img.shields.io/badge/API-Render-46E3B7)](https://render.com/) [![Vercel](https://img.shields.io/badge/UI-Vercel-black?logo=vercel)](https://vercel.com/)
 
-## What it does
+Live demo: [coming soon](#deployment)
 
-- **Multi-format ingestion:** Parse PDF and DOCX resumes and use OCR for PNG, JPG/JPEG, and WEBP files.
-- **ATS score and Parser X-Ray:** Inspect extracted text, layout blocks, parser traps, and score breakdowns.
-- **Shortlist probability engine:** Compare suitable roles with a selected dream job and see matched or missing skills.
-- **Truth-locked bullet rewriter:** Align resume bullets to a job description without inventing metrics; missing impact is called out with editable placeholders.
-- **Six-second recruiter scan:** Review top-third anchors, scan patterns, dense text, and quantified impact.
-- **Proof-of-skill micro-projects:** Turn skill gaps into scoped 3–7 day projects with milestones and deliverables.
-- **Stress-test interviewer:** Practice six targeted questions tied to claims in the resume.
-- **Smart Resume Creator:** Build a single-column resume, scan certificates and public personal websites, and export ATS-friendly PDF or DOCX.
-- **Private career profile:** Create a profile manually or from files, merge new documents incrementally, complete missing details, and optionally protect browser-held profile data with a SHA-256 PIN lock.
-- **No-login workflow:** No user account, OAuth, or third-party profile scraper is required.
+## Product tour
 
-Gemini is optional. With no server key, analysis endpoints use deterministic heuristic behavior so the local product remains testable without cloud credentials.
+| Entry and upload | Profile workspace |
+|---|---|
+| ![Resume upload](docs/screenshots/01-landing.png) | ![Career profile](docs/screenshots/02-profile-wizard.png) |
+| ATS analysis | Resume creator |
+| ![ATS analyzer](docs/screenshots/04-ats-analyzer.png) | ![Resume creator](docs/screenshots/05-resume-creator.png) |
 
-## Screens
+## Core workflows
 
-`/` entry and upload · `/home` workspace hub · `/profile` career profile · `/workspace/[resumeId]` ATS analysis · `/creator` resume builder · `/workspace/[resumeId]/dream-job` role readiness and projects · `/workspace/[resumeId]/interview` mock interview · `/activity` browser-owned resume history · `/settings` privacy and workspace controls.
+| Workflow | What it does |
+|---|---|
+| Multi-format ingestion | Extract PDF and DOCX text; OCR PNG, JPEG, and WEBP resumes. |
+| ATS + Parser X-Ray | Explain score breakdowns, layout blocks, and parser traps. |
+| Role readiness | Match roles, model a target job, and expose skill gaps. |
+| Truth-locked rewriting | Align bullets to a job description without inventing evidence. |
+| Recruiter scan + interview | Check six-second readability and practice claim-linked questions. |
+| Resume creator | Build a single-column resume and export ATS-friendly PDF or DOCX. |
 
-## Architecture
+Gemini is optional. Without a server key, deterministic heuristics keep local development and verification usable.
+
+## Structure
 
 ```text
-resume-screen-ats/
-├── frontend/                 # Next.js App Router UI and browser-owned preferences
-│   └── src/
-│       ├── app/              # Landing, profile, creator, dashboard, workspaces
-│       ├── components/       # Shared navigation, cards, drawers, settings
-│       └── lib/              # API client and local profile/settings stores
-├── backend/                  # Express API, services, extractors, persistence
-│   ├── src/
-│   │   ├── config/           # Environment, database, and optional LLM clients
-│   │   ├── modules/          # Resumes, X-Ray, roles, projects, rewrite, scans, interview
-│   │   └── utils/            # PDF/DOCX/OCR extraction and ATS helpers
-│   ├── scripts/              # Isolated API verification
-│   └── supabase/migrations/  # Postgres schema and Storage bucket setup
-├── shared/types/             # Frontend/backend TypeScript contracts
-└── docs/                     # API contracts, build order, deployment
+frontend/       Next.js App Router UI and browser-owned preferences
+backend/        Express API, extractors, analysis modules, persistence
+shared/types/   Frontend/backend TypeScript contracts
+backend/supabase/migrations/  Durable schema and storage setup
+docs/           API contracts, deployment notes, screenshots
 ```
 
-The backend follows `routes → controller → service` separation. Supabase Postgres and private Storage are used when configured; otherwise a local JSON and binary store under `backend/.local-data/` supports development. The browser only needs the public API origin. See [API contracts](./docs/API_CONTRACTS.md) and [deployment instructions](./docs/DEPLOYMENT.md).
+The API uses `routes → controllers → services`. Supabase is used when configured; local JSON/binary storage supports development and isolated verification. See [API contracts](docs/API_CONTRACTS.md) and [deployment](docs/DEPLOYMENT.md).
 
-## Quick start
+Security defaults:
 
-Requires Node.js and npm. Install workspace dependencies once from the repository root:
+- Server credentials stay in `backend/.env`; the browser only receives the public API origin.
+- Production CORS is origin-allowlisted; Helmet headers, compression, and tiered rate limits are enabled.
+- Uploads are size- and type-limited; private portfolio targets are blocked before fetch.
+- Profile PIN data stays browser-held and is protected with SHA-256; no account or OAuth is required.
 
-```sh
-npm install
-```
+## Quickstart
 
-Create local environment files from the safe examples. In PowerShell:
+Requires Node.js 22+ and npm. From the repository root, run these four commands in PowerShell:
 
 ```powershell
-Copy-Item backend\.env.example backend\.env
-Copy-Item frontend\.env.local.example frontend\.env.local
+npm ci
+Copy-Item backend\.env.example backend\.env; Copy-Item frontend\.env.local.example frontend\.env.local
+npm run dev:backend
+npm run dev:frontend
 ```
 
-In one terminal, start the backend:
+Open `http://localhost:3001`. Leave Supabase and Gemini values blank for local mode. Put `GEMINI_API_KEY` only in `backend/.env`.
+
+Useful checks:
 
 ```sh
-npm run dev --workspace backend
-```
-
-In a second terminal, start the frontend:
-
-```sh
-npm run dev --workspace frontend -- --port 3001
-```
-
-Open `http://localhost:3001`. Leave the optional Supabase and Gemini values blank to run with local storage and heuristic analysis. Set `GEMINI_API_KEY` only in `backend/.env` to enable Gemini; never put server keys in frontend environment variables.
-
-## Environment variables
-
-| Variable | Where | Purpose |
-|---|---|---|
-| `PORT` | Backend | API listen port (local default `5101`) |
-| `FRONTEND_URL` | Backend | Exact browser origin allowed by production CORS |
-| `SUPABASE_URL` | Backend only | Supabase project URL; omit for local JSON/binary storage |
-| `SUPABASE_SERVICE_ROLE_KEY` | Backend only | Private Supabase service-role credential |
-| `SUPABASE_STORAGE_BUCKET` | Backend | Private file bucket (default `resumes`) |
-| `GEMINI_API_KEY` | Backend only | Optional Gemini server credential |
-| `GEMINI_MODEL` | Backend | Gemini model name |
-| `GEMINI_TIMEOUT_MS` | Backend | AI request timeout |
-| `NEXT_PUBLIC_API_URL` | Frontend | Public API base URL, e.g. `http://localhost:5101/api` |
-
-Only `NEXT_PUBLIC_API_URL` belongs in the frontend. Never place `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_URL`, or the server `GEMINI_API_KEY` in Vercel environment variables or client code. A user-entered optional Gemini key is kept in tab-scoped `sessionStorage`.
-
-## Verification
-
-Run the complete local verification workflow:
-
-```sh
+npm test
 npm run verify:all
 ```
 
-It typechecks both workspaces, builds the frontend for production, and runs backend API checks against an isolated local backend. The verifier explicitly clears Supabase and Gemini credentials for its test process, uses local/heuristic mode, and cleans generated records and files afterward.
+`verify:all` typechecks both workspaces, builds the frontend, and runs 75 isolated backend API checks.
 
-The current backend verification suite reports **70/70 checks passing**. Run only the backend suite with:
+## Routes
 
-```sh
-npm run verify:backend
-```
+`/` upload · `/home` workspace · `/profile` career profile · `/workspace/[resumeId]` analysis · `/creator` builder · `/settings` privacy controls.
+
+## Environment
+
+| Variable | Location | Purpose |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | `frontend/.env.local` | Public API origin, e.g. `http://localhost:5101/api` |
+| `FRONTEND_URL` | `backend/.env` | Exact browser origin allowed in production |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Backend only | Durable database and private storage |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Backend only | Optional AI analysis |
 
 ## Deployment
 
-Deploy the backend to Render, apply Supabase migrations, and deploy the frontend to Vercel. Follow the [deployment guide](./docs/DEPLOYMENT.md) for environment variables, CORS, and migration order.
+1. Deploy the API from [`render.yaml`](render.yaml) and set Supabase, `FRONTEND_URL`, and optional Gemini secrets.
+2. Deploy `frontend/` as the Vercel project root and set `NEXT_PUBLIC_API_URL` to the Render `/api` origin.
+3. Apply the migrations listed in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md), then run `npm run verify:all` before release.
 
 ## License
 
-MIT. See [LICENSE](./LICENSE).
+MIT. See [LICENSE](LICENSE).

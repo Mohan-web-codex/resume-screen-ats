@@ -1,8 +1,17 @@
 import cors from "cors";
+import compression from "compression";
 import express from "express";
+import helmet from "helmet";
 import { env } from "./config/env.js";
 import { databaseMode } from "./config/db.js";
 import { errorMiddleware } from "./middleware/error.middleware.js";
+import { HttpError } from "./utils/http.js";
+import {
+  analysisRateLimit,
+  apiRateLimit,
+  externalFetchRateLimit,
+  uploadRateLimit,
+} from "./middleware/rate-limit.middleware.js";
 import { executionMode } from "./config/llm.js";
 import bulletRewriterRoutes from "./modules/bullet-rewriter/bullet-rewriter.routes.js";
 import parserXrayRoutes from "./modules/parser-xray/parser-xray.routes.js";
@@ -18,6 +27,8 @@ export const app = express();
 
 const isDevelopment = process.env.NODE_ENV !== "production";
 
+app.set("trust proxy", isDevelopment ? false : 1);
+app.use(helmet());
 app.use(cors({
   origin: (origin, callback) => {
     const isLocalDevelopmentOrigin = isDevelopment &&
@@ -26,18 +37,18 @@ app.use(cors({
       callback(null, true);
       return;
     }
-    callback(new Error("Origin is not allowed by CORS."));
+    callback(new HttpError(403, "Origin is not allowed by CORS."));
   },
 }));
+app.use(compression());
 app.use((request, response, next) => {
   const startedAt = process.hrtime.bigint();
   response.once("finish", () => {
     const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
-    console.info(`${request.method} ${request.originalUrl} ${response.statusCode} ${elapsedMs.toFixed(1)}ms`);
+    console.info(`${request.method} ${request.path} ${response.statusCode} ${elapsedMs.toFixed(1)}ms`);
   });
   next();
 });
-app.use(express.json({ limit: "2mb" }));
 
 app.get("/api/health", (_request, response) => {
   response.status(200).json({
@@ -47,6 +58,21 @@ app.get("/api/health", (_request, response) => {
     executionMode,
   });
 });
+app.use("/api", apiRateLimit);
+app.use("/api/resumes/upload", uploadRateLimit);
+app.use("/api/profile/enrich-from-file", uploadRateLimit);
+app.use("/api/creator/scan-image", uploadRateLimit);
+app.use("/api/creator/scan-url", externalFetchRateLimit);
+app.use("/api/parser-xray", analysisRateLimit);
+app.use("/api/role-matcher", analysisRateLimit);
+app.use("/api/skill-projects", analysisRateLimit);
+app.use("/api/bullet-rewriter", analysisRateLimit);
+app.use("/api/stress-interview", analysisRateLimit);
+app.use("/api/recruiter-scan", analysisRateLimit);
+app.use("/api/creator", analysisRateLimit);
+app.use("/api/profile/from-resume", analysisRateLimit);
+app.use("/api/profile/enrich-from-file", analysisRateLimit);
+app.use(express.json({ limit: "2mb" }));
 app.use("/api/resumes", resumesRoutes);
 app.use("/api/parser-xray", parserXrayRoutes);
 app.use("/api/role-matcher", roleMatcherRoutes);

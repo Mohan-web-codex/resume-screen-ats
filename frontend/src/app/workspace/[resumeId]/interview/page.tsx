@@ -99,9 +99,9 @@ export default function InterviewPage() {
       <div className="interview-workspace-grid">
         <section className="interview-project-column">
           <article className="rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="flex items-center justify-between gap-3"><div><p className="eyebrow">Skills roadmap</p><h2 className="mt-1 font-semibold text-slate-900">Proof-of-skill projects</h2></div><Link className="text-sm font-semibold text-indigo-700" href={`/workspace/${resumeId}/dream-job`}>Role matcher →</Link></div>
+            <div className="flex items-center justify-between gap-3"><div><p className="eyebrow">Skills roadmap</p><h2 className="mt-1 font-semibold text-slate-900">Proof-of-skill projects</h2></div><Link className="text-sm font-semibold text-blue-600" href={`/workspace/${resumeId}/dream-job`}>Role matcher →</Link></div>
             <p className="mt-2 text-sm text-slate-600">Generate practical 3–7 day projects that pair existing resume skills with target-role gaps.</p>
-            <button className="mt-4 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50" disabled={Boolean(busy)} onClick={() => void generateProjects()} type="button">
+            <button className="mt-4 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50" disabled={Boolean(busy)} onClick={() => void generateProjects()} type="button">
               {busy === "projects" ? <LoaderCircle className="mr-1 inline animate-spin" size={15} /> : <Sparkles className="mr-1 inline" size={15} />}Generate Scoped Micro-Projects
             </button>
           </article>
@@ -129,7 +129,7 @@ export default function InterviewPage() {
         <section className="interview-audit-column">
           <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row">
             <input className="min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-3 text-sm" onChange={(event) => setTargetRole(event.target.value)} placeholder="Optional target role" value={targetRole} />
-            <button className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50" disabled={Boolean(busy)} onClick={() => void start()} type="button">
+            <button className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50" disabled={Boolean(busy)} onClick={() => void start()} type="button">
               {busy === "start" ? "Preparing…" : <><MessageSquareText className="mr-1 inline" size={15} />Start 6-Question Audit</>}
             </button>
           </div>

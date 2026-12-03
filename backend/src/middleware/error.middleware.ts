@@ -13,7 +13,11 @@ export const errorMiddleware: ErrorRequestHandler = (error, _request, response, 
     return;
   }
   if (error instanceof multer.MulterError) {
-    response.status(error.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({ error: error.message });
+    response.status(error.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({
+      error: error.code === "LIMIT_FILE_SIZE"
+        ? "Uploaded file exceeds the 4 MB limit."
+        : "Invalid multipart upload request.",
+    });
     return;
   }
   if (error instanceof SyntaxError && "body" in error) {
@@ -24,7 +28,10 @@ export const errorMiddleware: ErrorRequestHandler = (error, _request, response, 
     response.status(413).json({ error: "Request body exceeds the 2 MB limit." });
     return;
   }
-  const message = error instanceof Error ? error.message : "An unexpected error occurred.";
-  console.error(error);
-  response.status(500).json({ error: message });
+  if (response.headersSent) {
+    _next(error);
+    return;
+  }
+  console.error("Unhandled backend error.");
+  response.status(500).json({ error: "An unexpected server error occurred." });
 };

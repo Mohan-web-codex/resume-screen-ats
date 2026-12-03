@@ -27,7 +27,7 @@ export default function ScanPage() {
 
   return (
     <WorkspacePage title="6-Second Recruiter Scan" description="Check visual anchors, scanning structure, quantified evidence, and dense paragraphs." data={result}>
-      <button className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50" disabled={busy} onClick={() => void runScan()} type="button">{busy ? "Scanning…" : "Run 6-Second Scan"}</button>
+      <button className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50" disabled={busy} onClick={() => void runScan()} type="button">{busy ? "Scanning…" : "Run 6-Second Scan"}</button>
       {error && <p className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>}
       {result && <>
         <div className="mt-5 grid gap-4 md:grid-cols-3">

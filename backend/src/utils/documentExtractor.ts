@@ -82,8 +82,8 @@ function scheduleOcrCleanup(): void {
     const workerPromise = ocrWorkerPromise;
     ocrWorkerPromise = null;
     ocrIdleTimer = undefined;
-    if (workerPromise) void workerPromise.then((worker) => worker.terminate()).catch((error: unknown) => {
-      console.error("Unable to clean up the idle OCR worker.", error);
+    if (workerPromise) void workerPromise.then((worker) => worker.terminate()).catch(() => {
+      console.error("Unable to clean up the idle OCR worker.");
     });
   }, ocrIdleMs);
   ocrIdleTimer.unref();

@@ -7,6 +7,11 @@
     "shared"
   ],
   "scripts": {
+    "dev:backend": "npm run dev --workspace backend",
+    "dev:frontend": "npm run dev --workspace frontend -- --port 3001",
+    "start:backend": "npm run start --workspace backend",
+    "test": "node --import tsx --test --test-timeout=30000 backend/src/utils/profileParser.test.ts backend/src/utils/documentExtractor.test.ts",
+    "build:frontend": "npm run build --workspace frontend",
     "typecheck": "npm run typecheck --workspace backend && npm run typecheck --workspace frontend",
     "verify:backend": "npm run verify --workspace backend",
     "verify:all": "npm run typecheck --workspace backend && npm run typecheck --workspace frontend && npm run build --workspace frontend && npm run verify --workspace backend"

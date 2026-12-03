@@ -112,9 +112,8 @@ export async function ingestResumeBuffer(
   let extraction;
   try {
     extraction = await extractDocument(buffer, fileName, mimeType);
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : "The file parser returned an unknown error.";
-    throw new HttpError(400, `Unable to extract text from the uploaded file: ${detail}`);
+  } catch {
+    throw new HttpError(400, "Unable to extract text from the uploaded file.");
   }
   const parsedProfileResult = await generateJson(
     `Extract a resume profile from the supplied text. Do not infer missing facts; use null for missing contact values and empty arrays for absent sections. Keep experience bullets and project descriptions faithful to the source. Text:\n${extraction.rawText.slice(0, 18000)}`,

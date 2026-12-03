@@ -8,9 +8,9 @@ Current modules: `resumes`, `parser-xray`, `role-matcher`, `skill-projects`, `bu
 
 - `executionMode` is `"ai"` when the response was generated and validated by the configured Gemini model; it is `"heuristic"` when deterministic logic was used, including when Gemini is unavailable, times out, returns invalid JSON, or fails schema validation.
 - Errors are JSON: `{ "error": "message" }`. Request-validation errors may also include a `details` object from Zod.
-- Common statuses: `400` malformed or invalid input, unsupported upload extension, invalid UUID, or corrupt upload; `404` resource/route not found; `413` body or upload exceeds its limit; `500` unexpected server failure.
+- Common statuses: `400` malformed or invalid input, unsupported upload extension, invalid UUID, or corrupt upload; `403` disallowed browser origin; `404` resource/route not found; `413` body or upload exceeds its limit; `429` rate limit exceeded; `500` unexpected server failure.
 - Creator URL scanning can additionally return `415` for non-HTML, `502` for upstream fetch failures, and `504` for timeout. Private or loopback URL targets return `400`.
-- Responses include `X-Powered-By` per Express defaults and request duration is logged in the backend process.
+- Helmet security headers are enabled, `X-Powered-By` is omitted, and compressible responses use content negotiation. API requests have a shared rate limit with stricter tiers for AI analysis, uploads, and portfolio URL scans. Request method, path, status, and duration are logged without query strings.
 
 ## System
 

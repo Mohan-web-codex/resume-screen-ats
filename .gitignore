@@ -13,3 +13,5 @@ coverage/
 !.env.local.example
 backend/.local-data/
 frontend/figma design/
+frontend/figma-design/
+*.fig

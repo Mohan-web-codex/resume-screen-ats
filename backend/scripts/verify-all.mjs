@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { access, readFile, readdir, rm, rmdir } from "node:fs/promises";
+import { request as httpRequest } from "node:http";
 import { createServer } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -143,6 +144,22 @@ async function api(pathname, init = {}) {
     }
   }
   return { response, buffer, body };
+}
+
+async function rawHttpGet(url, headers) {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest(url, { method: "GET", headers }, (response) => {
+      const chunks = [];
+      response.on("data", (chunk) => chunks.push(Buffer.from(chunk)));
+      response.on("end", () => resolve({
+        status: response.statusCode,
+        headers: response.headers,
+        body: Buffer.concat(chunks),
+      }));
+    });
+    request.once("error", reject);
+    request.end();
+  });
 }
 
 async function probeHealth(base, timeoutMs = 800) {
@@ -604,14 +621,51 @@ async function runVerification() {
     assert(["local", "supabase"].includes(result.body.databaseMode));
     assert(["ai", "heuristic"].includes(result.body.executionMode));
     assert.equal(result.response.headers.get("access-control-allow-origin"), "http://localhost:3001");
+    assert.equal(result.response.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(result.response.headers.get("x-powered-by"), null);
     return result.body;
   });
   assert(health);
+
+  await check("CORS preflight and security headers", async () => {
+    const response = await fetch(`${apiBase}/health`, {
+      method: "OPTIONS",
+      headers: {
+        Origin: "http://localhost:3001",
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "content-type,x-gemini-api-key",
+      },
+    });
+    activeHttpStatus = response.status;
+    assert.equal(response.status, 204);
+    assert.equal(response.headers.get("access-control-allow-origin"), "http://localhost:3001");
+    assert.match(response.headers.get("access-control-allow-headers") ?? "", /x-gemini-api-key/iu);
+    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  });
+
+  await check("Reject disallowed browser origins", async () => {
+    const result = await api("/health", { headers: { Origin: "https://not-allowed.example" } });
+    assertStatus(result, 403);
+    assert.equal(result.body.error, "Origin is not allowed by CORS.");
+  });
+
+  await check("Sanitize malformed request errors", async () => {
+    const result = await api("/profile/evaluate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{",
+    });
+    assertStatus(result, 400);
+    assert.equal(result.body.error, "Malformed JSON request body.");
+    assert(!JSON.stringify(result.body).includes("SyntaxError"));
+    assert(!JSON.stringify(result.body).includes("stack"));
+  });
 
   await check("Unknown route JSON 404", async () => {
     const result = assertStatus(await api("/does-not-exist"), 404);
     assert.match(result.response.headers.get("content-type") ?? "", /application\/json/iu);
     assert.equal(result.body.error, "Route not found.");
+    assert(result.response.headers.get("ratelimit-policy"), "API rate-limit headers are missing.");
   });
 
   await check("Reject resume upload above the 4 MB serverless limit", async () => {
@@ -632,6 +686,13 @@ async function runVerification() {
     assert(!resume.parsedProfile.skills.some((skill) => /work experience/iu.test(skill)), "WORK EXPERIENCE leaked into the skill list");
     assert.match(resume.parsedProfile.contact.phone ?? "", /\+91-98450-11223/u, "Phone number was truncated");
     return resume;
+  });
+
+  await check("Compress larger API responses", async () => {
+    const result = await rawHttpGet(`${apiBase}/resumes/${clean.id}`, { "Accept-Encoding": "gzip" });
+    assert.equal(result.status, 200);
+    assert.equal(result.headers["content-encoding"], "gzip");
+    assert(result.body.length > 0);
   });
 
   const docxSample = await createResumeDocx();
