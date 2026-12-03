@@ -1,4 +1,8 @@
 node_modules/
+.agents/
+.codex/
+.gemini/
+.impeccable/
 .next/
 dist/
 out/
