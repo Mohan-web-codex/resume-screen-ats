@@ -1,10 +1,18 @@
 # ResumeScreen
 
-**A practical career workspace for turning a resume into clearer, defensible evidence.** Upload a PDF, DOCX, or image and get ATS analysis, role fit, recruiter readability, and an editable career profile—without an account.
+> Turn a resume into clear, evidence-backed next steps.
 
-[![Next.js](https://img.shields.io/badge/Next.js-App_Router-black?logo=next.js)](https://nextjs.org/) [![Express](https://img.shields.io/badge/Express-5-339933?logo=express&logoColor=white)](https://expressjs.com/) [![Supabase](https://img.shields.io/badge/Supabase-Postgres_Storage-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com/) [![Render](https://img.shields.io/badge/API-Render-46E3B7)](https://render.com/) [![Vercel](https://img.shields.io/badge/UI-Vercel-black?logo=vercel)](https://vercel.com/)
+ResumeScreen is a local-first career intelligence workspace for reviewing resumes, understanding role fit, improving recruiter readability, and building a stronger career profile—without requiring an account.
 
-Live demo: [coming soon](#deployment)
+[![Next.js](https://img.shields.io/badge/Next.js-App_Router-black?logo=next.js)](https://nextjs.org/) [![Express](https://img.shields.io/badge/Express-5-339933?logo=express&logoColor=white)](https://expressjs.com/) [![Supabase](https://img.shields.io/badge/Supabase-Postgres_Storage-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com/) [![CI](https://github.com/Mohan-web-codex/resume-screen-ats/actions/workflows/ci.yml/badge.svg)](https://github.com/Mohan-web-codex/resume-screen-ats/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+Live demo: coming soon — hosting is intentionally deferred.
+
+[Quickstart](#quickstart) · [Architecture](#structure) · [Deployment](#deployment) · [API contracts](docs/API_CONTRACTS.md) · [Contributing](CONTRIBUTING.md)
+
+## Project status
+
+The core workflow is complete and locally verifiable. Gemini is optional; deterministic heuristics keep local development and the release checks usable without cloud credentials.
 
 ## Product tour
 
@@ -24,8 +32,6 @@ Live demo: [coming soon](#deployment)
 | Truth-locked rewriting | Align bullets to a job description without inventing evidence. |
 | Recruiter scan + interview | Check six-second readability and practice claim-linked questions. |
 | Resume creator | Build a single-column resume and export ATS-friendly PDF or DOCX. |
-
-Gemini is optional. Without a server key, deterministic heuristics keep local development and verification usable.
 
 ## Structure
 
@@ -86,6 +92,15 @@ npm run verify:all
 1. Deploy the API from [`render.yaml`](render.yaml) and set Supabase, `FRONTEND_URL`, and optional Gemini secrets.
 2. Deploy `frontend/` as the Vercel project root and set `NEXT_PUBLIC_API_URL` to the Render `/api` origin.
 3. Apply the migrations listed in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md), then run `npm run verify:all` before release.
+
+Hosting is intentionally left for the project owner to configure later.
+
+## Community
+
+- [Contributing guide](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
+- [API contracts](docs/API_CONTRACTS.md)
+- [Deployment guide](docs/DEPLOYMENT.md)
 
 ## License
 
