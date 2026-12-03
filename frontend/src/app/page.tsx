@@ -8,7 +8,7 @@ import {
   MessageSquareText, ScanEye, ShieldCheck, Sparkles, Target, WandSparkles,
 } from "lucide-react";
 import type { DreamJobResponse, ResumeSummary, RoleMatchResponse } from "@resume-screening/shared/types";
-import { MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_UPLOAD_LABEL } from "@resume-screening/shared/uploadLimits";
+import { MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_UPLOAD_LABEL } from "@/lib/uploadLimits";
 import { analyzeDreamJob, autoFillProfile, getResumes, matchRoles, safeErrorMessage, syncCareerProfile, uploadResume } from "@/lib/apiClient";
 import { useCareerProfile } from "@/lib/profileStore";
 import { PICK_RESUME_EVENT, resolveActiveResumeId } from "@/lib/navigation";

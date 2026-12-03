@@ -8,7 +8,7 @@ import {
   MessageSquareText, ShieldCheck,
 } from "lucide-react";
 import type { DreamJobResponse, ParserXrayResponse, ResumeSummary, RoleMatchResponse } from "@resume-screening/shared/types";
-import { MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_UPLOAD_LABEL } from "@resume-screening/shared/uploadLimits";
+import { MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_UPLOAD_LABEL } from "@/lib/uploadLimits";
 import {
   analyzeDreamJob, autoFillProfile, getHealth, getParserXray, getResumes, matchRoles,
   safeErrorMessage, syncCareerProfile, uploadResume, type HealthResponse,

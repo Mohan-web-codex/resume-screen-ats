@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Download, FileImage, FileText, LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
 import type { ResumeDraft, ScanAutofillResponse, UserCareerProfile } from "@resume-screening/shared/types";
-import { MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_UPLOAD_LABEL } from "@resume-screening/shared/uploadLimits";
+import { MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_UPLOAD_LABEL } from "@/lib/uploadLimits";
 import { evaluateCareerProfile, exportCreatedResume, safeErrorMessage, saveAndAnalyzeResume, scanCreatorImage, scanCreatorUrl } from "@/lib/apiClient";
 import { useCareerProfile } from "@/lib/profileStore";
 import { useAppSettings } from "@/lib/settingsStore";

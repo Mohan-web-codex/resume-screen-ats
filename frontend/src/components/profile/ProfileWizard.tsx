@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, FileUp, LoaderCircle, PencilLine, Plus, X } from "lucide-react";
 import type { UserCareerProfile, WorkingStatusType, WorkModeType } from "@resume-screening/shared/types";
-import { MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_UPLOAD_LABEL } from "@resume-screening/shared/uploadLimits";
+import { MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_UPLOAD_LABEL } from "@/lib/uploadLimits";
 import { autoFillProfile, safeErrorMessage, suggestRoles, syncCareerProfile, uploadResume } from "@/lib/apiClient";
 import { useCareerProfile } from "@/lib/profileStore";
 import { PICK_RESUME_EVENT } from "@/lib/navigation";
