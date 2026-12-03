@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FileText, Menu, Settings2, X } from "lucide-react";
 import { safeErrorMessage, syncCareerProfile } from "@/lib/apiClient";
 import { useAppSettings } from "@/lib/settingsStore";
@@ -19,6 +19,9 @@ export function TopNavBar() {
   const { toast } = useToast();
   const [menuOpen, setMenuOpen] = useState(false);
   const [preparing, setPreparing] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const menuWasOpen = useRef(false);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -26,11 +29,19 @@ export function TopNavBar() {
 
   useEffect(() => {
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setMenuOpen(false);
+      if (event.key === "Escape" && menuOpen) {
+        setMenuOpen(false);
+      }
     }
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, []);
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (menuOpen) navRef.current?.querySelector<HTMLElement>("a, button:not(:disabled)")?.focus();
+    else if (menuWasOpen.current) menuButtonRef.current?.focus();
+    menuWasOpen.current = menuOpen;
+  }, [menuOpen]);
 
   const onboarding = pathname === "/profile" && !career.isCompleted;
   const landing = pathname === "/";
@@ -38,6 +49,7 @@ export function TopNavBar() {
   const routeResumeId = pathname.match(/^\/workspace\/([^/]+)/u)?.[1];
   const activeResumeId = routeResumeId || resolveActiveResumeId(career.profile, settings.ownedResumeIds);
   const completeness = career.profile ? profileCompleteness(career.profile) : 0;
+  const profileName = career.profile?.personal.fullName.trim() || "Profile";
 
   function openResumePicker() {
     if (pathname === "/" || pathname === "/home" || pathname === "/profile") {
@@ -90,10 +102,29 @@ export function TopNavBar() {
 
         {showWorkspaceNav && (
           <>
-            <button aria-controls="primary-navigation" aria-expanded={menuOpen} aria-label={menuOpen ? "Close navigation" : "Open navigation"} className="mobile-menu-toggle" onClick={() => setMenuOpen((open) => !open)} type="button">
+            {menuOpen && <button aria-label="Close navigation" className="mobile-nav-backdrop" onClick={() => setMenuOpen(false)} type="button" />}
+            <button aria-controls="primary-navigation" aria-expanded={menuOpen} aria-label={menuOpen ? "Close navigation" : "Open navigation"} className="mobile-menu-toggle" onClick={() => setMenuOpen((open) => !open)} ref={menuButtonRef} type="button">
               {menuOpen ? <X size={19} /> : <Menu size={19} />}
             </button>
-            <nav aria-label="Main navigation" className={`top-nav-links ${menuOpen ? "nav-open" : ""}`} id="primary-navigation">
+            <nav
+              aria-label="Main navigation"
+              className={`top-nav-links ${menuOpen ? "nav-open" : ""}`}
+              id="primary-navigation"
+              onKeyDown={(event) => {
+                if (event.key !== "Tab") return;
+                const items = Array.from(navRef.current?.querySelectorAll<HTMLElement>("a[href], button:not(:disabled)") ?? []);
+                const first = items[0];
+                const last = items[items.length - 1];
+                if (event.shiftKey && document.activeElement === first) {
+                  event.preventDefault();
+                  last?.focus();
+                } else if (!event.shiftKey && document.activeElement === last) {
+                  event.preventDefault();
+                  first?.focus();
+                }
+              }}
+              ref={navRef}
+            >
               <Link aria-current={pathname === "/home" ? "page" : undefined} className={`top-nav-link ${pathname === "/home" ? "top-nav-link-active" : ""}`} href="/home" onClick={() => setMenuOpen(false)}>Dashboard</Link>
               {workspaceAction("ATS Analyzer", activeResumeId ? `/workspace/${activeResumeId}` : "", pathname.startsWith("/workspace/") && !pathname.includes("/dream-job") && !pathname.includes("/interview"), "")}
               <Link aria-current={pathname.startsWith("/creator") ? "page" : undefined} className={`top-nav-link ${pathname.startsWith("/creator") ? "top-nav-link-active" : ""}`} href="/creator" onClick={() => setMenuOpen(false)}>Resume Creator</Link>
@@ -102,7 +133,7 @@ export function TopNavBar() {
             </nav>
             <div className="top-nav-actions">
               <Link aria-label={`Career profile, ${completeness}% complete`} className="profile-status" href="/profile">
-                <span>{career.profile?.personal.fullName.trim() || "Profile"} · {completeness}%</span>
+                <span>{profileName}<small className="profile-completeness"> · {completeness}%</small></span>
               </Link>
               <Link aria-label="Settings" className="settings-nav-button" href="/settings"><Settings2 size={18} /></Link>
               <button className="button button-primary nav-primary" disabled={preparing} onClick={openResumePicker} type="button">{preparing ? "Preparing..." : "+ Upload"}</button>

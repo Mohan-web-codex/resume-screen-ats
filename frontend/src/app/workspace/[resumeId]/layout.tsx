@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { WorkspaceNavigation } from "@/components/WorkspacePage";
 
 export default async function WorkspaceLayout({
   children,
@@ -6,7 +7,5 @@ export default async function WorkspaceLayout({
   children: ReactNode;
   params: Promise<{ resumeId: string }>;
 }>) {
-  return (
-    <main className="workspace-area">{children}</main>
-  );
+  return <main className="workspace-area"><WorkspaceNavigation />{children}</main>;
 }

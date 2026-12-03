@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_UPLOAD_LABEL } from "../../../../shared/uploadLimits.js";
 import { deleteResume, getResume, listResumes, newId, readResumeFile, saveResume } from "../../config/db.js";
 import { generateJson } from "../../config/llm.js";
 import type { ResumeRecord, ResumeSummary } from "../../../../shared/types/resume.types.js";
@@ -105,8 +106,8 @@ export async function ingestResumeBuffer(
   mimeType = "application/pdf",
   apiKey?: string,
 ) {
-  if (buffer.length > 5 * 1024 * 1024 || buffer.length === 0) {
-    throw new HttpError(400, "Upload a non-empty PDF, DOCX, PNG, JPG, JPEG, or WEBP file no larger than 5 MB.");
+  if (buffer.length > MAX_DOCUMENT_UPLOAD_BYTES || buffer.length === 0) {
+    throw new HttpError(400, `Upload a non-empty PDF, DOCX, PNG, JPG, JPEG, or WEBP file no larger than ${MAX_DOCUMENT_UPLOAD_LABEL}.`);
   }
   let extraction;
   try {

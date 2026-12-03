@@ -15,17 +15,7 @@ const workspaceLinks = [
   { label: "Mock Interview", path: "interview" },
 ];
 
-export function WorkspacePage({
-  title,
-  description,
-  data,
-  children,
-}: {
-  title: string;
-  description: string;
-  data: unknown;
-  children: ReactNode;
-}) {
+export function WorkspaceNavigation() {
   const { resumeId } = useParams<{ resumeId: string }>();
   const pathname = usePathname();
   const [activeHash, setActiveHash] = useState("");
@@ -38,22 +28,39 @@ export function WorkspacePage({
   }, [pathname]);
 
   return (
-    <section className="page-shell">
-      <nav aria-label="Resume workspace" className="workspace-nav">
-        {workspaceLinks.map(({ label, path }) => {
-          const route = path ? `/workspace/${resumeId}/${path}` : `/workspace/${resumeId}`;
-          const hash = path.includes("#") ? `#${path.split("#")[1]}` : "";
-          const active = path.includes("#")
-            ? pathname === `/workspace/${resumeId}/dream-job` &&
-              (activeHash === hash || (!activeHash && path.includes("role-matcher")))
-            : pathname === route || (path === "" && pathname === `/workspace/${resumeId}`);
-          return (
+    <nav aria-label="Resume workspace" className="workspace-nav">
+      {workspaceLinks.map(({ label, path }) => {
+        const route = path ? `/workspace/${resumeId}/${path}` : `/workspace/${resumeId}`;
+        const hash = path.includes("#") ? `#${path.split("#")[1]}` : "";
+        const overview = path === "" &&
+          (pathname === `/workspace/${resumeId}` || pathname === `/workspace/${resumeId}/overview`);
+        const active = path.includes("#")
+          ? pathname === `/workspace/${resumeId}/dream-job` &&
+            (activeHash === hash || (!activeHash && path.includes("role-matcher")))
+          : overview || pathname === route;
+        return (
           <Link aria-current={active ? "page" : undefined} className={active ? "workspace-nav-active" : ""} href={route} key={path || "overview"}>
             {label}
           </Link>
-          );
-        })}
-      </nav>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function WorkspacePage({
+  title,
+  description,
+  data,
+  children,
+}: {
+  title: string;
+  description: string;
+  data: unknown;
+  children: ReactNode;
+}) {
+  return (
+    <section className="page-shell">
       <div className="mb-6">
         <p className="eyebrow">Resume workspace</p>
         <h1 className="page-title mt-2">{title}</h1>

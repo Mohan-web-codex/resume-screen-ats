@@ -614,6 +614,16 @@ async function runVerification() {
     assert.equal(result.body.error, "Route not found.");
   });
 
+  await check("Reject resume upload above the 4 MB serverless limit", async () => {
+    const oversizedPdf = Buffer.alloc(4 * 1024 * 1024 + 1, 0x41);
+    oversizedPdf.write("%PDF-1.4\n", 0, "ascii");
+    const result = await api("/resumes/upload", {
+      method: "POST",
+      body: uploadForm("resume", "oversized.pdf", "application/pdf", oversizedPdf),
+    });
+    assertStatus(result, 413);
+  });
+
   const clean = await check("Clean backend PDF ingestion", async () => {
     const resume = await uploadPdf("clean-backend.pdf", cleanPdfEntries);
     for (const skill of ["TypeScript", "Node.js", "Docker", "PostgreSQL"]) {

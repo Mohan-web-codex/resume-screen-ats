@@ -38,7 +38,7 @@ export default function ScanPage() {
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
             <h2 className="font-semibold text-slate-900">Top-third anchors</h2>
             {result.spotlightZones.filter((zone) => zone.type === "anchor").length
-              ? <ul className="mt-3 space-y-2">{result.spotlightZones.filter((zone) => zone.type === "anchor").map((zone, index) => <li className="rounded-lg bg-indigo-50 p-3 text-sm text-indigo-900" key={`${zone.page}-${index}`}><span className="font-semibold">Page {zone.page}:</span> {zone.label}</li>)}</ul>
+              ? <ul className="mt-3 space-y-2">{result.spotlightZones.filter((zone) => zone.type === "anchor").map((zone, index) => <li className="rounded-lg bg-indigo-50 p-3 text-sm text-slate-900" key={`${zone.page}-${index}`}><span className="font-semibold">Page {zone.page}:</span> {zone.label}</li>)}</ul>
               : <p className="mt-3 text-sm text-slate-500">No strong anchors were detected near the top of the page.</p>}
           </section>
           <section className="rounded-2xl border border-slate-200 bg-white p-5">

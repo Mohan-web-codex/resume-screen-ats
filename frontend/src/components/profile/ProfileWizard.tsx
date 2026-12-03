@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, FileUp, LoaderCircle, PencilLine, Plus, X } from "lucide-react";
 import type { UserCareerProfile, WorkingStatusType, WorkModeType } from "@resume-screening/shared/types";
+import { MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_UPLOAD_LABEL } from "@resume-screening/shared/uploadLimits";
 import { autoFillProfile, safeErrorMessage, suggestRoles, syncCareerProfile, uploadResume } from "@/lib/apiClient";
 import { useCareerProfile } from "@/lib/profileStore";
 import { PICK_RESUME_EVENT } from "@/lib/navigation";
@@ -238,8 +239,8 @@ export function ProfileWizard() {
       setError("Choose a PDF, DOCX, PNG, JPG, JPEG, or WEBP file.");
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Choose a file no larger than 5 MB.");
+    if (file.size > MAX_DOCUMENT_UPLOAD_BYTES) {
+      setError(`Choose a file no larger than ${MAX_DOCUMENT_UPLOAD_LABEL}.`);
       return;
     }
     setBusy("upload");

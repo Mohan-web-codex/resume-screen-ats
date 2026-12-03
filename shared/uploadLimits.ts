@@ -1,0 +1,2 @@
+export const MAX_DOCUMENT_UPLOAD_BYTES = 4 * 1024 * 1024;
+export const MAX_DOCUMENT_UPLOAD_LABEL = "4 MB";

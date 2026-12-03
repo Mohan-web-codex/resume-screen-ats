@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { createWorker } from "tesseract.js";
+import { MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_UPLOAD_LABEL } from "../../../shared/uploadLimits.js";
 import type { ExtractionBlock, ParserTrap } from "../../../shared/types/resume.types.js";
 import { extractDocx } from "./docxExtractor.js";
 import { extractPdf, type ExtractionResult } from "./pdfExtractor.js";
@@ -12,6 +16,7 @@ export interface DocumentExtractionResult extends ExtractionResult {
 
 const maxCacheEntries = 50;
 const ocrIdleMs = 60_000;
+const ocrCachePath = path.join(tmpdir(), "resume-screen-ats-tesseract");
 const extractionCache = new Map<string, Promise<DocumentExtractionResult>>();
 type OcrWorker = Awaited<ReturnType<typeof createWorker>>;
 let ocrWorkerPromise: Promise<OcrWorker> | null = null;
@@ -60,7 +65,10 @@ export function detectDocumentFormat(
 
 async function getOcrWorker(): Promise<OcrWorker> {
   if (!ocrWorkerPromise) {
-    ocrWorkerPromise = createWorker("eng").catch((error: unknown) => {
+    ocrWorkerPromise = (async () => {
+      await mkdir(ocrCachePath, { recursive: true });
+      return createWorker("eng", 1, { cachePath: ocrCachePath });
+    })().catch((error: unknown) => {
       ocrWorkerPromise = null;
       throw error;
     });
@@ -146,6 +154,9 @@ export async function extractDocument(
   fileName: string,
   mimeType = "application/octet-stream",
 ): Promise<DocumentExtractionResult> {
+  if (buffer.length === 0 || buffer.length > MAX_DOCUMENT_UPLOAD_BYTES) {
+    throw new Error(`Upload a non-empty document no larger than ${MAX_DOCUMENT_UPLOAD_LABEL}.`);
+  }
   const format = detectDocumentFormat(buffer, fileName, mimeType);
   if (!format) throw new Error("The file extension, MIME type, and document signature must match a supported format.");
   const hash = createHash("sha256").update(buffer).digest("hex");

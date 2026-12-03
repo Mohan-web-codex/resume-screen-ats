@@ -51,8 +51,8 @@ export async function generateJson<T>(
       throw new Error("Gemini returned invalid JSON.");
     }
     return { data: schema.parse(parsed), executionMode: "ai" };
-  } catch (error) {
-    console.warn("Gemini response failed validation or timed out; using the heuristic fallback.", error);
+  } catch {
+    console.warn("Gemini response failed validation or timed out; using the heuristic fallback.");
     return { data: schema.parse(fallback()), executionMode: "heuristic" };
   }
 }

@@ -8,6 +8,7 @@ import {
   MessageSquareText, ScanEye, ShieldCheck, Sparkles, Target, WandSparkles,
 } from "lucide-react";
 import type { DreamJobResponse, ResumeSummary, RoleMatchResponse } from "@resume-screening/shared/types";
+import { MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_UPLOAD_LABEL } from "@resume-screening/shared/uploadLimits";
 import { analyzeDreamJob, autoFillProfile, getResumes, matchRoles, safeErrorMessage, syncCareerProfile, uploadResume } from "@/lib/apiClient";
 import { useCareerProfile } from "@/lib/profileStore";
 import { PICK_RESUME_EVENT, resolveActiveResumeId } from "@/lib/navigation";
@@ -123,8 +124,8 @@ export default function CareerIntelligenceLandingPage() {
       setError("Choose a PDF, DOCX, PNG, JPG, JPEG, or WEBP file.");
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Choose a resume no larger than 5 MB.");
+    if (file.size > MAX_DOCUMENT_UPLOAD_BYTES) {
+      setError(`Choose a resume no larger than ${MAX_DOCUMENT_UPLOAD_LABEL}.`);
       return;
     }
     if (career.profile && career.isLocked) {
@@ -221,9 +222,8 @@ export default function CareerIntelligenceLandingPage() {
       >
         <div className="landing-hero-inner">
           <div className="landing-copy">
-            <p className="eyebrow">Your career intelligence hub</p>
-            <h1 className="editorial">Welcome to your<br />career intelligence hub</h1>
-            <p>Build a complete, locally secured career profile from your resume or from scratch—then audit ATS traps, shortlist probability, and interview readiness.</p>
+            <h1 className="editorial">Read your resume the way a recruiter will.</h1>
+            <p>Build a profile from your resume or from scratch, then inspect ATS extraction, role fit, and the claims behind your experience.</p>
             <div className="landing-actions">
               <button className="button button-primary" disabled={uploading} onClick={autoFillFromLanding} type="button">
                 {uploading ? <><LoaderCircle className="animate-spin" size={16} /> Uploading…</> : <><FileUp size={16} /> Upload Resume & Auto-Fill Profile</>}

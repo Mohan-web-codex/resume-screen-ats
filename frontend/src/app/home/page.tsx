@@ -8,6 +8,7 @@ import {
   MessageSquareText, ShieldCheck,
 } from "lucide-react";
 import type { DreamJobResponse, ParserXrayResponse, ResumeSummary, RoleMatchResponse } from "@resume-screening/shared/types";
+import { MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_UPLOAD_LABEL } from "@resume-screening/shared/uploadLimits";
 import {
   analyzeDreamJob, autoFillProfile, getHealth, getParserXray, getResumes, matchRoles,
   safeErrorMessage, syncCareerProfile, uploadResume, type HealthResponse,
@@ -118,8 +119,8 @@ export default function ActiveHomeDashboardPage() {
       setError("Choose a PDF, DOCX, PNG, JPG, JPEG, or WEBP file.");
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Choose a resume no larger than 5 MB.");
+    if (file.size > MAX_DOCUMENT_UPLOAD_BYTES) {
+      setError(`Choose a resume no larger than ${MAX_DOCUMENT_UPLOAD_LABEL}.`);
       return;
     }
     if (career.profile && career.isLocked) {

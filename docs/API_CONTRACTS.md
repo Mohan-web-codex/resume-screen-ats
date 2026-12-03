@@ -35,7 +35,7 @@ No request body.
 
 ### `POST /resumes/upload`
 
-Multipart field `resume`: a PDF, DOCX, PNG, JPG, JPEG, or WEBP file, at most 5 MB. Extension, MIME type, and file signature must agree. Image resumes are OCR-processed and include an `image_only_resume` parser notice.
+Multipart field `resume`: a PDF, DOCX, PNG, JPG, JPEG, or WEBP file, at most 4 MB. Extension, MIME type, and file signature must agree. Image resumes are OCR-processed and include an `image_only_resume` parser notice.
 
 `201` returns `{ "resume": ResumeRecord, "executionMode": "ai" | "heuristic" }`.
 
@@ -49,7 +49,7 @@ Multipart field `resume`: a PDF, DOCX, PNG, JPG, JPEG, or WEBP file, at most 5 M
 
 Each extracted block contains `id`, `page`, `text`, `x`, `y`, `width`, `height`, `fontSize`, `fontName`, `pageWidth`, and `pageHeight`. Parser trap types include `scanned_page`, `low_text`, `column_collision`, `header_footer`, `icon_character`, `table_layout`, `embedded_image`, and `image_only_resume`.
 
-Errors: `400` missing/invalid/corrupt or mismatched file; `413` file larger than 5 MB.
+Errors: `400` missing/invalid/corrupt or mismatched file; `413` file larger than 4 MB.
 
 ### `GET /resumes`
 
@@ -243,7 +243,7 @@ Each answer has a UUID `questionId` from the session and an answer of at most 8,
 
 ### `POST /creator/scan-image`
 
-Multipart field `image`: `.png`, `.jpg`, `.jpeg`, `.webp`, `.pdf`, or `.docx`, at most 5 MB. Image files use pooled local Tesseract English OCR; PDF/DOCX use the shared text/layout extractor. `200` returns:
+Multipart field `image`: `.png`, `.jpg`, `.jpeg`, `.webp`, `.pdf`, or `.docx`, at most 4 MB. Image files use pooled local Tesseract English OCR; PDF/DOCX use the shared text/layout extractor. `200` returns:
 
 ```ts
 {
@@ -254,7 +254,7 @@ Multipart field `image`: `.png`, `.jpg`, `.jpeg`, `.webp`, `.pdf`, or `.docx`, a
 }
 ```
 
-Errors: `400` missing, unsupported, or invalid document; `413` over 5 MB.
+Errors: `400` missing, unsupported, or invalid document; `413` over 4 MB.
 
 ### `POST /creator/scan-url`
 
@@ -344,9 +344,9 @@ Errors: `400` invalid UUID/body/header; `404` resume not found; `413` body excee
 
 ### `POST /profile/enrich-from-file`
 
-Multipart fields: `file` (PDF, DOCX, PNG, JPG, JPEG, or WEBP, at most 5 MB), `mode` (`"create"` or `"merge"`), and optional `existingProfile` (JSON-encoded partial `UserCareerProfile`). Merge mode requires `existingProfile`; non-empty user-entered personal and working-status values are retained while skills and background records are merged and deduplicated. It extracts document text/OCR, validates structured AI output when available, and otherwise uses deterministic extraction.
+Multipart fields: `file` (PDF, DOCX, PNG, JPG, JPEG, or WEBP, at most 4 MB), `mode` (`"create"` or `"merge"`), and optional `existingProfile` (JSON-encoded partial `UserCareerProfile`). Merge mode requires `existingProfile`; non-empty user-entered personal and working-status values are retained while skills and background records are merged and deduplicated. It extracts document text/OCR, validates structured AI output when available, and otherwise uses deterministic extraction.
 
-`200` returns the same `ProfileEvaluationResult` shape as `/profile/from-resume/:resumeId`. Errors: `400` invalid file/body or missing profile for merge mode; `413` file larger than 5 MB.
+`200` returns the same `ProfileEvaluationResult` shape as `/profile/from-resume/:resumeId`. Errors: `400` invalid file/body or missing profile for merge mode; `413` file larger than 4 MB.
 
 ### `POST /profile/evaluate`
 

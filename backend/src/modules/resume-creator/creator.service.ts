@@ -8,6 +8,7 @@ import { Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
 import { load } from "cheerio";
 import { z } from "zod";
 import type { ResumeDraft, ScanAutofillResponse } from "../../../../shared/types/creator.types.js";
+import { MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_UPLOAD_LABEL } from "../../../../shared/uploadLimits.js";
 import { generateJson } from "../../config/llm.js";
 import { newId } from "../../config/db.js";
 import { HttpError } from "../../utils/http.js";
@@ -174,8 +175,8 @@ const imagePatchSchema = z.object({
 });
 
 export async function scanCreatorImage(file: Express.Multer.File, apiKey?: string): Promise<ScanAutofillResponse> {
-  if (file.size === 0 || file.size > 5 * 1024 * 1024) {
-    throw new HttpError(400, "Upload a non-empty PDF, DOCX, PNG, JPG, JPEG, or WEBP file no larger than 5 MB.");
+  if (file.size === 0 || file.size > MAX_DOCUMENT_UPLOAD_BYTES) {
+    throw new HttpError(400, `Upload a non-empty PDF, DOCX, PNG, JPG, JPEG, or WEBP file no larger than ${MAX_DOCUMENT_UPLOAD_LABEL}.`);
   }
   let extractedText: string;
   let image: { data: Buffer; mimeType: string } | undefined;

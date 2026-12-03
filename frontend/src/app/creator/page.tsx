@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Download, FileImage, FileText, LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
 import type { ResumeDraft, ScanAutofillResponse, UserCareerProfile } from "@resume-screening/shared/types";
+import { MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_UPLOAD_LABEL } from "@resume-screening/shared/uploadLimits";
 import { evaluateCareerProfile, exportCreatedResume, safeErrorMessage, saveAndAnalyzeResume, scanCreatorImage, scanCreatorUrl } from "@/lib/apiClient";
 import { useCareerProfile } from "@/lib/profileStore";
 import { useAppSettings } from "@/lib/settingsStore";
@@ -305,8 +306,8 @@ export default function ResumeCreatorPage() {
       setError("Choose a PDF, DOCX, PNG, JPG, JPEG, or WEBP file.");
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Choose a file no larger than 5 MB.");
+    if (file.size > MAX_DOCUMENT_UPLOAD_BYTES) {
+      setError(`Choose a file no larger than ${MAX_DOCUMENT_UPLOAD_LABEL}.`);
       return;
     }
     setBusy("image");
@@ -477,7 +478,7 @@ export default function ResumeCreatorPage() {
       <div className="mx-auto max-w-[1500px]">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <Link className="text-sm font-semibold text-indigo-700 hover:text-indigo-900" href="/">← Home / Upload</Link>
+            <Link className="text-sm font-semibold text-indigo-700 hover:text-slate-900" href="/">← Home / Upload</Link>
             <p className="mt-3 text-xs font-semibold uppercase tracking-[0.18em] text-indigo-600">Smart Resume Creator</p>
             <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-950">Build an ATS-clean resume</h1>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">Create a focused, single-column resume from your details, projects, courses, and achievements. Draft changes save automatically in this browser.</p>
@@ -489,8 +490,8 @@ export default function ResumeCreatorPage() {
         </header>
 
         <section className="mt-6 rounded-xl border border-slate-200 bg-white p-4">
-          <h2 className="font-semibold text-indigo-950">Auto-fill tools</h2>
-          <p className="mt-1 text-xs text-indigo-900/70">Scan a certificate, award, resume image, or your personal website. Review detected values and merge only what you want.</p>
+          <h2 className="font-semibold text-slate-950">Auto-fill tools</h2>
+          <p className="mt-1 text-xs text-slate-900/70">Scan a certificate, award, resume image, or your personal website. Review detected values and merge only what you want.</p>
           <div className="mt-4 grid gap-4 xl:grid-cols-2">
             <article className="rounded-xl border border-slate-200 bg-white p-4 xl:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -503,7 +504,7 @@ export default function ResumeCreatorPage() {
             </article>
             <article className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="flex items-center gap-2 font-semibold text-slate-900"><FileImage className="h-4 w-4 text-indigo-600" /> Scan image / certificate</div>
-              <label className="mt-3 block text-xs text-slate-600">PDF, DOCX, PNG, JPG, JPEG, or WEBP · maximum 5 MB
+              <label className="mt-3 block text-xs text-slate-600">PDF, DOCX, PNG, JPG, JPEG, or WEBP · maximum {MAX_DOCUMENT_UPLOAD_LABEL}
                 <input accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg,image/webp" className="mt-2 block w-full rounded-lg border border-slate-300 p-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-indigo-700" disabled={Boolean(busy)} onChange={(event) => void submitImage(event.target.files?.[0])} type="file" />
               </label>
               {busy === "image" && <p className="mt-3 flex items-center gap-2 text-xs text-indigo-700"><LoaderCircle className="h-4 w-4 animate-spin" /> Reading document text…</p>}
