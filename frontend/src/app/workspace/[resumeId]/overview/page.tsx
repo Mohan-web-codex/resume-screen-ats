@@ -103,6 +103,15 @@ export default function OverviewPage() {
   const [drawer, setDrawer] = useState<"xray" | "scan" | null>(null);
   const [drawerError, setDrawerError] = useState("");
 
+  useEffect(() => {
+    if (!drawer) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDrawer(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [drawer]);
+
   const sourceBullets = useMemo(
     () =>
       resume

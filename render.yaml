@@ -3,7 +3,7 @@ services:
     name: resume-screen-ats-api
     runtime: node
     plan: free
-    buildCommand: npm ci && npm run build --workspace backend
+    buildCommand: npm ci --include=dev && npm run build --workspace backend
     startCommand: npm run start --workspace backend
     healthCheckPath: /api/health
     envVars:

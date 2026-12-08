@@ -869,7 +869,8 @@
 .landing-hero {
   position: relative;
   overflow: hidden;
-  background:
+  background-color: #1f1f1f;
+  background-image:
     radial-gradient(ellipse 68% 58% at 72% 18%, rgb(186 125 242 / 24%), transparent 68%),
     radial-gradient(ellipse 52% 45% at 18% 88%, rgb(55 187 64 / 10%), transparent 70%),
     linear-gradient(180deg, #1f1f1f 0%, #242228 64%, #1f1f1f 100%);
