@@ -3,31 +3,48 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Activity, CheckCircle2, CircleX, Download, FileText, LoaderCircle, Search,
-  Settings2, ShieldCheck, Trash2,
+  Activity,
+  BarChart3,
+  CheckCircle2,
+  CircleX,
+  Download,
+  FileImage,
+  FileText,
+  LoaderCircle,
+  Search,
+  Settings2,
+  Trash2,
 } from "lucide-react";
 import type { ResumeSummary } from "@resume-screening/shared/types";
 import {
-  analyzeDreamJob, deleteResume, evaluateCareerProfile, getHealth, getParserXray, getResume, getResumes,
-  matchRoles, safeErrorMessage, suggestRoles, type HealthResponse,
+  analyzeDreamJob,
+  deleteResume,
+  evaluateCareerProfile,
+  getHealth,
+  getParserXray,
+  getResume,
+  getResumes,
+  matchRoles,
+  safeErrorMessage,
+  suggestRoles,
+  type HealthResponse,
 } from "@/lib/apiClient";
-import { useAppSettings, updateAppSettings, removeOwnedResumeId } from "@/lib/settingsStore";
+import { triggerAnalyzeModal } from "@/lib/navigation";
 import { useCareerProfile } from "@/lib/profileStore";
-import { useToast } from "@/components/layout/ToastProvider";
+import { removeOwnedResumeId, updateAppSettings, useAppSettings } from "@/lib/settingsStore";
 import { ActivityRowSkeleton } from "@/components/layout/Skeletons";
+import { useToast } from "@/components/layout/ToastProvider";
 import { ProfileSecuritySettings } from "./ProfileSecuritySettings";
 
 type ActivityFilter = "all" | "pdf" | "docx" | "image" | "creator";
-
-function messageOf(error: unknown): string {
-  return safeErrorMessage(error);
-}
 
 function saveDownload(data: unknown, fileName: string) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
-  anchor.href = url; anchor.download = fileName; anchor.click();
+  anchor.href = url;
+  anchor.download = fileName;
+  anchor.click();
   URL.revokeObjectURL(url);
 }
 
@@ -35,6 +52,7 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
   const settings = useAppSettings();
   const career = useCareerProfile();
   const { toast } = useToast();
+
   const [resumes, setResumes] = useState<ResumeSummary[]>([]);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [scores, setScores] = useState<Record<string, number>>({});
@@ -50,60 +68,105 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
 
   useEffect(() => {
     let active = true;
-    try { setGeminiKey(sessionStorage.getItem("byokGeminiKey") ?? ""); }
-    catch (cause) { setError(messageOf(cause)); }
+    try {
+      setGeminiKey(sessionStorage.getItem("byokGeminiKey") ?? "");
+    } catch (cause) {
+      setError(safeErrorMessage(cause));
+    }
     void Promise.all([getHealth(), getResumes()])
       .then(([healthResult, resumeResult]) => {
-        if (active) { setHealth(healthResult); setResumes(resumeResult); }
+        if (active) {
+          setHealth(healthResult);
+          setResumes(resumeResult);
+        }
       })
-      .catch((cause: unknown) => { if (active) setError(messageOf(cause)); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+      .catch((cause: unknown) => {
+        if (active) setError(safeErrorMessage(cause));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const owned = useMemo(() => resumes.filter((resume) => settings.ownedResumeIds.includes(resume.id)), [resumes, settings.ownedResumeIds]);
-  const visible = useMemo(() => owned.filter((resume) => {
-    const matchesText = resume.fileName.toLowerCase().includes(query.trim().toLowerCase());
-    const isCreator = settings.creatorResumeIds.includes(resume.id);
-    const matchesFilter = filter === "all" || (filter === "pdf" && resume.fileType === "application/pdf") ||
-      (filter === "docx" && resume.fileType.includes("wordprocessingml")) ||
-      (filter === "image" && resume.fileType.startsWith("image/")) || (filter === "creator" && isCreator);
-    return matchesText && matchesFilter;
-  }), [filter, owned, query, settings.creatorResumeIds]);
+  const owned = useMemo(
+    () => resumes.filter((resume) => settings.ownedResumeIds.includes(resume.id)),
+    [resumes, settings.ownedResumeIds],
+  );
+  const visible = useMemo(
+    () =>
+      owned.filter((resume) => {
+        const matchesText = resume.fileName.toLowerCase().includes(query.trim().toLowerCase());
+        const isCreator = settings.creatorResumeIds.includes(resume.id);
+        const matchesFilter =
+          filter === "all" ||
+          (filter === "pdf" && resume.fileType === "application/pdf") ||
+          (filter === "docx" && resume.fileType.includes("wordprocessingml")) ||
+          (filter === "image" && resume.fileType.startsWith("image/")) ||
+          (filter === "creator" && isCreator);
+        return matchesText && matchesFilter;
+      }),
+    [filter, owned, query, settings.creatorResumeIds],
+  );
 
   useEffect(() => {
     let active = true;
-    if (!owned.length) { setScores({}); setProbabilities({}); return; }
-    void Promise.all(owned.slice(0, 12).map(async (resume) => {
-      const [xray, roles] = await Promise.allSettled([getParserXray(resume.id), matchRoles(resume.id)]);
-      return {
-        id: resume.id,
-        score: xray.status === "fulfilled" ? xray.value.atsParsabilityScore : undefined,
-        probability: roles.status === "fulfilled" ? roles.value.roles[0]?.hiringProbability : undefined,
-      };
-    })).then((results) => {
+    if (!owned.length) {
+      setScores({});
+      setProbabilities({});
+      return;
+    }
+    void Promise.all(
+      owned.slice(0, 12).map(async (resume) => {
+        const [xray, roles] = await Promise.allSettled([getParserXray(resume.id), matchRoles(resume.id)]);
+        return {
+          id: resume.id,
+          score: xray.status === "fulfilled" ? xray.value.atsParsabilityScore : undefined,
+          probability: roles.status === "fulfilled" ? roles.value.roles[0]?.hiringProbability : undefined,
+        };
+      }),
+    ).then((results) => {
       if (!active) return;
-      setScores(results.reduce<Record<string, number>>((accumulator, item) => {
-        if (item.score !== undefined) accumulator[item.id] = item.score;
-        return accumulator;
-      }, {}));
-      setProbabilities(results.reduce<Record<string, number>>((accumulator, item) => {
-        if (item.probability !== undefined) accumulator[item.id] = item.probability;
-        return accumulator;
-      }, {}));
+      setScores(
+        results.reduce<Record<string, number>>((accumulator, item) => {
+          if (item.score !== undefined) accumulator[item.id] = item.score;
+          return accumulator;
+        }, {}),
+      );
+      setProbabilities(
+        results.reduce<Record<string, number>>((accumulator, item) => {
+          if (item.probability !== undefined) accumulator[item.id] = item.probability;
+          return accumulator;
+        }, {}),
+      );
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [owned]);
 
   useEffect(() => {
     const role = settings.defaultDreamRole.trim();
-    if (!role) { setRoleSuggestions([]); return; }
+    if (!role) {
+      setRoleSuggestions([]);
+      return;
+    }
     let active = true;
     const timer = window.setTimeout(() => {
-      void suggestRoles(role).then((result) => { if (active) setRoleSuggestions(result.suggestions.map((item) => item.title)); })
-        .catch(() => { if (active) setRoleSuggestions([]); });
+      void suggestRoles(role)
+        .then((result) => {
+          if (active) setRoleSuggestions(result.suggestions.map((item) => item.title));
+        })
+        .catch(() => {
+          if (active) setRoleSuggestions([]);
+        });
     }, 200);
-    return () => { active = false; window.clearTimeout(timer); };
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
   }, [settings.defaultDreamRole]);
 
   async function removeResume(id: string) {
@@ -118,14 +181,23 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
       }
       setResumes((current) => current.filter((resume) => resume.id !== id));
       toast("Resume and associated analysis deleted.", "success");
-    } catch (cause) { const message = messageOf(cause); setError(message); toast(message, "error"); }
-    finally { setBusy(""); }
+    } catch (cause) {
+      const message = safeErrorMessage(cause);
+      setError(message);
+      toast(message, "error");
+    } finally {
+      setBusy("");
+    }
   }
 
   async function deleteAllOwned() {
-    if (!owned.length) { toast("There are no browser-owned resumes to delete."); return; }
+    if (!owned.length) {
+      toast("There are no browser-owned resumes to delete.");
+      return;
+    }
     if (!window.confirm(`Permanently delete all ${owned.length} resumes uploaded from this browser?`)) return;
-    setBusy("delete-all"); setError("");
+    setBusy("delete-all");
+    setError("");
     const outcomes = await Promise.allSettled(owned.map((resume) => deleteResume(resume.id)));
     const deletedIds = owned.filter((_resume, index) => outcomes[index].status === "fulfilled").map((resume) => resume.id);
     deletedIds.forEach(removeOwnedResumeId);
@@ -133,21 +205,37 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
     const failures = outcomes.filter((outcome) => outcome.status === "rejected");
     if (failures.length) {
       const message = `Deleted ${deletedIds.length} resume(s); ${failures.length} could not be deleted.`;
-      setError(message); toast(message, "error");
-    } else toast("All browser-owned resumes were deleted.", "success");
+      setError(message);
+      toast(message, "error");
+    } else {
+      toast("All browser-owned resumes were deleted.", "success");
+    }
     setBusy("");
   }
 
   async function testGeminiKey() {
     const resume = owned[0];
-    if (!resume) { toast("Upload a resume before testing Gemini-backed analysis.", "info"); return; }
+    if (!resume) {
+      toast("Upload a resume before testing Gemini-backed analysis.", "info");
+      return;
+    }
     setBusy("test-key");
     try {
       const role = settings.defaultDreamRole || resume.selectedDreamJob || "Backend Developer";
       const result = await analyzeDreamJob(resume.id, { targetRole: role });
-      toast(result.executionMode === "ai" ? "Gemini API key is working; AI analysis completed." : "Request succeeded in heuristic mode. Verify the key and model if you expected AI.", result.executionMode === "ai" ? "success" : "info");
-    } catch (cause) { const message = messageOf(cause); setError(message); toast(message, "error"); }
-    finally { setBusy(""); }
+      toast(
+        result.executionMode === "ai"
+          ? "Gemini API key is working; AI analysis completed."
+          : "Request succeeded in heuristic mode. Verify the key and model if you expected AI.",
+        result.executionMode === "ai" ? "success" : "info",
+      );
+    } catch (cause) {
+      const message = safeErrorMessage(cause);
+      setError(message);
+      toast(message, "error");
+    } finally {
+      setBusy("");
+    }
   }
 
   function saveGeminiKey(value: string) {
@@ -155,7 +243,11 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
     try {
       if (value) sessionStorage.setItem("byokGeminiKey", value);
       else sessionStorage.removeItem("byokGeminiKey");
-    } catch (cause) { const message = messageOf(cause); setError(message); toast(message, "error"); }
+    } catch (cause) {
+      const message = safeErrorMessage(cause);
+      setError(message);
+      toast(message, "error");
+    }
   }
 
   async function exportAllData() {
@@ -165,77 +257,373 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
     }
     setBusy("export");
     try {
-      const resumeData = await Promise.all(owned.map(async (resume) => {
-        return getResume(resume.id);
-      }));
+      const resumeData = await Promise.all(owned.map(async (resume) => getResume(resume.id)));
       const profile = career.profile ? await evaluateCareerProfile(career.profile).then((result) => result.profile) : null;
-      saveDownload({ exportedAt: new Date().toISOString(), profile, settings: { ...settings, showDeveloperJson: settings.showDeveloperJson }, resumes: resumeData }, "resumescreen-export.json");
+      saveDownload(
+        {
+          exportedAt: new Date().toISOString(),
+          profile,
+          settings: { ...settings, showDeveloperJson: settings.showDeveloperJson },
+          resumes: resumeData,
+        },
+        "resumescreen-export.json",
+      );
       toast("Your browser-owned data was exported as JSON.", "success");
-    } catch (cause) { const message = messageOf(cause); setError(message); toast(message, "error"); }
-    finally { setBusy(""); }
+    } catch (cause) {
+      const message = safeErrorMessage(cause);
+      setError(message);
+      toast(message, "error");
+    } finally {
+      setBusy("");
+    }
   }
 
   return (
     <main className="page-shell">
-      {mode === "activity" && <>
-        <section className="card activity-heading">
-          <div><p className="eyebrow"><Activity size={13} /> Private browser history</p><h1 className="page-title">Recent Activity</h1><p className="page-subtitle">Only resumes in this browser’s owned-resume list are shown. Server records from other browsers stay hidden.</p></div>
-          <div className="activity-filters">
-            <label className="activity-search"><Search size={16} /><input aria-label="Search resumes" onChange={(event) => setQuery(event.target.value)} placeholder="Search resumes…" value={query} /></label>
-            {(["all", "pdf", "docx", "image", "creator"] as ActivityFilter[]).map((kind) => <button className={`filter-pill ${filter === kind ? "selected" : ""}`} key={kind} onClick={() => setFilter(kind)} type="button">{kind === "all" ? "All" : kind === "pdf" ? "PDF" : kind === "docx" ? "DOCX" : kind === "image" ? "Images" : "Creator Exports"}</button>)}
-          </div>
-        </section>
-        <section aria-label="Resume activity list" className="activity-list">
-          {loading && <div className="activity-skeleton-list"><ActivityRowSkeleton /><ActivityRowSkeleton /><ActivityRowSkeleton /></div>}
-          {!loading && visible.map((resume) => <article className="card activity-resume-row" key={resume.id}>
-            <span className={`file-icon ${resume.fileType === "application/pdf" ? "pdf" : resume.fileType.startsWith("image/") ? "image" : "docx"}`}><FileText size={22} /></span>
-            <div className="activity-resume-name"><strong>{resume.fileName}</strong><small>{resume.selectedDreamJob || "Resume analysis"} · {new Date(resume.updatedAt).toLocaleString()}</small></div>
-            {settings.creatorResumeIds.includes(resume.id) && <span className="pill pill-blue">Creator Export</span>}
-            <span className={`pill ${(scores[resume.id] ?? 0) >= settings.targetAtsScore ? "pill-green" : "pill-amber"}`}>ATS {scores[resume.id] ?? "—"}%</span>
-            <span className="probability-inline">{probabilities[resume.id] !== undefined ? `${probabilities[resume.id]}%` : "—"} shortlist</span>
-            <Link className="button button-primary" href={`/workspace/${resume.id}`}>Open Analyzer</Link>
-            <button aria-label={`Delete ${resume.fileName}`} className="icon-button danger-icon" disabled={Boolean(busy)} onClick={() => void removeResume(resume.id)} type="button">{busy === resume.id ? <LoaderCircle className="animate-spin" size={16} /> : <Trash2 size={16} />}</button>
-          </article>)}
-          {!loading && !visible.length && <div className="card empty-activity"><FileText size={22} /><p>{owned.length ? "No resumes match this filter." : "No resumes are saved to this browser yet."}</p><Link className="button button-primary" href="/#upload">Upload a resume</Link></div>}
-        </section>
-      </>}
+      {mode === "activity" && (
+        <>
+          <section className="card p-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="eyebrow inline-flex items-center gap-1.5">
+                <Activity size={13} /> Private browser history
+              </p>
+              <h1 className="page-title mt-1">Recent Activity</h1>
+              <p className="page-subtitle">
+                Only resumes owned in this browser are shown. Server records from other browsers remain hidden.
+              </p>
+            </div>
 
-      <section className="settings-title">
-        <div><p className="eyebrow"><Settings2 size={13} /> Browser-scoped controls</p><h1 className="page-title">Workspace Settings & Security</h1><p className="page-subtitle">Preferences and the optional Gemini key live in this browser only.</p></div>
-        {mode === "settings" && <Link className="button" href="/activity">View Recent Activity <Activity size={15} /></Link>}
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex min-w-[210px] items-center gap-2 rounded-full border border-[#D2D2D2] bg-[#F7F7F9] px-3.5 py-2 text-xs text-[#4D4B4B]">
+                <Search size={15} />
+                <input
+                  aria-label="Search resumes"
+                  className="w-full bg-transparent text-[#1F1F1F] outline-none"
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search resumes…"
+                  value={query}
+                />
+              </label>
+              {(["all", "pdf", "docx", "image", "creator"] as ActivityFilter[]).map((kind) => (
+                <button
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                    filter === kind
+                      ? "border-[#7C3AED] bg-[#7C3AED] text-white"
+                      : "border-[#E3E3E3] bg-white text-[#4D4B4B] hover:border-[#BA7DF2]"
+                  }`}
+                  key={kind}
+                  onClick={() => setFilter(kind)}
+                  type="button"
+                >
+                  {kind === "all"
+                    ? "All"
+                    : kind === "pdf"
+                      ? "PDF"
+                      : kind === "docx"
+                        ? "DOCX"
+                        : kind === "image"
+                          ? "Images"
+                          : "Creator Exports"}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section aria-label="Resume activity list" className="mt-4 grid gap-3">
+            {loading && (
+              <div className="activity-skeleton-list">
+                <ActivityRowSkeleton />
+                <ActivityRowSkeleton />
+                <ActivityRowSkeleton />
+              </div>
+            )}
+            {!loading &&
+              visible.map((resume) => {
+                const isImage = resume.fileType.startsWith("image/");
+                const isPdf = resume.fileType === "application/pdf";
+                return (
+                  <article className="card p-4 flex flex-wrap items-center gap-3.5" key={resume.id}>
+                    <span
+                      className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
+                        isPdf
+                          ? "bg-[#FEF2F2] text-[#991B1B]"
+                          : isImage
+                            ? "bg-[#FEF3C7] text-[#92400E]"
+                            : "bg-[#F5EEFE] text-[#7C3AED]"
+                      }`}
+                    >
+                      {isImage ? <FileImage size={20} /> : <FileText size={20} />}
+                    </span>
+                    <div className="min-w-[140px] flex-1">
+                      <strong className="block truncate text-sm text-[#1F1F1F]">{resume.fileName}</strong>
+                      <small className="mt-0.5 block text-xs text-[#4D4B4B]">
+                        {resume.selectedDreamJob || "Resume analysis"} · {new Date(resume.updatedAt).toLocaleString()}
+                      </small>
+                    </div>
+                    {settings.creatorResumeIds.includes(resume.id) && (
+                      <span className="pill pill-accent text-[11px]">Creator Export</span>
+                    )}
+                    <span className={`pill ${(scores[resume.id] ?? 0) >= settings.targetAtsScore ? "pill-green" : "pill-amber"} tabular-nums`}>
+                      ATS {scores[resume.id] ?? "—"}%
+                    </span>
+                    <span className="tabular-nums text-xs font-medium text-[#4D4B4B]">
+                      {probabilities[resume.id] !== undefined ? `${probabilities[resume.id]}%` : "—"} shortlist
+                    </span>
+                    <Link className="button text-xs" href={`/workspace/${resume.id}/report`}>
+                      <BarChart3 size={13} />
+                      Report
+                    </Link>
+                    <Link className="button button-primary text-xs" href={`/workspace/${resume.id}`}>
+                      Open Analyzer
+                    </Link>
+                    <button
+                      aria-label={`Delete ${resume.fileName}`}
+                      className="icon-button danger-icon"
+                      disabled={Boolean(busy)}
+                      onClick={() => void removeResume(resume.id)}
+                      type="button"
+                    >
+                      {busy === resume.id ? <LoaderCircle className="animate-spin" size={16} /> : <Trash2 size={16} />}
+                    </button>
+                  </article>
+                );
+              })}
+            {!loading && !visible.length && (
+              <div className="card p-8 text-center">
+                <FileText className="mx-auto text-[#7C3AED]" size={24} />
+                <p className="mt-2 text-sm font-semibold text-[#1F1F1F]">
+                  {owned.length ? "No resumes match this filter." : "No resumes are saved to this browser yet."}
+                </p>
+                <button className="button button-primary mt-4 text-xs" onClick={() => triggerAnalyzeModal()} type="button">
+                  Analyze a Resume
+                </button>
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
+      <section className={`flex flex-wrap items-end justify-between gap-4 ${mode === "activity" ? "mt-8" : ""} mb-4`}>
+        <div>
+          <p className="eyebrow inline-flex items-center gap-1.5">
+            <Settings2 size={13} /> Browser-scoped controls
+          </p>
+          <h1 className="page-title mt-1">Workspace Settings &amp; Security</h1>
+          <p className="page-subtitle">Preferences and the optional Gemini key live in this browser only.</p>
+        </div>
+        {mode === "settings" && (
+          <Link className="button text-xs" href="/activity">
+            <Activity size={14} />
+            View Recent Activity
+          </Link>
+        )}
       </section>
-      {error && <p className="error-note mt-4" role="alert">{error}</p>}
-      <div className="settings-grid">
-        <section className="card settings-card">
-          <h2>AI & Backend Engine</h2>
-          <div className={`health-status ${health ? "online" : "offline"}`}>{health ? <CheckCircle2 size={16} /> : <CircleX size={16} />}{health ? `Backend Connected · ${health.databaseMode ?? "ready"}` : "Backend unavailable"}</div>
-          <div className="settings-badges"><span className="pill">Execution: {health?.executionMode ?? "unknown"}</span><span className="pill">Storage: {health?.databaseMode ?? "unknown"}</span></div>
-          <label className="field-label mt-5">Session Gemini API Key (Optional BYOK)<span className="key-entry"><input autoComplete="off" className="field" onChange={(event) => saveGeminiKey(event.target.value)} placeholder="Paste an API key for this tab session" type={keyVisible ? "text" : "password"} value={geminiKey} /><button aria-label={keyVisible ? "Hide API key" : "Show API key"} className="button" onClick={() => setKeyVisible((visible) => !visible)} type="button">{keyVisible ? "Hide" : "Show"}</button></span></label>
-          <p className="fine-print">Stored in sessionStorage only and sent only as a request header. It is cleared when this tab session ends.</p>
-          <button className="button mt-3" disabled={Boolean(busy)} onClick={() => void testGeminiKey()} type="button">{busy === "test-key" ? <LoaderCircle className="animate-spin" size={15} /> : null}Test Key with Role Analysis</button>
-        </section>
-        <section className="card settings-card">
-          <h2>Career & ATS Calibration</h2>
-          <label className="field-label mt-4">Default Dream Role<input className="field" onChange={(event) => updateAppSettings({ defaultDreamRole: event.target.value })} placeholder="Choose a role" value={settings.defaultDreamRole} /></label>
-          {roleSuggestions.length > 0 && <div className="suggestion-row">{roleSuggestions.slice(0, 4).map((role) => <button className="pill pill-blue" key={role} onClick={() => { updateAppSettings({ defaultDreamRole: role }); setRoleSuggestions([]); }} type="button">{role}</button>)}</div>}
-          <fieldset className="settings-fieldset"><legend>Experience level</legend><div className="segment-grid">{(["fresher", "early", "mid", "senior"] as const).map((level) => <button aria-pressed={settings.experienceLevel === level} className={settings.experienceLevel === level ? "segment selected" : "segment"} key={level} onClick={() => updateAppSettings({ experienceLevel: level })} type="button">{level === "early" ? "1–3 Years" : level === "mid" ? "3–6 Years" : level === "senior" ? "Senior" : "Fresher"}</button>)}</div></fieldset>
-          <label className="field-label mt-5">Target ATS Threshold <span className="slider-heading"><input max="100" min="0" onChange={(event) => updateAppSettings({ targetAtsScore: Number(event.target.value) })} type="range" value={settings.targetAtsScore} /><b className="tabular-nums">{settings.targetAtsScore}%</b></span></label>
-        </section>
-        <section className="card settings-card">
-          <h2>Export Defaults & Local Privacy</h2>
-          <div className="export-choice-grid">
-            <fieldset className="settings-fieldset"><legend>Default Format</legend><div className="segment-grid two">{(["pdf", "docx"] as const).map((format) => <button aria-pressed={settings.preferredExportFormat === format} className={settings.preferredExportFormat === format ? "segment selected" : "segment"} key={format} onClick={() => updateAppSettings({ preferredExportFormat: format })} type="button">{format.toUpperCase()}</button>)}</div></fieldset>
-            <fieldset className="settings-fieldset"><legend>Page Size</legend><div className="segment-grid two">{(["letter", "a4"] as const).map((size) => <button aria-pressed={settings.preferredPageSize === size} className={settings.preferredPageSize === size ? "segment selected" : "segment"} key={size} onClick={() => updateAppSettings({ preferredPageSize: size })} type="button">{size.toUpperCase()}</button>)}</div></fieldset>
+
+      {error && (
+        <p className="error-note mb-4" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <section className="card p-5">
+          <h2 className="text-base font-bold text-[#1F1F1F]">AI &amp; Backend Engine</h2>
+          <div
+            className={`mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold ${
+              health ? "bg-[#EAF9EC] text-[#15803D]" : "bg-[#FEF2F2] text-[#991B1B]"
+            }`}
+          >
+            {health ? <CheckCircle2 size={15} /> : <CircleX size={15} />}
+            {health ? `Backend Connected · ${health.databaseMode ?? "ready"}` : "Backend unavailable"}
           </div>
-          <label className="toggle-row"><input checked={settings.showDeveloperJson} onChange={(event) => updateAppSettings({ showDeveloperJson: event.target.checked })} type="checkbox" /><span><b>Developer JSON Inspector</b><small>Show raw API payloads on analysis pages (off by default).</small></span></label>
-          <div className="privacy-actions">
-            <button className="button w-full" disabled={busy === "export"} onClick={() => void exportAllData()} type="button">{busy === "export" ? <LoaderCircle className="animate-spin" size={15} /> : <Download size={15} />}Export All Data (.json)</button>
-            <button className="button button-danger w-full" disabled={busy === "delete-all"} onClick={() => void deleteAllOwned()} type="button">{busy === "delete-all" ? <LoaderCircle className="animate-spin" size={15} /> : <Trash2 size={15} />}Delete All My Resumes from Server</button>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <span className="pill text-[11px]">Execution: {health?.executionMode ?? "unknown"}</span>
+            <span className="pill text-[11px]">Storage: {health?.databaseMode ?? "unknown"}</span>
+          </div>
+          <label className="field-label mt-5">
+            Session Gemini API Key (Optional BYOK)
+            <div className="flex items-center gap-2">
+              <input
+                autoComplete="off"
+                className="field min-w-0 flex-1"
+                onChange={(event) => saveGeminiKey(event.target.value)}
+                placeholder="Paste an API key for this tab session"
+                type={keyVisible ? "text" : "password"}
+                value={geminiKey}
+              />
+              <button
+                aria-label={keyVisible ? "Hide API key" : "Show API key"}
+                className="button px-3 text-xs"
+                onClick={() => setKeyVisible((v) => !v)}
+                type="button"
+              >
+                {keyVisible ? "Hide" : "Show"}
+              </button>
+            </div>
+          </label>
+          <p className="fine-print mt-2">
+            Stored in sessionStorage only and sent only as a request header. Cleared when this tab session ends.
+          </p>
+          <button className="button mt-3 text-xs" disabled={Boolean(busy)} onClick={() => void testGeminiKey()} type="button">
+            {busy === "test-key" ? <LoaderCircle className="animate-spin" size={14} /> : null}
+            Test Key with Role Analysis
+          </button>
+        </section>
+
+        <section className="card p-5">
+          <h2 className="text-base font-bold text-[#1F1F1F]">Career &amp; ATS Calibration</h2>
+          <label className="field-label mt-4">
+            Default Dream Role
+            <input
+              className="field"
+              onChange={(event) => updateAppSettings({ defaultDreamRole: event.target.value })}
+              placeholder="Choose a role"
+              value={settings.defaultDreamRole}
+            />
+          </label>
+          {roleSuggestions.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {roleSuggestions.slice(0, 4).map((role) => (
+                <button
+                  className="pill pill-accent text-[11px]"
+                  key={role}
+                  onClick={() => {
+                    updateAppSettings({ defaultDreamRole: role });
+                    setRoleSuggestions([]);
+                  }}
+                  type="button"
+                >
+                  {role}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <fieldset className="mt-4 border-0 p-0">
+            <legend className="mb-2 text-xs font-semibold text-[#4D4B4B]">Experience level</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {(["fresher", "early", "mid", "senior"] as const).map((level) => (
+                <button
+                  aria-pressed={settings.experienceLevel === level}
+                  className={`min-h-9 rounded-lg border text-xs font-semibold transition ${
+                    settings.experienceLevel === level
+                      ? "border-[#7C3AED] bg-[#7C3AED] text-white"
+                      : "border-[#E3E3E3] bg-[#F7F7F9] text-[#4D4B4B] hover:border-[#BA7DF2]"
+                  }`}
+                  key={level}
+                  onClick={() => updateAppSettings({ experienceLevel: level })}
+                  type="button"
+                >
+                  {level === "early" ? "1–3 Years" : level === "mid" ? "3–6 Years" : level === "senior" ? "Senior" : "Fresher"}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          <label className="field-label mt-4">
+            Target ATS Threshold
+            <span className="flex items-center gap-3">
+              <input
+                className="flex-1 accent-[#7C3AED]"
+                max={100}
+                min={0}
+                onChange={(event) => updateAppSettings({ targetAtsScore: Number(event.target.value) })}
+                type="range"
+                value={settings.targetAtsScore}
+              />
+              <b className="tabular-nums text-sm text-[#7C3AED]">{settings.targetAtsScore}%</b>
+            </span>
+          </label>
+        </section>
+
+        <section className="card p-5">
+          <h2 className="text-base font-bold text-[#1F1F1F]">Export Defaults &amp; Local Privacy</h2>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <fieldset className="border-0 p-0">
+              <legend className="mb-1.5 text-xs font-semibold text-[#4D4B4B]">Default Format</legend>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(["pdf", "docx"] as const).map((format) => (
+                  <button
+                    aria-pressed={settings.preferredExportFormat === format}
+                    className={`min-h-9 rounded-lg border text-xs font-bold uppercase transition ${
+                      settings.preferredExportFormat === format
+                        ? "border-[#7C3AED] bg-[#7C3AED] text-white"
+                        : "border-[#E3E3E3] bg-[#F7F7F9] text-[#4D4B4B]"
+                    }`}
+                    key={format}
+                    onClick={() => updateAppSettings({ preferredExportFormat: format })}
+                    type="button"
+                  >
+                    {format}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset className="border-0 p-0">
+              <legend className="mb-1.5 text-xs font-semibold text-[#4D4B4B]">Page Size</legend>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(["letter", "a4"] as const).map((size) => (
+                  <button
+                    aria-pressed={settings.preferredPageSize === size}
+                    className={`min-h-9 rounded-lg border text-xs font-bold uppercase transition ${
+                      settings.preferredPageSize === size
+                        ? "border-[#7C3AED] bg-[#7C3AED] text-white"
+                        : "border-[#E3E3E3] bg-[#F7F7F9] text-[#4D4B4B]"
+                    }`}
+                    key={size}
+                    onClick={() => updateAppSettings({ preferredPageSize: size })}
+                    type="button"
+                  >
+                    {size}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          </div>
+
+          <label className="mt-4 flex cursor-pointer items-start gap-2.5">
+            <input
+              checked={settings.showDeveloperJson}
+              className="mt-0.5 accent-[#7C3AED]"
+              onChange={(event) => updateAppSettings({ showDeveloperJson: event.target.checked })}
+              type="checkbox"
+            />
+            <span>
+              <b className="block text-xs text-[#1F1F1F]">Developer JSON Inspector</b>
+              <small className="block text-[11px] text-[#4D4B4B]">
+                Show raw API payloads on analysis pages (off by default).
+              </small>
+            </span>
+          </label>
+
+          <div className="mt-5 grid gap-2 border-t border-[#E3E3E3] pt-4">
+            <button className="button w-full text-xs" disabled={busy === "export"} onClick={() => void exportAllData()} type="button">
+              {busy === "export" ? <LoaderCircle className="animate-spin" size={14} /> : <Download size={14} />}
+              Export All Data (.json)
+            </button>
+            <button
+              className="button button-danger w-full text-xs"
+              disabled={busy === "delete-all"}
+              onClick={() => void deleteAllOwned()}
+              type="button"
+            >
+              {busy === "delete-all" ? <LoaderCircle className="animate-spin" size={14} /> : <Trash2 size={14} />}
+              Delete All My Resumes from Server
+            </button>
           </div>
         </section>
       </div>
-      {mode === "settings" && <div className="settings-security-section"><ProfileSecuritySettings /></div>}
-      <p className="fine-print mt-5">Owned resumes: {owned.length}. The app does not create accounts or sync history between browsers.</p>
+
+      {mode === "settings" && (
+        <div className="mt-5">
+          <ProfileSecuritySettings />
+        </div>
+      )}
+
+      <p className="fine-print mt-5">
+        Owned resumes: {owned.length}. ResumeScreen does not create accounts or sync history between browsers.
+      </p>
     </main>
   );
 }

@@ -140,38 +140,114 @@ export function ProfileSecuritySettings() {
   if (!career.loaded) return null;
 
   return (
-    <section aria-labelledby="security-privacy-heading" className="card security-settings-card">
-      <div className="security-settings-heading">
-        <div><p className="eyebrow"><ShieldCheck size={14} /> Security &amp; Privacy</p><h2 id="security-privacy-heading">Career profile protection</h2></div>
-        <span className="security-state">{career.pinEnabled ? "PIN protected" : "Browser only"}</span>
+    <section aria-labelledby="security-privacy-heading" className="card p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="eyebrow inline-flex items-center gap-1.5">
+            <ShieldCheck size={14} /> Security &amp; Privacy
+          </p>
+          <h2 className="mt-1 text-lg font-bold text-[#1F1F1F]" id="security-privacy-heading">
+            Career Profile PIN Protection &amp; Vault
+          </h2>
+        </div>
+        <span className={`pill ${career.pinEnabled ? "pill-green" : "pill-accent"}`}>
+          {career.pinEnabled ? "SHA-256 PIN Active" : "Browser Storage Only"}
+        </span>
       </div>
-      {career.profile
-        ? <>
-          <p className="settings-description">Your profile remains in this browser unless you choose the optional server vault. PINs are hashed locally; the PIN itself is never sent.</p>
-          {career.isLocked
-            ? <form className="security-pin-form" onSubmit={(event) => { event.preventDefault(); void unlockProfile(); }}>
-              <label className="field-label">Unlock with your 4–6 digit PIN<input autoComplete="current-password" className="field" inputMode="numeric" maxLength={6} onChange={(event) => setPin(event.target.value)} type="password" value={pin} /></label>
-              <button className="button button-primary" disabled={busy === "unlock"} type="submit"><UnlockKeyhole size={15} /> Unlock Profile</button>
+
+      {career.profile ? (
+        <>
+          <p className="mt-3 max-w-2xl text-xs leading-5 text-[#4D4B4B]">
+            Your profile remains in this browser unless you choose the optional encrypted-digest server vault. PINs are hashed with SHA-256 locally; the plaintext PIN is never sent.
+          </p>
+          {career.isLocked ? (
+            <form
+              className="mt-4 grid max-w-sm gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void unlockProfile();
+              }}
+            >
+              <label className="field-label">
+                Unlock with your 4–6 digit PIN
+                <input
+                  autoComplete="current-password"
+                  className="field"
+                  inputMode="numeric"
+                  maxLength={6}
+                  onChange={(event) => setPin(event.target.value)}
+                  type="password"
+                  value={pin}
+                />
+              </label>
+              <button className="button button-primary w-fit text-xs" disabled={busy === "unlock"} type="submit">
+                <UnlockKeyhole size={15} /> Unlock Profile
+              </button>
             </form>
-            : <div className="security-controls">
-              <label className="field-label">New 4–6 digit PIN<input autoComplete="new-password" className="field" inputMode="numeric" maxLength={6} onChange={(event) => setPin(event.target.value)} type="password" value={pin} /></label>
-              <div className="security-action-row">
-                <button className="button button-primary" disabled={busy === "pin"} onClick={() => void enablePin()} type="button"><LockKeyhole size={15} />{career.pinEnabled ? "Change PIN" : "Enable PIN"}</button>
-                {career.pinEnabled && <button className="button" onClick={career.lock} type="button">Lock Profile</button>}
-                {career.pinEnabled && <button className="button" onClick={() => void disablePin()} type="button">Disable PIN</button>}
+          ) : (
+            <div className="mt-4 grid gap-4">
+              <label className="field-label max-w-xs">
+                New 4–6 digit PIN
+                <input
+                  autoComplete="new-password"
+                  className="field"
+                  inputMode="numeric"
+                  maxLength={6}
+                  onChange={(event) => setPin(event.target.value)}
+                  placeholder="Enter 4–6 digits"
+                  type="password"
+                  value={pin}
+                />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <button className="button button-primary text-xs" disabled={busy === "pin"} onClick={() => void enablePin()} type="button">
+                  <LockKeyhole size={14} />
+                  {career.pinEnabled ? "Change PIN" : "Enable PIN"}
+                </button>
+                {career.pinEnabled && (
+                  <button className="button text-xs" onClick={career.lock} type="button">
+                    Lock Profile
+                  </button>
+                )}
+                {career.pinEnabled && (
+                  <button className="button text-xs" onClick={() => void disablePin()} type="button">
+                    Disable PIN
+                  </button>
+                )}
               </div>
-              <div className="security-action-row">
-                <button className="button" disabled={Boolean(busy)} onClick={() => void saveVault()} type="button">Save to Server Vault</button>
-                <button className="button" disabled={Boolean(busy)} onClick={() => void loadVault()} type="button">Load from Server Vault</button>
+              <div className="flex flex-wrap gap-2 border-t border-[#E3E3E3] pt-4">
+                <button className="button text-xs" disabled={Boolean(busy)} onClick={() => void saveVault()} type="button">
+                  Save to Server Vault
+                </button>
+                <button className="button text-xs" disabled={Boolean(busy)} onClick={() => void loadVault()} type="button">
+                  Load from Server Vault
+                </button>
+                <button className="button text-xs" onClick={() => downloadProfile(career.profile)} type="button">
+                  <Download size={14} />
+                  Export Profile JSON
+                </button>
+                <button className="button button-danger text-xs" disabled={Boolean(busy)} onClick={() => void deleteProfile()} type="button">
+                  <Trash2 size={14} />
+                  Delete Profile
+                </button>
               </div>
-              <div className="security-action-row">
-                <button className="button" onClick={() => downloadProfile(career.profile)} type="button"><Download size={15} />Export Profile JSON</button>
-                <button className="button button-danger" disabled={Boolean(busy)} onClick={() => void deleteProfile()} type="button"><Trash2 size={15} />Delete Profile</button>
-              </div>
-            </div>}
+            </div>
+          )}
         </>
-        : <div className="security-empty"><p>Create a career profile to configure local PIN protection and privacy controls.</p><Link className="button" href="/profile">Create Profile</Link></div>}
-      {error && <p className="error-note mt-4" role="alert">{error}</p>}
+      ) : (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-[#4D4B4B]">Create a career profile to configure local PIN protection and privacy controls.</p>
+          <Link className="button button-primary text-xs" href="/profile">
+            Create Profile
+          </Link>
+        </div>
+      )}
+
+      {error && (
+        <p className="error-note mt-4" role="alert">
+          {error}
+        </p>
+      )}
     </section>
   );
 }

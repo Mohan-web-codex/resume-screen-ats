@@ -18,4 +18,5 @@ coverage/
 backend/.local-data/
 frontend/figma design/
 frontend/figma-design/
+designref/
 *.fig

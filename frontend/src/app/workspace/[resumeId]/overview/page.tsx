@@ -3,7 +3,25 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArrowUpRight, Check, Eye, FileCheck2, LoaderCircle, Plus, ScanEye, Search, Sparkles, Target, X } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  BarChart3,
+  Check,
+  CheckCircle2,
+  Download,
+  Eye,
+  FileCheck2,
+  FileUp,
+  Lightbulb,
+  LoaderCircle,
+  Plus,
+  ScanEye,
+  Search,
+  Sparkles,
+  Target,
+  X,
+} from "lucide-react";
 import type {
   BulletRewriteResponse,
   DreamJobResponse,
@@ -26,13 +44,11 @@ import {
   simulateAtsScore,
   suggestRoles,
 } from "@/lib/apiClient";
-import { RawJsonPanel } from "@/components/RawJsonPanel";
+import { triggerAnalyzeModal } from "@/lib/navigation";
 import { useCareerProfile } from "@/lib/profileStore";
-import { useToast } from "@/components/layout/ToastProvider";
+import { RawJsonPanel } from "@/components/RawJsonPanel";
 import { ScoreCardSkeleton } from "@/components/layout/Skeletons";
-
-const cardClass = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
-const inputClass = "w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100";
+import { useToast } from "@/components/layout/ToastProvider";
 
 function renderTruthLockedBullet(
   text: string,
@@ -40,9 +56,19 @@ function renderTruthLockedBullet(
   onChange: (placeholder: string, value: string) => void,
 ) {
   return text.split(/(\[add [^\]]+\])/giu).map((part, index) =>
-    /^\[add [^\]]+\]$/iu.test(part)
-      ? <input aria-label={`Verified metric for ${part.slice(1, -1)}`} className="metric-placeholder-input" key={`${part}-${index}`} onChange={(event) => onChange(part, event.target.value)} placeholder={part.slice(1, -1)} title="Enter a real value you can verify" value={values[part] ?? ""} />
-      : part,
+    /^\[add [^\]]+\]$/iu.test(part) ? (
+      <input
+        aria-label={`Verified metric for ${part.slice(1, -1)}`}
+        className="metric-placeholder-input"
+        key={`${part}-${index}`}
+        onChange={(event) => onChange(part, event.target.value)}
+        placeholder={part.slice(1, -1)}
+        title="Enter a real value you can verify"
+        value={values[part] ?? ""}
+      />
+    ) : (
+      part
+    ),
   );
 }
 
@@ -55,6 +81,7 @@ export default function OverviewPage() {
   const router = useRouter();
   const career = useCareerProfile();
   const { toast } = useToast();
+
   const [resume, setResume] = useState<ResumeRecord | null>(null);
   const [roles, setRoles] = useState<RoleMatchResponse | null>(null);
   const [xray, setXray] = useState<ParserXrayResponse | null>(null);
@@ -76,20 +103,49 @@ export default function OverviewPage() {
   const [drawer, setDrawer] = useState<"xray" | "scan" | null>(null);
   const [drawerError, setDrawerError] = useState("");
 
-  const sourceBullets = useMemo(() => resume ? [
-    ...resume.parsedProfile.experience.flatMap((entry) => entry.bullets),
-    ...resume.parsedProfile.projects.flatMap((project) => project.bullets),
-  ] : [], [resume]);
+  const sourceBullets = useMemo(
+    () =>
+      resume
+        ? [
+            ...resume.parsedProfile.experience.flatMap((entry) => entry.bullets),
+            ...resume.parsedProfile.projects.flatMap((project) => project.bullets),
+          ]
+        : [],
+    [resume],
+  );
   const projectedBullets = useMemo(
     () => sourceBullets.map((bullet, index) => acceptedRewrites[index] ?? bullet),
     [acceptedRewrites, sourceBullets],
   );
-  const suggestedRequiredSkills = gap?.realtimeRequiredSkills ?? roles?.roles[0]?.realtimeRequiredSkills;
+
+  const activeRole = gap?.targetRole ?? simulation?.targetRole ?? targetRole ?? roles?.roles[0]?.roleTitle ?? "";
   const score = simulation?.score ?? xray?.atsParsabilityScore ?? 0;
+  const keywordMatchScore = simulation?.matchScore ?? gap?.matchScore ?? roles?.roles[0]?.matchScore ?? 0;
+  const dreamProbability = simulation?.hiringProbability ?? gap?.hiringProbability ?? roles?.roles[0]?.hiringProbability ?? 0;
   const recommendedProbability = roles?.roles[0]?.hiringProbability ?? 0;
-  const dreamProbability = simulation?.hiringProbability ?? gap?.hiringProbability ?? 0;
-  const currentProbability = roles?.roles.find((role) => role.roleTitle === (gap?.targetRole ?? targetRole))?.hiringProbability ?? recommendedProbability;
-  const rawData = { resume, roleMatches: roles, dreamJob: gap, scoreSimulation: simulation, parserXray: xray, recruiterScan: scan, bulletRewrites: rewrites };
+  const currentProbability =
+    roles?.roles.find((role) => role.roleTitle === activeRole)?.hiringProbability ?? recommendedProbability;
+
+  const suggestedRequiredSkills = simulation?.realtimeRequiredSkills ?? gap?.realtimeRequiredSkills ?? roles?.roles[0]?.realtimeRequiredSkills;
+  const missingKeywords = useMemo(() => {
+    const required = [
+      ...(suggestedRequiredSkills?.core ?? []),
+      ...(suggestedRequiredSkills?.trendingInDemand ?? []),
+      ...(suggestedRequiredSkills?.niceToHave ?? []),
+    ];
+    const owned = new Set(proposedSkills.map((item) => item.toLowerCase()));
+    return Array.from(new Set(required)).filter((skill) => !owned.has(skill.toLowerCase()));
+  }, [proposedSkills, suggestedRequiredSkills]);
+
+  const rawData = {
+    resume,
+    roleMatches: roles,
+    dreamJob: gap,
+    scoreSimulation: simulation,
+    parserXray: xray,
+    recruiterScan: scan,
+    bulletRewrites: rewrites,
+  };
 
   useEffect(() => {
     let active = true;
@@ -105,10 +161,11 @@ export default function OverviewPage() {
       if (resumeResult.status === "fulfilled") {
         setResume(resumeResult.value);
         setProposedSkills(resumeResult.value.parsedProfile.skills);
-        setTargetRole(resumeResult.value.selectedDreamJob ?? "");
-        if (resumeResult.value.selectedDreamJob) {
+        const initialRole = resumeResult.value.selectedDreamJob ?? "";
+        setTargetRole(initialRole);
+        if (initialRole) {
           try {
-            const result = await analyzeDreamJob(resumeId, { targetRole: resumeResult.value.selectedDreamJob });
+            const result = await analyzeDreamJob(resumeId, { targetRole: initialRole });
             if (active) setGap(result);
           } catch (cause) {
             if (active) setError(displayError(cause));
@@ -117,7 +174,7 @@ export default function OverviewPage() {
         try {
           const result = await simulateAtsScore(resumeId, {
             skills: resumeResult.value.parsedProfile.skills,
-            ...(resumeResult.value.selectedDreamJob ? { targetRole: resumeResult.value.selectedDreamJob } : {}),
+            ...(initialRole ? { targetRole: initialRole } : {}),
           });
           if (active) setSimulation(result);
         } catch (cause) {
@@ -129,11 +186,11 @@ export default function OverviewPage() {
       if (rolesResult.status === "fulfilled") setRoles(rolesResult.value);
       if (xrayResult.status === "fulfilled") setXray(xrayResult.value);
       if (scanResult.status === "fulfilled") setScan(scanResult.value);
-      const failed = results.filter((result) => result.status === "rejected");
-      if (failed.length && resumeResult.status === "fulfilled") setError("Some analysis data could not be loaded. You can retry from the linked tools.");
     }
     void loadWorkspace();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [resumeId]);
 
   useEffect(() => {
@@ -145,8 +202,12 @@ export default function OverviewPage() {
     let active = true;
     const timer = window.setTimeout(() => {
       void suggestRoles(query)
-        .then((result) => { if (active) setSuggestions(result.suggestions); })
-        .catch(() => { if (active) setSuggestions([]); });
+        .then((result) => {
+          if (active) setSuggestions(result.suggestions);
+        })
+        .catch(() => {
+          if (active) setSuggestions([]);
+        });
     }, 180);
     return () => {
       active = false;
@@ -154,22 +215,25 @@ export default function OverviewPage() {
     };
   }, [showSuggestions, targetRole]);
 
-  const runSimulation = useCallback(async (skills: string[], bullets: string[], role = targetRole || gap?.targetRole) => {
-    setBusy("score");
-    setError("");
-    try {
-      const result = await simulateAtsScore(resumeId, {
-        skills,
-        bullets,
-        ...(role ? { targetRole: role } : {}),
-      });
-      setSimulation(result);
-    } catch (cause) {
-      setError(displayError(cause));
-    } finally {
-      setBusy("");
-    }
-  }, [gap?.targetRole, resumeId, targetRole]);
+  const runSimulation = useCallback(
+    async (skills: string[], bullets: string[], role = targetRole || gap?.targetRole) => {
+      setBusy("score");
+      setError("");
+      try {
+        const result = await simulateAtsScore(resumeId, {
+          skills,
+          bullets,
+          ...(role ? { targetRole: role } : {}),
+        });
+        setSimulation(result);
+      } catch (cause) {
+        setError(displayError(cause));
+      } finally {
+        setBusy("");
+      }
+    },
+    [gap?.targetRole, resumeId, targetRole],
+  );
 
   async function runDreamJob(role = targetRole) {
     if (!role.trim()) return;
@@ -199,7 +263,7 @@ export default function OverviewPage() {
   async function updateCareerProfile() {
     if (career.isLocked) {
       toast("Unlock your Career Profile before importing resume details.", "info");
-      router.push("/profile");
+      router.push("/settings");
       return;
     }
     setBusy("profile");
@@ -279,7 +343,10 @@ export default function OverviewPage() {
 
   function applyRewrite(index: number, rewrittenBullet: string) {
     const values = placeholderValues[index] ?? {};
-    const filledBullet = rewrittenBullet.replace(/\[add [^\]]+\]/giu, (placeholder) => values[placeholder]?.trim() || placeholder);
+    const filledBullet = rewrittenBullet.replace(
+      /\[add [^\]]+\]/giu,
+      (placeholder) => values[placeholder]?.trim() || placeholder,
+    );
     const next = { ...acceptedRewrites };
     if (next[index] === filledBullet) delete next[index];
     else next[index] = filledBullet;
@@ -290,208 +357,700 @@ export default function OverviewPage() {
     void runSimulation(proposedSkills, bullets);
   }
 
-  const activeRole = gap?.targetRole ?? targetRole;
-  const requiredSkillGroups = [
-    { label: "Core", skills: suggestedRequiredSkills?.core ?? [] },
-    { label: "Trending 2026", skills: suggestedRequiredSkills?.trendingInDemand ?? [] },
-    { label: "Nice to have", skills: suggestedRequiredSkills?.niceToHave ?? [] },
+  const traps = xray?.parserTraps ?? resume?.parserTraps ?? [];
+  const hasColumnOrTableTrap = traps.some((trap) => trap.type === "column_collision" || trap.type === "table_layout");
+  const hasLowTextOrImageTrap = traps.some((trap) => trap.type === "image_only_resume" || trap.type === "low_text" || trap.type === "scanned_page");
+  const passedChecks = [
+    !hasColumnOrTableTrap ? "Clean single-column ATS layout" : null,
+    resume?.parsedProfile.experience.length || resume?.parsedProfile.education.length ? "Standard section headings detected" : null,
+    resume?.parsedProfile.contact.email ? "Contact details parsed cleanly" : null,
+    !hasLowTextOrImageTrap ? "Selectable machine-readable text layer" : null,
+  ].filter((item): item is string => Boolean(item));
+
+  const quickTips = [
+    traps.length > 0 ? traps[0].fixAdvice : "Your layout parsed cleanly with zero structural traps.",
+    (scan?.quantifiedMetricRatio ?? 1) < 0.35
+      ? "Add verifiable metrics (% latency, user count, delivery impact) to your experience bullets."
+      : "Strong quantified impact across experience bullets.",
+    missingKeywords.length > 0
+      ? `Simulate adding missing ${activeRole || "target"} keywords like ${missingKeywords.slice(0, 2).join(" & ")}.`
+      : "All top target role keywords are represented in your skills.",
   ];
 
+  const totalSegments = 20;
+  const filledSegments = Math.round((Math.max(0, Math.min(100, keywordMatchScore)) / 100) * totalSegments);
+  const donutRadius = 56;
+  const donutCircumference = 2 * Math.PI * donutRadius;
+  const donutStrokeDash = `${(Math.max(0, Math.min(score, 100)) / 100) * donutCircumference} ${donutCircumference}`;
+
   return (
-    <section className="mx-auto max-w-7xl">
-      <header className="analyzer-commandbar">
+    <section className="page-shell">
+      {/* Unified Command Bar with ONE Launcher Button */}
+      <header className="card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2"><FileCheck2 size={20} />{resume ? <h1 className="break-all text-xl font-bold">{resume.fileName}</h1> : error ? <h1 className="text-xl font-bold">Resume workspace</h1> : <span aria-label="Loading resume" className="skeleton-line workspace-title-skeleton" role="status" />}<span className="pill pill-green"><Check size={14} />{xray?.parserTraps.length ?? resume?.parserTraps.length ?? "—"} Parser Traps</span><span className="pill pill-blue">Execution: {xray?.executionMode ?? roles?.executionMode ?? "…"}</span></div>
-          <p className="mt-2 text-sm text-slate-500">{resume?.parsedProfile.contact.name ?? "Profile overview"}{resume?.parsedProfile.contact.location ? ` · ${resume.parsedProfile.contact.location}` : ""}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <FileCheck2 className="text-[#7C3AED]" size={20} />
+            {resume ? (
+              <h1 className="break-all text-lg font-bold text-[#1F1F1F]">{resume.fileName}</h1>
+            ) : error ? (
+              <h1 className="text-lg font-bold text-[#1F1F1F]">Resume Analyzer</h1>
+            ) : (
+              <span aria-label="Loading resume" className="skeleton-line workspace-title-skeleton" role="status" />
+            )}
+            <span className={`pill ${traps.length === 0 ? "pill-green" : "pill-amber"}`}>
+              {traps.length} Parser Traps
+            </span>
+            <span className="pill pill-accent">
+              Mode: {xray?.executionMode ?? roles?.executionMode ?? "…"}
+            </span>
+          </div>
+          <p className="mt-1.5 text-xs text-[#4D4B4B]">
+            {resume?.parsedProfile.contact.name || "Resume Overview"}
+            {resume?.parsedProfile.contact.location ? ` · ${resume.parsedProfile.contact.location}` : ""}
+            {activeRole ? ` · Target: ${activeRole}` : ""}
+          </p>
         </div>
+
         <div className="flex flex-wrap gap-2">
-          <button className="button" disabled={!resume || Boolean(busy)} onClick={() => void updateCareerProfile()} type="button"><FileCheck2 size={16} />{busy === "profile" ? "Updating Profile…" : "Update Career Profile from This Resume"}</button>
-          <button className="button" disabled={!resume || busy === "tool"} onClick={() => void openToolDrawer("xray")} type="button"><ScanEye size={16} />Inspect ATS X-Ray</button>
-          <button className="button" disabled={!resume || busy === "tool"} onClick={() => void openToolDrawer("scan")} type="button"><Eye size={16} />6-Second Recruiter Scan</button>
+          <button
+            className="button button-primary text-xs"
+            onClick={() => triggerAnalyzeModal()}
+            type="button"
+          >
+            <FileUp size={15} />
+            Switch or Upload Resume
+          </button>
+          <button
+            className="button text-xs"
+            disabled={!resume || Boolean(busy)}
+            onClick={() => void updateCareerProfile()}
+            type="button"
+          >
+            {busy === "profile" ? "Syncing…" : "Sync to Profile"}
+          </button>
         </div>
       </header>
 
-      {error && <p className="mt-5 rounded-xl bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>}
-      {!resume && !error && <section aria-label="Resume analysis loading" className="card mt-6 p-5"><ScoreCardSkeleton /></section>}
-      {resume && <>
-        <section className="mt-6 grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(270px,0.7fr)]">
-          <article className={cardClass}>
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Profile summary</p>
-                <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-700">{resume.parsedProfile.summary || "No summary section was detected. Add a concise profile summary to clarify your focus."}</p>
-                <p className="mt-3 break-all text-sm text-slate-500">{[resume.parsedProfile.contact.email, resume.parsedProfile.contact.phone].filter(Boolean).join(" · ")}</p>
-              </div>
-              <div className="shrink-0 text-center">
-                <svg aria-label={`ATS score ${score} out of 100`} className="ats-donut" role="img" viewBox="0 0 120 120">
-                  <circle className="ats-donut-track" cx="60" cy="60" r="48" />
-                  <circle className="ats-donut-value" cx="60" cy="60" r="48" strokeDasharray={`${(Math.max(0, Math.min(score, 100)) / 100) * 301.6} 301.6`} />
-                  <text className="ats-donut-score" textAnchor="middle" x="60" y="58">{score}</text><text className="ats-donut-total" textAnchor="middle" x="60" y="76">/ 100</text>
-                </svg>
-                <p className="mt-2 text-xs font-semibold text-slate-500">Live ATS score</p>
-              </div>
-            </div>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {(simulation?.scoreBreakdown.categories ?? xray?.scoreBreakdown.categories ?? []).map((category) => (
-                <div key={category.key}>
-                  <div className="flex justify-between gap-3 text-xs"><span className="text-slate-600">{category.label}</span><span className="font-semibold text-slate-800">{category.score}%</span></div>
-                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-indigo-500" style={{ width: `${category.score}%` }} /></div>
-                </div>
-              ))}
-            </div>
-            <details className="mt-5 rounded-xl border border-slate-200">
-              <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-700">ATS X-Ray & 6-Second Scan details</summary>
-              <div className="grid gap-4 border-t border-slate-100 p-4 lg:grid-cols-2">
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-900">Parser traps ({xray?.parserTraps.length ?? resume.parserTraps.length})</h3>
-                  {(xray?.parserTraps ?? resume.parserTraps).length
-                    ? <ul className="mt-2 space-y-2">{(xray?.parserTraps ?? resume.parserTraps).map((trap, index) => <li className="rounded-lg bg-amber-50 p-3 text-xs text-amber-950" key={`${trap.type}-${trap.page}-${index}`}><strong>{trap.type} · page {trap.page}</strong><p className="mt-1">{trap.fixAdvice}</p></li>)}</ul>
-                    : <p className="mt-2 text-sm text-emerald-700">No parser traps detected.</p>}
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-900">6-Second Scan</h3>
-                  <p className="mt-2 text-sm text-slate-600">Top-third anchors: {scan?.topThirdAnchorScore ?? "—"}% · F-pattern: {scan?.fPatternScannabilityScore ?? "—"}% · quantified bullets: {scan?.quantifiedMetricRatio ?? "—"}%</p>
-                  <ul className="mt-3 list-inside list-disc space-y-1 text-xs text-slate-600">{scan?.denseParagraphs.slice(0, 4).map((item) => <li key={`${item.page}-${item.text.slice(0, 24)}`}>Page {item.page}: {item.wordCount} words in a dense paragraph</li>)}</ul>
-                </div>
-                <div className="flex flex-wrap gap-3 text-sm font-semibold text-indigo-700 lg:col-span-2">
-                  <Link href={`/workspace/${resumeId}/xray`}>Open full X-Ray <ArrowUpRight className="inline h-4 w-4" /></Link>
-                  <Link href={`/workspace/${resumeId}/scan`}>Open full scan <ArrowUpRight className="inline h-4 w-4" /></Link>
-                </div>
-              </div>
-            </details>
-          </article>
-          <article className={cardClass}>
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="font-semibold text-slate-900">Skills in this resume</h2>
-              <span className="text-xs text-slate-500">{proposedSkills.length} indexed</span>
-            </div>
-            <div className="mt-3 flex max-h-40 flex-wrap gap-2 overflow-y-auto">
-              {proposedSkills.map((skill) => <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-800" key={skill}>{skill}</span>)}
-              {!proposedSkills.length && <span className="text-sm text-slate-500">No skills detected yet.</span>}
-            </div>
-            <div className="mt-5 flex flex-wrap gap-2 text-xs font-semibold">
-              <Link className="rounded-lg bg-slate-100 px-3 py-2 text-slate-700 hover:bg-indigo-50" href={`/workspace/${resumeId}/xray`}>X-Ray</Link>
-              <Link className="rounded-lg bg-slate-100 px-3 py-2 text-slate-700 hover:bg-indigo-50" href={`/workspace/${resumeId}/rewriter`}>Bullet rewriter</Link>
-              <Link className="rounded-lg bg-slate-100 px-3 py-2 text-slate-700 hover:bg-indigo-50" href={`/workspace/${resumeId}/scan`}>Recruiter scan</Link>
-            </div>
-          </article>
-        </section>
+      {error && (
+        <p className="error-note mt-4" role="alert">
+          {error}
+        </p>
+      )}
 
-        <section className="mt-5 grid gap-4 xl:grid-cols-2" id="role-matcher">
-          <article className={cardClass}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div><h2 className="font-semibold text-slate-900">Recommended jobs matching your skills</h2><p className="mt-1 text-xs text-slate-500">Role matches load automatically from the indexed resume skills.</p></div>
-              {busy === "match" && <LoaderCircle className="h-4 w-4 animate-spin text-indigo-600" />}
-            </div>
-            <div className="mt-4 space-y-3">
-              {(roles?.roles ?? []).map((role) => (
-                <article className="rounded-xl border border-slate-200 p-4" key={role.roleTitle}>
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0"><h3 className="break-words font-semibold text-slate-900">{role.roleTitle}</h3><p className="mt-1 text-xs text-slate-500">{role.probabilityBand} shortlist outlook</p></div>
-                    <div className="flex gap-3 text-right"><span className="text-sm font-bold text-indigo-700">{role.matchScore}%<small className="block text-[10px] font-medium text-slate-400">match</small></span><span className="text-sm font-bold text-emerald-700">{role.hiringProbability}%<small className="block text-[10px] font-medium text-slate-400">shortlist</small></span></div>
+      {!resume && !error && (
+        <section aria-label="Resume analysis loading" className="card mt-5 p-6">
+          <ScoreCardSkeleton />
+        </section>
+      )}
+
+      {resume && (
+        <>
+          {/* Primary Ats score resume.png Bento Grid */}
+          <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(310px,0.85fr)_minmax(0,1.15fr)]">
+            {/* Left Primary Score Card */}
+            <article className="card p-6 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-base font-bold text-[#1F1F1F]">ATS Analysis Score</h2>
+                  <span className="pill pill-accent text-[11px]">{activeRole || "General Fit"}</span>
+                </div>
+
+                <div className="mt-5 flex flex-col items-center justify-center rounded-2xl border border-[#E3E3E3] bg-[#F7F7F9] py-6 px-4">
+                  <svg aria-label={`ATS score ${score} percent`} className="ats-donut" role="img" viewBox="0 0 140 140">
+                    <circle className="ats-donut-track" cx="70" cy="70" r={donutRadius} />
+                    <circle
+                      className="ats-donut-value"
+                      cx="70"
+                      cy="70"
+                      r={donutRadius}
+                      strokeDasharray={donutStrokeDash}
+                    />
+                    <text className="ats-donut-score" textAnchor="middle" x="70" y="72">
+                      {score}%
+                    </text>
+                    <text className="ats-donut-total" textAnchor="middle" x="70" y="92">
+                      ATS Score
+                    </text>
+                  </svg>
+
+                  <p className="mt-4 text-center text-base font-bold text-[#1F1F1F] break-all">
+                    New CV: {resume.fileName}
+                  </p>
+                  <p className="mt-1 text-center text-xs text-[#4D4B4B]">
+                    {proposedSkills.length !== resume.parsedProfile.skills.length || Object.keys(acceptedRewrites).length > 0
+                      ? "Simulated projection active · shortlist probability " + dreamProbability + "%"
+                      : "Your resume has been analyzed"}
+                  </p>
+                </div>
+
+                {/* Two Prominent Tile Buttons */}
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <Link
+                    className="flex flex-col items-center justify-center gap-2 rounded-xl border border-[#E4CFFD] bg-[#F5EEFE] px-3 py-4 text-center text-xs font-bold text-[#5B21B6] transition hover:bg-[#ebd8fd]"
+                    href={`/workspace/${resumeId}/report`}
+                  >
+                    <Download size={18} />
+                    <span>Download Report</span>
+                  </Link>
+                  <button
+                    className="flex flex-col items-center justify-center gap-2 rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] px-3 py-4 text-center text-xs font-bold text-[#1F1F1F] transition hover:border-[#BA7DF2] hover:bg-white"
+                    onClick={() => triggerAnalyzeModal()}
+                    type="button"
+                  >
+                    <FileUp size={18} />
+                    <span>Upload New Resume</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Quick Tips */}
+              <div className="mt-5 border-t border-[#E3E3E3] pt-4">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#1F1F1F]">
+                  <Lightbulb className="text-[#7C3AED]" size={15} />
+                  <span>Quick Tips</span>
+                </div>
+                <ul className="mt-2.5 grid gap-2">
+                  {quickTips.map((tip) => (
+                    <li className="rounded-lg bg-[#F7F7F9] px-3 py-2 text-xs leading-5 text-[#4D4B4B]" key={tip}>
+                      {tip}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </article>
+
+            {/* Right Column: Keyword Match, Formatting Feedback, Extracted & Missing Skills */}
+            <div className="grid gap-5 min-w-0">
+              {/* Keyword Match Card */}
+              <article className="card p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-bold text-[#1F1F1F]">Keyword Match</h2>
+                    <p className="mt-0.5 text-xs text-[#4D4B4B]">
+                      Industry-relevant terms vs. {activeRole || "recommended role"}
+                    </p>
                   </div>
-                  <p className="mt-3 text-xs text-emerald-800">Matched: {role.matchingSkills.join(", ") || "Build evidence for core skills"}</p>
-                  <p className="mt-1 text-xs text-slate-600">Gaps: {role.missingSkills.slice(0, 5).join(", ") || "Core skills covered"}</p>
-                  <button className="mt-3 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50" disabled={Boolean(busy)} onClick={() => void runDreamJob(role.roleTitle)} type="button"><Target className="h-3.5 w-3.5" /> Set as target</button>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-medium text-[#4D4B4B]">Your resume match</span>
+                    <span className="tabular-nums text-sm font-bold text-[#7C3AED]">{keywordMatchScore}%</span>
+                    <div className="flex items-center gap-0.5" aria-label={`Keyword match ${keywordMatchScore}%`}>
+                      {Array.from({ length: totalSegments }).map((_, idx) => (
+                        <span
+                          className={`h-4 w-1.5 rounded-full ${
+                            idx < filledSegments ? "bg-[#7C3AED]" : "bg-[#E3E3E3]"
+                          }`}
+                          key={idx}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <form className="mt-4 flex flex-wrap gap-2" onSubmit={addSkill}>
+                  <input
+                    aria-label="Add skill to simulate ATS score"
+                    className="field min-w-[200px] flex-1 text-xs"
+                    onChange={(event) => setSkillDraft(event.target.value)}
+                    placeholder="Add a verifiable skill to simulate (e.g. Docker, PostgreSQL)…"
+                    value={skillDraft}
+                  />
+                  <button
+                    className="button button-primary text-xs"
+                    disabled={!skillDraft.trim() || Boolean(busy)}
+                    type="submit"
+                  >
+                    {busy === "score" ? <LoaderCircle className="animate-spin" size={14} /> : <Plus size={14} />}
+                    Add Skill to Simulate
+                  </button>
+                </form>
+              </article>
+
+              {/* Formatting Feedback Card */}
+              <article className="card p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-base font-bold text-[#1F1F1F]">Formatting Feedback</h2>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      className="button min-h-8 px-3 py-1 text-xs"
+                      disabled={busy === "tool"}
+                      onClick={() => void openToolDrawer("xray")}
+                      type="button"
+                    >
+                      <ScanEye size={14} />
+                      Inspect ATS X-Ray
+                    </button>
+                    <button
+                      className="button min-h-8 px-3 py-1 text-xs"
+                      disabled={busy === "tool"}
+                      onClick={() => void openToolDrawer("scan")}
+                      type="button"
+                    >
+                      <Eye size={14} />
+                      6-Second Scan
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-3.5 grid gap-2">
+                  {passedChecks.map((check) => (
+                    <div
+                      className="flex items-center gap-2.5 rounded-xl border border-[#BCEBC0] bg-[#EAF9EC] px-3.5 py-2.5 text-xs font-semibold text-[#15803D]"
+                      key={check}
+                    >
+                      <CheckCircle2 className="shrink-0 text-[#37BB40]" size={16} />
+                      <span>{check}</span>
+                    </div>
+                  ))}
+                  {traps.map((trap, index) => (
+                    <div
+                      className="flex items-start gap-2.5 rounded-xl border border-[#FDE68A] bg-[#FEF3C7] px-3.5 py-2.5 text-xs text-[#92400E]"
+                      key={`${trap.type}-${trap.page}-${index}`}
+                    >
+                      <AlertTriangle className="mt-0.5 shrink-0 text-[#D97706]" size={16} />
+                      <div className="min-w-0">
+                        <p className="font-bold capitalize">
+                          {trap.type.replaceAll("_", " ")} · Page {trap.page}
+                        </p>
+                        <p className="mt-0.5 leading-4">{trap.fixAdvice}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </article>
+
+              {/* Bottom Split Cards: Extracted Skills + Missing High-Value Keywords */}
+              <div className="grid gap-5 md:grid-cols-2">
+                <article className="card p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-bold text-[#1F1F1F]">Extracted Skills</h2>
+                    <span className="tabular-nums text-xs font-semibold text-[#4D4B4B]">
+                      {proposedSkills.length} active
+                    </span>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {proposedSkills.length ? (
+                      proposedSkills.map((skill) => {
+                        const isOriginal = resume.parsedProfile.skills.some(
+                          (item) => item.toLowerCase() === skill.toLowerCase(),
+                        );
+                        return (
+                          <button
+                            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                              isOriginal
+                                ? "border border-[#E4CFFD] bg-[#F5EEFE] text-[#5B21B6]"
+                                : "border border-[#BCEBC0] bg-[#EAF9EC] text-[#15803D]"
+                            }`}
+                            key={skill}
+                            onClick={() => toggleSkill(skill)}
+                            title="Click to toggle from simulation"
+                            type="button"
+                          >
+                            {skill}
+                            {!isOriginal && <X size={12} />}
+                          </button>
+                        );
+                      })
+                    ) : (
+                      <p className="text-xs text-[#4D4B4B]">No skills detected yet.</p>
+                    )}
+                  </div>
                 </article>
-              ))}
-              {!roles && <ScoreCardSkeleton />}
-            </div>
-          </article>
 
-          <article className={cardClass}>
-            <h2 className="font-semibold text-slate-900">Dream job search & probability</h2>
-            <div className="relative mt-4">
-              <label className="mb-1.5 block text-xs font-semibold text-slate-600" htmlFor="target-role">Target role</label>
-              <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input autoComplete="off" className={`${inputClass} pl-9`} id="target-role" onChange={(event) => { setTargetRole(event.target.value); setShowSuggestions(true); }} onFocus={() => setShowSuggestions(Boolean(targetRole))} placeholder="Try ml, ai, backend, frontend…" value={targetRole} /></div>
-              {showSuggestions && suggestions.length > 0 && targetRole.trim() && <ul className="absolute z-10 mt-1 max-h-52 w-full overflow-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm">{suggestions.map((suggestion) => <li key={suggestion.title}><button className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-indigo-50" onClick={() => { setTargetRole(suggestion.title); setSuggestions([]); setShowSuggestions(false); }} type="button"><span>{suggestion.title}</span><span className="text-xs text-slate-400">{suggestion.matchScore}%</span></button></li>)}</ul>}
-            </div>
-            <label className="mt-3 block text-xs font-semibold text-slate-600" htmlFor="dream-job-description">Optional job description</label>
-            <textarea className={`${inputClass} mt-1.5 min-h-24`} id="dream-job-description" onChange={(event) => setJobDescription(event.target.value)} placeholder="Paste a job description to refine required skills" value={jobDescription} />
-            <button className="mt-3 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50" disabled={!targetRole.trim() || Boolean(busy)} onClick={() => void runDreamJob()} type="button">{busy === "dream-job" ? "Analyzing…" : "Run skill-gap analysis"}</button>
-            {gap && <div className="mt-4 rounded-xl bg-indigo-50 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold text-slate-950">{gap.targetRole}</h3><p className="text-xs text-slate-600">{gap.probabilityBand} shortlist outlook</p></div><div className="text-right"><strong className="tabular-nums text-xl text-blue-600">{gap.matchScore}%</strong><span className="ml-1 text-xs text-slate-600">match</span><strong className="ml-3 tabular-nums text-xl text-emerald-700">{dreamProbability}%</strong><span className="ml-1 text-xs text-emerald-800">shortlist</span></div></div>
-              <p className="mt-2 text-xs text-slate-600">Recommended job probability: {recommendedProbability}%</p>
-              <div className="probability-comparison">
-                <div><strong>Current: {currentProbability}%</strong><strong>Simulated: {dreamProbability}%</strong></div>
-                <div className="progress-track"><div className="progress-fill" style={{ width: `${Math.max(0, Math.min(dreamProbability, 100))}%`, background: "#15803d" }} /></div>
+                <article className="card p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-bold text-[#1F1F1F]">Missing High-Value Keywords</h2>
+                    <span className="tabular-nums text-xs font-semibold text-[#92400E]">
+                      {missingKeywords.length} gaps
+                    </span>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {missingKeywords.length ? (
+                      missingKeywords.slice(0, 12).map((skill) => (
+                        <button
+                          className="inline-flex items-center gap-1 rounded-full border border-[#FDE68A] bg-[#FEF3C7] px-3 py-1 text-xs font-semibold text-[#92400E] transition hover:bg-[#fde68a]"
+                          key={skill}
+                          onClick={() => toggleSkill(skill)}
+                          title="Click to simulate adding this keyword"
+                          type="button"
+                        >
+                          <Plus size={12} />
+                          {skill}
+                        </button>
+                      ))
+                    ) : (
+                      <p className="text-xs text-[#15803D] font-medium">
+                        No missing core keywords for {activeRole || "this role"}.
+                      </p>
+                    )}
+                  </div>
+                </article>
               </div>
-              <p className="mt-2 text-xs text-emerald-800">Matched: {gap.matchedSkills.join(", ") || "No direct matches yet"}</p>
-              <p className="mt-1 text-xs text-amber-900">Core gaps: {gap.missingCoreSkills.join(", ") || "None identified"}</p>
-              <p className="mt-1 text-xs text-amber-900">Trending gaps: {gap.missingTrendingSkills.join(", ") || "None identified"}</p>
-              <div className="mt-4 space-y-3">{requiredSkillGroups.map((group) => <div key={group.label}><p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">{group.label}</p><div className="flex flex-wrap gap-1.5">{group.skills.map((skill) => {
-                const matched = proposedSkills.some((candidate) => candidate.toLowerCase() === skill.toLowerCase());
-                return <button aria-pressed={matched} className={`rounded-full px-2.5 py-1 text-xs ${matched ? "bg-emerald-100 text-emerald-800" : "bg-white text-slate-700 ring-1 ring-slate-200"} hover:ring-indigo-400`} key={`${group.label}-${skill}`} onClick={() => toggleSkill(skill)} type="button">{matched ? <Check className="mr-1 inline h-3 w-3" /> : <Plus className="mr-1 inline h-3 w-3" />}{skill}</button>;
-              })}</div></div>)}</div>
-              <div className="mt-3 border-t border-indigo-100 pt-3"><p className="text-xs font-semibold text-slate-700">Probability drivers</p><ul className="mt-1 list-inside list-disc space-y-1 text-xs text-slate-600">{(simulation?.probabilityDrivers ?? gap.probabilityDrivers).map((driver) => <li key={driver}>{driver}</li>)}</ul></div>
-            </div>}
-            {suggestedRequiredSkills && !gap && <p className="mt-3 text-xs text-slate-500">Choose a suggested role or run a skill-gap analysis to view role requirements.</p>}
-          </article>
-        </section>
-
-        <section className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(280px,0.65fr)]" id="bullet-rewriter">
-          <article className={cardClass}>
-            <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-indigo-600" /><h2 className="font-semibold text-slate-900">Truth-locked bullet upgrader</h2></div>
-            <p className="mt-1 text-xs text-slate-500">Missing impact metrics remain explicit editable placeholders. Nothing is invented.</p>
-            <label className="mt-4 block text-xs font-semibold text-slate-600" htmlFor="rewriter-jd">Job description</label>
-            <textarea className={`${inputClass} mt-1.5 min-h-24`} id="rewriter-jd" onChange={(event) => setRewriterJobDescription(event.target.value)} placeholder="Paste a job description to align your bullets" value={rewriterJobDescription} />
-            <button className="mt-3 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50" disabled={!rewriterJobDescription.trim() || Boolean(busy)} onClick={() => void submitRewrites()} type="button">{busy === "rewriter" ? "Rewriting…" : "Rewrite resume bullets"}</button>
-            {rewrites && <div className="mt-4 space-y-3">{rewrites.rewrites.map((rewrite, index) => {
-              const candidateBullet = rewrite.rewrittenBullet.replace(/\[add [^\]]+\]/giu, (placeholder) => placeholderValues[index]?.[placeholder]?.trim() || placeholder);
-              const accepted = acceptedRewrites[index] === candidateBullet;
-              const alreadyApplied = Boolean(acceptedRewrites[index]);
-              return <article className="rounded-xl border border-slate-200 p-4" key={`${rewrite.originalBullet}-${index}`}>
-                <p className="text-xs font-semibold uppercase text-slate-400">Original</p><p className="mt-1 text-sm text-slate-600">{rewrite.originalBullet}</p>
-                <p className="mt-3 text-xs font-semibold uppercase text-indigo-600">Truth-locked rewrite</p><p className="mt-1 text-sm leading-6 text-slate-800">{renderTruthLockedBullet(rewrite.rewrittenBullet, placeholderValues[index] ?? {}, (placeholder, value) => updatePlaceholder(index, placeholder, value))}</p>
-                {rewrite.alignmentRationale && <p className="mt-2 text-xs text-slate-500">{rewrite.alignmentRationale}</p>}
-                <button className={`mt-3 rounded-lg px-3 py-2 text-xs font-semibold ${accepted ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-700 hover:bg-indigo-50"}`} disabled={Boolean(busy)} onClick={() => applyRewrite(index, rewrite.rewrittenBullet)} type="button">{accepted ? <><Check className="mr-1 inline h-3.5 w-3.5" />Applied to score · undo</> : alreadyApplied ? "Update Score" : "Apply to Score"}</button>
-              </article>;
-            })}</div>}
-          </article>
-          <article className={cardClass}>
-            <h2 className="font-semibold text-slate-900">Live Skill Simulator</h2>
-            <p className="mt-1 text-xs leading-5 text-slate-500">Add a skill you can genuinely evidence. It immediately recalculates ATS score and target-role shortlist probability.</p>
-            <form className="mt-4 flex gap-2" onSubmit={addSkill}>
-              <input className={inputClass} onChange={(event) => setSkillDraft(event.target.value)} placeholder="e.g. PostgreSQL" value={skillDraft} />
-              <button aria-label="Add skill and recalculate" className="shrink-0 rounded-xl bg-blue-600 px-3 text-white hover:bg-blue-700 disabled:opacity-50" disabled={!skillDraft.trim() || Boolean(busy)} type="submit"><Plus className="mr-1 inline h-4 w-4" />Add Skill to Simulate</button>
-            </form>
-            {busy === "score" && <p className="mt-3 flex items-center gap-2 text-xs text-indigo-700"><LoaderCircle className="h-3.5 w-3.5 animate-spin" />Updating ATS score and hiring probability…</p>}
-            <div className="mt-5 rounded-xl bg-slate-50 p-4"><p className="text-xs font-semibold text-slate-500">Current projection · {activeRole || simulation?.targetRole || "best-fit role"}</p><div className="mt-2 flex items-end justify-between"><div><span className="text-2xl font-bold text-slate-900">{score}%</span><span className="ml-2 text-xs text-slate-500">ATS</span></div><div className="text-right"><span className="text-2xl font-bold text-emerald-700">{dreamProbability}%</span><span className="ml-1 text-xs text-slate-500">shortlist</span></div></div></div>
-            <div className="mt-4 flex flex-wrap gap-2 text-xs">
-              <Link className="rounded-lg bg-slate-100 px-3 py-2 font-semibold text-slate-700 hover:bg-indigo-50" href={`/workspace/${resumeId}/dream-job`}>Skills & upgrade roadmap <ArrowUpRight className="inline h-3 w-3" /></Link>
-              <Link className="rounded-lg bg-slate-100 px-3 py-2 font-semibold text-slate-700 hover:bg-indigo-50" href={`/workspace/${resumeId}/interview`}>Mock interview <ArrowUpRight className="inline h-3 w-3" /></Link>
             </div>
-            {busy && busy !== "score" && <p className="mt-3 flex items-center gap-2 text-xs text-slate-500"><LoaderCircle className="h-3.5 w-3.5 animate-spin" />Working…</p>}
-          </article>
-        </section>
-
-        <details className="mt-5 rounded-xl border border-slate-200 bg-white">
-          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-700">Focused tools & deep links</summary>
-          <div className="flex flex-wrap gap-2 border-t border-slate-100 p-4 text-xs font-semibold text-indigo-700">
-            {[["X-Ray", "xray"], ["Bullet Rewriter", "rewriter"], ["6-Second Scan", "scan"], ["Skills & Projects", "dream-job"], ["Mock Interview", "interview"]].map(([label, path]) => <Link className="rounded-lg bg-indigo-50 px-3 py-2" href={`/workspace/${resumeId}/${path}`} key={path}>{label} <ArrowUpRight className="inline h-3 w-3" /></Link>)}
           </div>
-        </details>
-        <RawJsonPanel data={rawData} />
-      </>}
-      {drawer && <div className="tool-drawer-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setDrawer(null); }}>
-        <aside aria-label={drawer === "xray" ? "ATS X-Ray details" : "Recruiter scan details"} aria-modal="true" className="tool-drawer" role="dialog">
-          <div className="tool-drawer-heading"><div><p className="eyebrow">{drawer === "xray" ? "Parser analysis" : "Human readability audit"}</p><h2>{drawer === "xray" ? "Inspect ATS X-Ray" : "6-Second Recruiter Scan"}</h2></div><button aria-label="Close details" className="icon-button" onClick={() => setDrawer(null)} type="button"><X size={17} /></button></div>
-          {drawerError && <p className="error-note mt-4" role="alert">{drawerError}</p>}
-          {busy === "tool" && <p className="muted-copy mt-4">Refreshing analysis…</p>}
-          {drawer === "xray" && xray && <div className="tool-drawer-content">
-            <p className="drawer-score">{xray.atsParsabilityScore}<small>/100 ATS score</small></p>
-            <p className="fine-print">{xray.layoutSummary.pageCount} pages · {xray.layoutSummary.blockCount} text blocks · {xray.executionMode} mode</p>
-            <h3>Parser traps ({xray.parserTraps.length})</h3>
-            {xray.parserTraps.length ? xray.parserTraps.map((trap, index) => <article className="drawer-item" key={`${trap.type}-${trap.page}-${index}`}><strong>{trap.type.replaceAll("_", " ")} · page {trap.page}</strong><p>{trap.snippet || "No snippet available."}</p><small>{trap.fixAdvice}</small></article>) : <p className="fine-print">No parser traps detected.</p>}
-            <h3>Extracted text</h3><pre className="drawer-raw-text">{xray.rawText || "No selectable text found."}</pre>
-          </div>}
-          {drawer === "scan" && scan && <div className="tool-drawer-content">
-            <div className="drawer-score-grid"><p>{scan.topThirdAnchorScore}<small>Top-third anchors</small></p><p>{scan.fPatternScannabilityScore}<small>F-pattern scan</small></p><p>{Math.round(scan.quantifiedMetricRatio * 100)}%<small>Quantified metrics</small></p></div>
-            <h3>Spotlight zones</h3>{scan.spotlightZones.map((zone, index) => <article className="drawer-item" key={`${zone.page}-${zone.label}-${index}`}><strong>Page {zone.page} · {zone.type.replaceAll("_", " ")}</strong><p>{zone.label}</p></article>)}
-            <h3>Dense paragraphs</h3>{scan.denseParagraphs.length ? scan.denseParagraphs.map((paragraph, index) => <article className="drawer-item" key={`${paragraph.page}-${index}`}><strong>Page {paragraph.page} · {paragraph.wordCount} words</strong><p>{paragraph.text}</p></article>) : <p className="fine-print">No dense paragraphs detected.</p>}
-          </div>}
-        </aside>
-      </div>}
+
+          {/* 4-Category Weighted Breakdown */}
+          <section className="card mt-5 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-[#1F1F1F]">Weighted Score Breakdown</h2>
+              <Link className="text-link text-xs" href={`/workspace/${resumeId}/report`}>
+                <BarChart3 size={14} />
+                Open Full Resume Report <ArrowUpRight size={13} />
+              </Link>
+            </div>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {(simulation?.scoreBreakdown.categories ?? xray?.scoreBreakdown.categories ?? []).map((category) => (
+                <div className="rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-3.5" key={category.key}>
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-[#4D4B4B]">{category.label}</span>
+                    <strong className="tabular-nums text-[#1F1F1F]">{category.score}%</strong>
+                  </div>
+                  <div className="progress-track mt-2">
+                    <div
+                      className={`progress-fill ${category.score >= 80 ? "progress-fill-success" : ""}`}
+                      style={{ width: `${category.score}%` }}
+                    />
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-[#4D4B4B]">Weight: {category.weight}%</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Role Matcher + Dream Job Benchmark */}
+          <section className="mt-5 grid gap-5 lg:grid-cols-2" id="role-matcher">
+            <article className="card p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-bold text-[#1F1F1F]">Recommended Roles Matching Your Skills</h2>
+                  <p className="mt-0.5 text-xs text-[#4D4B4B]">Set any role as target to benchmark keyword coverage.</p>
+                </div>
+                {busy === "match" && <LoaderCircle className="animate-spin text-[#7C3AED]" size={16} />}
+              </div>
+              <div className="mt-4 grid gap-3">
+                {(roles?.roles ?? []).map((role) => (
+                  <article className="rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-4" key={role.roleTitle}>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-bold text-[#1F1F1F]">{role.roleTitle}</h3>
+                        <p className="mt-0.5 text-xs text-[#4D4B4B]">{role.probabilityBand} shortlist outlook</p>
+                      </div>
+                      <div className="flex gap-3 text-right">
+                        <span className="tabular-nums text-sm font-bold text-[#7C3AED]">
+                          {role.matchScore}%
+                          <small className="block text-[10px] font-medium text-[#4D4B4B]">match</small>
+                        </span>
+                        <span className="tabular-nums text-sm font-bold text-[#15803D]">
+                          {role.hiringProbability}%
+                          <small className="block text-[10px] font-medium text-[#4D4B4B]">shortlist</small>
+                        </span>
+                      </div>
+                    </div>
+                    <p className="mt-2.5 text-xs text-[#15803D]">
+                      Matched: {role.matchingSkills.join(", ") || "Build evidence for core skills"}
+                    </p>
+                    <p className="mt-1 text-xs text-[#4D4B4B]">
+                      Gaps: {role.missingSkills.slice(0, 5).join(", ") || "Core skills covered"}
+                    </p>
+                    <button
+                      className="button button-soft-accent mt-3 min-h-8 px-3 py-1 text-xs"
+                      disabled={Boolean(busy)}
+                      onClick={() => void runDreamJob(role.roleTitle)}
+                      type="button"
+                    >
+                      <Target size={13} />
+                      Set as Target
+                    </button>
+                  </article>
+                ))}
+                {!roles && <ScoreCardSkeleton />}
+              </div>
+            </article>
+
+            <article className="card p-5">
+              <h2 className="text-base font-bold text-[#1F1F1F]">Dream Job Search &amp; Probability</h2>
+              <div className="relative mt-4">
+                <label className="field-label" htmlFor="target-role">
+                  Target role
+                </label>
+                <div className="relative mt-1.5">
+                  <Search className="absolute left-3 top-3 text-[#979797]" size={15} />
+                  <input
+                    autoComplete="off"
+                    className="field pl-9"
+                    id="target-role"
+                    onChange={(event) => {
+                      setTargetRole(event.target.value);
+                      setShowSuggestions(true);
+                    }}
+                    onFocus={() => setShowSuggestions(Boolean(targetRole))}
+                    placeholder="Try ml, ai, backend, frontend…"
+                    value={targetRole}
+                  />
+                </div>
+                {showSuggestions && suggestions.length > 0 && targetRole.trim() && (
+                  <ul className="role-suggestion-list">
+                    {suggestions.map((suggestion) => (
+                      <li key={suggestion.title}>
+                        <button
+                          className="flex items-center justify-between"
+                          onClick={() => {
+                            setTargetRole(suggestion.title);
+                            setSuggestions([]);
+                            setShowSuggestions(false);
+                          }}
+                          type="button"
+                        >
+                          <span>{suggestion.title}</span>
+                          <span className="tabular-nums text-xs text-[#4D4B4B]">{suggestion.matchScore}%</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <label className="field-label mt-3" htmlFor="dream-job-description">
+                Optional job description
+              </label>
+              <textarea
+                className="field mt-1.5 min-h-24"
+                id="dream-job-description"
+                onChange={(event) => setJobDescription(event.target.value)}
+                placeholder="Paste a job description to refine required skills"
+                value={jobDescription}
+              />
+              <button
+                className="button button-primary mt-3 text-xs"
+                disabled={!targetRole.trim() || Boolean(busy)}
+                onClick={() => void runDreamJob()}
+                type="button"
+              >
+                {busy === "dream-job" ? "Analyzing…" : "Run Skill-Gap Analysis"}
+              </button>
+
+              {gap && (
+                <div className="mt-4 rounded-xl border border-[#E4CFFD] bg-[#F5EEFE] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-[#1F1F1F]">{gap.targetRole}</h3>
+                      <p className="text-xs text-[#4D4B4B]">{gap.probabilityBand} shortlist outlook</p>
+                    </div>
+                    <div className="text-right tabular-nums">
+                      <strong className="text-lg text-[#7C3AED]">{gap.matchScore}%</strong>
+                      <span className="ml-1 text-xs text-[#4D4B4B]">match</span>
+                      <strong className="ml-3 text-lg text-[#15803D]">{dreamProbability}%</strong>
+                      <span className="ml-1 text-xs text-[#15803D]">shortlist</span>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex justify-between text-[11px] font-semibold text-[#4D4B4B]">
+                    <span>Current: {currentProbability}%</span>
+                    <span>Simulated: {dreamProbability}%</span>
+                  </div>
+                  <div className="progress-track mt-1.5">
+                    <div
+                      className="progress-fill progress-fill-success"
+                      style={{ width: `${Math.max(0, Math.min(dreamProbability, 100))}%` }}
+                    />
+                  </div>
+                  <ul className="mt-3 list-inside list-disc space-y-1 text-xs text-[#4D4B4B]">
+                    {(simulation?.probabilityDrivers ?? gap.probabilityDrivers).map((driver) => (
+                      <li key={driver}>{driver}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </article>
+          </section>
+
+          {/* Truth-Locked Bullet Rewriter */}
+          <section className="card mt-5 p-5" id="bullet-rewriter">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="text-[#7C3AED]" size={18} />
+                <div>
+                  <h2 className="text-base font-bold text-[#1F1F1F]">Truth-Locked Bullet Upgrader</h2>
+                  <p className="text-xs text-[#4D4B4B]">
+                    Align bullets to a job description without inventing numbers. Missing impact uses editable placeholders.
+                  </p>
+                </div>
+              </div>
+              <Link className="text-link text-xs" href={`/workspace/${resumeId}/rewriter`}>
+                Full Rewriter <ArrowUpRight size={13} />
+              </Link>
+            </div>
+
+            <div className="mt-4 grid gap-3">
+              <textarea
+                aria-label="Job description for bullet rewriting"
+                className="field min-h-24"
+                onChange={(event) => setRewriterJobDescription(event.target.value)}
+                placeholder="Paste a target job description to rewrite and align your resume bullets…"
+                value={rewriterJobDescription}
+              />
+              <div>
+                <button
+                  className="button button-primary text-xs"
+                  disabled={!rewriterJobDescription.trim() || Boolean(busy)}
+                  onClick={() => void submitRewrites()}
+                  type="button"
+                >
+                  {busy === "rewriter" ? <LoaderCircle className="animate-spin" size={14} /> : <Sparkles size={14} />}
+                  {busy === "rewriter" ? "Rewriting…" : "Rewrite Resume Bullets"}
+                </button>
+              </div>
+            </div>
+
+            {rewrites && (
+              <div className="mt-4 grid gap-3">
+                {rewrites.rewrites.map((rewrite, index) => {
+                  const candidateBullet = rewrite.rewrittenBullet.replace(
+                    /\[add [^\]]+\]/giu,
+                    (placeholder) => placeholderValues[index]?.[placeholder]?.trim() || placeholder,
+                  );
+                  const accepted = acceptedRewrites[index] === candidateBullet;
+                  const alreadyApplied = Boolean(acceptedRewrites[index]);
+                  return (
+                    <article className="rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-4" key={`${rewrite.originalBullet}-${index}`}>
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-[#4D4B4B]">Original</p>
+                      <p className="mt-1 text-xs leading-5 text-[#4D4B4B]">{rewrite.originalBullet}</p>
+                      <p className="mt-3 text-[11px] font-bold uppercase tracking-wide text-[#7C3AED]">Truth-locked rewrite</p>
+                      <p className="mt-1 text-sm leading-6 text-[#1F1F1F]">
+                        {renderTruthLockedBullet(rewrite.rewrittenBullet, placeholderValues[index] ?? {}, (placeholder, value) =>
+                          updatePlaceholder(index, placeholder, value),
+                        )}
+                      </p>
+                      {rewrite.alignmentRationale && (
+                        <p className="mt-2 text-xs text-[#4D4B4B]">{rewrite.alignmentRationale}</p>
+                      )}
+                      <button
+                        className={`button mt-3 min-h-8 px-3 py-1 text-xs ${accepted ? "button-soft-accent" : ""}`}
+                        disabled={Boolean(busy)}
+                        onClick={() => applyRewrite(index, rewrite.rewrittenBullet)}
+                        type="button"
+                      >
+                        {accepted ? (
+                          <>
+                            <Check size={13} /> Applied to Score · Undo
+                          </>
+                        ) : alreadyApplied ? (
+                          "Update Score"
+                        ) : (
+                          "Apply to Score"
+                        )}
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          <RawJsonPanel data={rawData} />
+        </>
+      )}
+
+      {/* Slide-Over ATS X-Ray & 6-Second Scan Drawers */}
+      {drawer && (
+        <div
+          className="tool-drawer-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setDrawer(null);
+          }}
+        >
+          <aside
+            aria-label={drawer === "xray" ? "ATS X-Ray details" : "Recruiter scan details"}
+            aria-modal="true"
+            className="tool-drawer"
+            role="dialog"
+          >
+            <div className="tool-drawer-heading">
+              <div>
+                <p className="eyebrow">{drawer === "xray" ? "Parser analysis" : "Human readability audit"}</p>
+                <h2>{drawer === "xray" ? "Inspect ATS X-Ray" : "6-Second Recruiter Scan"}</h2>
+              </div>
+              <button aria-label="Close details" className="icon-button" onClick={() => setDrawer(null)} type="button">
+                <X size={17} />
+              </button>
+            </div>
+
+            {drawerError && (
+              <p className="error-note mt-4" role="alert">
+                {drawerError}
+              </p>
+            )}
+            {busy === "tool" && <p className="muted-copy mt-4">Refreshing analysis…</p>}
+
+            {drawer === "xray" && xray && (
+              <div className="tool-drawer-content">
+                <p className="drawer-score">
+                  {xray.atsParsabilityScore}
+                  <small>/100 ATS score</small>
+                </p>
+                <p className="fine-print">
+                  {xray.layoutSummary.pageCount} pages · {xray.layoutSummary.blockCount} text blocks · {xray.executionMode} mode
+                </p>
+                <h3 className="text-sm font-bold text-[#1F1F1F]">Parser traps ({xray.parserTraps.length})</h3>
+                {xray.parserTraps.length ? (
+                  xray.parserTraps.map((trap, index) => (
+                    <article className="drawer-item" key={`${trap.type}-${trap.page}-${index}`}>
+                      <strong>
+                        {trap.type.replaceAll("_", " ")} · page {trap.page}
+                      </strong>
+                      <p>{trap.snippet || "No snippet available."}</p>
+                      <small>{trap.fixAdvice}</small>
+                    </article>
+                  ))
+                ) : (
+                  <p className="text-xs font-semibold text-[#15803D]">No parser traps detected.</p>
+                )}
+                <h3 className="text-sm font-bold text-[#1F1F1F]">Extracted text</h3>
+                <pre className="drawer-raw-text">{xray.rawText || "No selectable text found."}</pre>
+              </div>
+            )}
+
+            {drawer === "scan" && scan && (
+              <div className="tool-drawer-content">
+                <div className="drawer-score-grid">
+                  <p>
+                    {scan.topThirdAnchorScore}
+                    <small>Top-third anchors</small>
+                  </p>
+                  <p>
+                    {scan.fPatternScannabilityScore}
+                    <small>F-pattern scan</small>
+                  </p>
+                  <p>
+                    {Math.round(scan.quantifiedMetricRatio * 100)}%
+                    <small>Quantified metrics</small>
+                  </p>
+                </div>
+                <h3 className="text-sm font-bold text-[#1F1F1F]">Spotlight zones</h3>
+                {scan.spotlightZones.map((zone, index) => (
+                  <article className="drawer-item" key={`${zone.page}-${zone.label}-${index}`}>
+                    <strong>
+                      Page {zone.page} · {zone.type.replaceAll("_", " ")}
+                    </strong>
+                    <p>{zone.label}</p>
+                  </article>
+                ))}
+                <h3 className="text-sm font-bold text-[#1F1F1F]">Dense paragraphs</h3>
+                {scan.denseParagraphs.length ? (
+                  scan.denseParagraphs.map((paragraph, index) => (
+                    <article className="drawer-item" key={`${paragraph.page}-${index}`}>
+                      <strong>
+                        Page {paragraph.page} · {paragraph.wordCount} words
+                      </strong>
+                      <p>{paragraph.text}</p>
+                    </article>
+                  ))
+                ) : (
+                  <p className="text-xs font-semibold text-[#15803D]">No dense paragraphs detected.</p>
+                )}
+              </div>
+            )}
+          </aside>
+        </div>
+      )}
     </section>
   );
 }

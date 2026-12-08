@@ -1,17 +1,84 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Download, FileImage, FileText, LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
-import type { ResumeDraft, ScanAutofillResponse, UserCareerProfile } from "@resume-screening/shared/types";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Download,
+  FileImage,
+  FileText,
+  Globe,
+  LoaderCircle,
+  Plus,
+  Redo2,
+  Save,
+  Sparkles,
+  Trash2,
+  Undo2,
+  WandSparkles,
+} from "lucide-react";
+import type {
+  BulletRewriteItem,
+  ResumeDraft,
+  ScanAutofillResponse,
+  UserCareerProfile,
+} from "@resume-screening/shared/types";
 import { MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_UPLOAD_LABEL } from "@/lib/uploadLimits";
-import { evaluateCareerProfile, exportCreatedResume, safeErrorMessage, saveAndAnalyzeResume, scanCreatorImage, scanCreatorUrl } from "@/lib/apiClient";
+import {
+  evaluateCareerProfile,
+  exportCreatedResume,
+  rewriteBullets,
+  safeErrorMessage,
+  saveAndAnalyzeResume,
+  scanCreatorImage,
+  scanCreatorUrl,
+} from "@/lib/apiClient";
+import { resolveActiveResumeId } from "@/lib/navigation";
 import { useCareerProfile } from "@/lib/profileStore";
-import { useAppSettings } from "@/lib/settingsStore";
+import { updateAppSettings, useAppSettings } from "@/lib/settingsStore";
 import { useToast } from "@/components/layout/ToastProvider";
 
-const cardClass = "rounded-xl border border-slate-200 bg-white p-4";
-const fieldClass = "mt-1 min-h-10 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100";
+type SectionKey =
+  | "summary"
+  | "skills"
+  | "experience"
+  | "projects"
+  | "education"
+  | "certifications"
+  | "achievements"
+  | "activities";
+
+type StudioFont = "sans" | "serif" | "mono";
+type StudioDensity = "compact" | "standard" | "relaxed";
+type StudioTemplate = "classic" | "modern" | "academic";
+
+const DEFAULT_SECTION_ORDER: SectionKey[] = [
+  "summary",
+  "skills",
+  "experience",
+  "projects",
+  "education",
+  "certifications",
+  "achievements",
+  "activities",
+];
+
+const SECTION_LABELS: Record<SectionKey, string> = {
+  summary: "SUMMARY",
+  skills: "TECHNICAL SKILLS",
+  experience: "WORK EXPERIENCE",
+  projects: "PROJECTS",
+  education: "EDUCATION",
+  certifications: "CERTIFICATIONS",
+  achievements: "ACHIEVEMENTS",
+  activities: "LEADERSHIP & ACTIVITIES",
+};
+
+const fieldClass =
+  "mt-1 min-h-9 w-full rounded-lg border border-[#D2D2D2] bg-white px-3 py-1.5 text-xs text-[#1F1F1F] outline-none focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/15";
 
 function createEmptyDraft(): ResumeDraft {
   return {
@@ -40,147 +107,79 @@ const sampleDraft: ResumeDraft = {
     location: "Bengaluru, India",
     portfolioUrl: "https://aarav.example.com",
   },
-  summary: "Backend engineer focused on building reliable APIs and data services. Experienced with TypeScript, Node.js, PostgreSQL, and cloud-native delivery.",
+  summary:
+    "Backend engineer focused on building reliable APIs and data services. Experienced with TypeScript, Node.js, PostgreSQL, and cloud-native delivery.",
   skills: [
     { category: "Languages", items: ["TypeScript", "JavaScript", "Python", "SQL"] },
     { category: "Backend & Data", items: ["Node.js", "PostgreSQL", "REST APIs", "Redis"] },
     { category: "Infrastructure", items: ["Docker", "AWS", "Kubernetes", "CI/CD"] },
   ],
-  experience: [{
-    id: "sample-role",
-    role: "Backend Engineer",
-    organization: "Northstar Labs",
-    location: "Bengaluru, India",
-    startDate: "2022",
-    endDate: "",
-    current: true,
-    bullets: [
-      "Built and maintained TypeScript REST APIs for internal product workflows.",
-      "Improved database query performance through indexing and query-plan analysis.",
-    ],
-  }],
-  projects: [{
-    id: "sample-project",
-    name: "Service Health Dashboard",
-    role: "Developer",
-    techStack: ["Node.js", "PostgreSQL", "Docker"],
-    link: "",
-    bullets: ["Created a dashboard for service health, request errors, and deployment status."],
-  }],
-  education: [{
-    id: "sample-education",
-    degree: "B.E. Computer Science",
-    institution: "National Institute of Technology",
-    location: "Karnataka, India",
-    startDate: "2018",
-    endDate: "2022",
-    score: "",
-    coursework: ["Data Structures", "Database Systems", "Computer Networks"],
-  }],
+  experience: [
+    {
+      id: "sample-role",
+      role: "Backend Engineer",
+      organization: "Northstar Labs",
+      location: "Bengaluru, India",
+      startDate: "2022",
+      endDate: "",
+      current: true,
+      bullets: [
+        "Built and maintained TypeScript REST APIs for internal product workflows.",
+        "Improved database query performance through indexing and query-plan analysis.",
+      ],
+    },
+  ],
+  projects: [
+    {
+      id: "sample-project",
+      name: "Service Health Dashboard",
+      role: "Developer",
+      techStack: ["Node.js", "PostgreSQL", "Docker"],
+      link: "",
+      bullets: ["Created a dashboard for service health, request errors, and deployment status."],
+    },
+  ],
+  education: [
+    {
+      id: "sample-education",
+      degree: "B.E. Computer Science",
+      institution: "National Institute of Technology",
+      location: "Karnataka, India",
+      startDate: "2018",
+      endDate: "2022",
+      score: "",
+      coursework: ["Data Structures", "Database Systems", "Computer Networks"],
+    },
+  ],
   certifications: [],
-  achievements: [{
-    id: "sample-achievement",
-    title: "Finalist, Campus Buildathon",
-    organizer: "Tech Society",
-    date: "2021",
-    category: "hackathon",
-    description: "Presented a prototype for improving access to campus services.",
-  }],
+  achievements: [
+    {
+      id: "sample-achievement",
+      title: "Finalist, Campus Buildathon",
+      organizer: "Tech Society",
+      date: "2021",
+      category: "hackathon",
+      description: "Presented a prototype for improving access to campus services.",
+    },
+  ],
   activities: [],
 };
 
-function Field({
-  label,
-  value,
-  onChange,
-  placeholder,
-  type = "text",
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-  type?: string;
-}) {
-  return <label className="block text-xs font-semibold text-slate-600">{label}<input className={fieldClass} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} type={type} value={value} /></label>;
-}
-
-function TextArea({
-  label,
-  value,
-  onChange,
-  placeholder,
-  rows = 3,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-  rows?: number;
-}) {
-  return <label className="block text-xs font-semibold text-slate-600">{label}<textarea className={`${fieldClass} resize-y`} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} rows={rows} value={value} /></label>;
-}
-
-function Section({
-  title,
-  description,
-  children,
-  defaultOpen = false,
-}: {
-  title: string;
-  description?: string;
-  children: ReactNode;
-  defaultOpen?: boolean;
-}) {
-  return (
-    <details className="rounded-2xl border border-slate-200 bg-white" open={defaultOpen}>
-      <summary className="cursor-pointer list-none px-4 py-4 [&::-webkit-details-marker]:hidden">
-        <span className="font-semibold text-slate-900">{title}</span>
-        {description && <span className="mt-1 block text-xs text-slate-500">{description}</span>}
-      </summary>
-      <div className="grid gap-4 border-t border-slate-100 p-4">{children}</div>
-    </details>
+function isResumeDraft(value: unknown): value is ResumeDraft {
+  if (!value || typeof value !== "object") return false;
+  const draft = value as Partial<ResumeDraft>;
+  return Boolean(
+    draft.personal &&
+      typeof draft.personal.fullName === "string" &&
+      typeof draft.summary === "string" &&
+      Array.isArray(draft.skills) &&
+      Array.isArray(draft.experience) &&
+      Array.isArray(draft.projects) &&
+      Array.isArray(draft.education) &&
+      Array.isArray(draft.certifications) &&
+      Array.isArray(draft.achievements) &&
+      Array.isArray(draft.activities),
   );
-}
-
-function ActionButton({
-  children,
-  onClick,
-  disabled,
-  variant = "muted",
-  type = "button",
-}: {
-  children: ReactNode;
-  onClick?: () => void;
-  disabled?: boolean;
-  variant?: "primary" | "muted" | "danger";
-  type?: "button" | "submit";
-}) {
-  const styles = variant === "primary"
-    ? "bg-blue-600 text-white hover:bg-blue-700"
-    : variant === "danger"
-      ? "bg-rose-50 text-rose-700 hover:bg-rose-100"
-      : "bg-slate-100 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700";
-  return <button className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${styles}`} disabled={disabled} onClick={onClick} type={type}>{children}</button>;
-}
-
-function TagEditor({ label, items, onChange, placeholder }: { label: string; items: string[]; onChange: (items: string[]) => void; placeholder: string }) {
-  const [value, setValue] = useState("");
-  function add(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const values = value.split(",").map((item) => item.trim()).filter(Boolean);
-    onChange(Array.from(new Set([...items, ...values])));
-    setValue("");
-  }
-  return <div>
-    <p className="text-xs font-semibold text-slate-600">{label}</p>
-    <div className="mt-2 flex flex-wrap gap-1.5">{items.map((item) => <button className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs text-indigo-800 hover:bg-rose-50 hover:text-rose-700" key={item} onClick={() => onChange(items.filter((candidate) => candidate !== item))} title={`Remove ${item}`} type="button">{item} ×</button>)}</div>
-    <form className="mt-2 flex gap-2" onSubmit={add}><input className={`${fieldClass} mt-0`} onChange={(event) => setValue(event.target.value)} placeholder={placeholder} value={value} /><ActionButton type="submit"><Plus className="h-3.5 w-3.5" /> Add</ActionButton></form>
-  </div>;
-}
-
-function EditorCard({ children, onRemove }: { children: ReactNode; onRemove: () => void }) {
-  return <article className={cardClass}><div className="mb-3 flex justify-end"><ActionButton onClick={onRemove} variant="danger"><Trash2 className="h-3.5 w-3.5" /> Remove</ActionButton></div>{children}</article>;
 }
 
 function downloadBlob(blob: Blob, fileName: string) {
@@ -192,36 +191,138 @@ function downloadBlob(blob: Blob, fileName: string) {
   URL.revokeObjectURL(url);
 }
 
-function isResumeDraft(value: unknown): value is ResumeDraft {
-  if (!value || typeof value !== "object") return false;
-  const draft = value as Partial<ResumeDraft>;
-  return Boolean(draft.personal && typeof draft.personal.fullName === "string" &&
-    typeof draft.summary === "string" && Array.isArray(draft.skills) &&
-    Array.isArray(draft.experience) && Array.isArray(draft.projects) &&
-    Array.isArray(draft.education) && Array.isArray(draft.certifications) &&
-    Array.isArray(draft.achievements) && Array.isArray(draft.activities));
+function Accordion({
+  title,
+  count,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  count?: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="border-b border-[#E3E3E3] last:border-b-0">
+      <button
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-xs font-bold text-[#1F1F1F] hover:bg-[#F7F7F9]"
+        onClick={onToggle}
+        type="button"
+      >
+        <span className="truncate">{title}</span>
+        <span className="flex items-center gap-2 shrink-0">
+          {count && <span className="tabular-nums text-[11px] font-semibold text-[#7C3AED]">{count}</span>}
+          {open ? <ChevronDown size={15} className="text-[#4D4B4B]" /> : <ChevronRight size={15} className="text-[#4D4B4B]" />}
+        </span>
+      </button>
+      {open && <div className="grid gap-3 bg-[#F7F7F9]/60 px-4 pb-4 pt-2">{children}</div>}
+    </div>
+  );
 }
+
+function TagEditor({
+  label,
+  items,
+  onChange,
+  placeholder,
+}: {
+  label: string;
+  items: string[];
+  onChange: (items: string[]) => void;
+  placeholder: string;
+}) {
+  const [value, setValue] = useState("");
+  function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = value.split(",").map((item) => item.trim()).filter(Boolean);
+    onChange(Array.from(new Set([...items, ...values])));
+    setValue("");
+  }
+  return (
+    <div>
+      <p className="text-[11px] font-semibold text-[#4D4B4B]">{label}</p>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {items.map((item) => (
+          <button
+            className="rounded-full border border-[#E4CFFD] bg-[#F5EEFE] px-2.5 py-0.5 text-[11px] font-semibold text-[#5B21B6] hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#991B1B]"
+            key={item}
+            onClick={() => onChange(items.filter((candidate) => candidate !== item))}
+            title={`Remove ${item}`}
+            type="button"
+          >
+            {item} ×
+          </button>
+        ))}
+      </div>
+      <form className="mt-2 flex gap-1.5" onSubmit={add}>
+        <input
+          className={`${fieldClass} mt-0 flex-1`}
+          onChange={(event) => setValue(event.target.value)}
+          placeholder={placeholder}
+          value={value}
+        />
+        <button className="button min-h-9 px-3 py-1 text-xs" type="submit">
+          <Plus size={13} /> Add
+        </button>
+      </form>
+    </div>
+  );
+}
+
+type SelectedTarget =
+  | { kind: "summary"; text: string }
+  | { kind: "experience"; expIndex: number; bulletIndex: number; text: string }
+  | { kind: "project"; projIndex: number; bulletIndex: number; text: string };
 
 export default function ResumeCreatorPage() {
   const career = useCareerProfile();
   const settings = useAppSettings();
   const { toast } = useToast();
+
   const [draft, setDraft] = useState<ResumeDraft>(createEmptyDraft);
+  const [history, setHistory] = useState<ResumeDraft[]>([]);
+  const [future, setFuture] = useState<ResumeDraft[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [resumeTitle, setResumeTitle] = useState("ATS Resume Draft");
+
+  const [leftTab, setLeftTab] = useState<"builder" | "templates">("builder");
+  const [openAccordion, setOpenAccordion] = useState<string>("summary");
+  const [mobilePane, setMobilePane] = useState<"edit" | "preview" | "style">("edit");
+
+  const [studioFont, setStudioFont] = useState<StudioFont>("sans");
+  const [fontSizePx, setFontSizePx] = useState<number>(13);
+  const [density, setDensity] = useState<StudioDensity>("standard");
+  const [template, setTemplate] = useState<StudioTemplate>("classic");
+  const [sectionOrder, setSectionOrder] = useState<SectionKey[]>(DEFAULT_SECTION_ORDER);
+
   const [imageResult, setImageResult] = useState<ScanAutofillResponse | null>(null);
   const [urlResult, setUrlResult] = useState<ScanAutofillResponse | null>(null);
   const [portfolioUrl, setPortfolioUrl] = useState("");
+  const [ignoredAlignment, setIgnoredAlignment] = useState(false);
+
+  const [selectedTarget, setSelectedTarget] = useState<SelectedTarget | null>(null);
+  const [jdPrompt, setJdPrompt] = useState("");
+  const [showJdInput, setShowJdInput] = useState(false);
+  const [aiSuggestion, setAiSuggestion] = useState<BulletRewriteItem | null>(null);
+  const [sessionResumeId, setSessionResumeId] = useState<string | null>(null);
+
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [mobilePane, setMobilePane] = useState<"edit" | "preview">("edit");
+  const scanFileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem("resume-creator-draft-v1");
       if (saved) {
         const parsed: unknown = JSON.parse(saved);
-        if (isResumeDraft(parsed)) setDraft(parsed);
+        if (isResumeDraft(parsed)) {
+          setDraft(parsed);
+          if (parsed.personal.fullName.trim()) setResumeTitle(`${parsed.personal.fullName.trim()} Resume`);
+        }
       }
     } catch (cause) {
       setError(`Saved draft could not be loaded: ${safeErrorMessage(cause, "Invalid saved draft.")}`);
@@ -234,27 +335,91 @@ export default function ResumeCreatorPage() {
     if (loaded) localStorage.setItem("resume-creator-draft-v1", JSON.stringify(draft));
   }, [draft, loaded]);
 
-  const previewSkills = useMemo(() => draft.skills.flatMap((group) => group.items).filter(Boolean), [draft.skills]);
+  function commitDraft(updater: (current: ResumeDraft) => ResumeDraft) {
+    setDraft((current) => {
+      const next = updater(current);
+      setHistory((prev) => [...prev.slice(-19), current]);
+      setFuture([]);
+      return next;
+    });
+  }
+
+  function undo() {
+    if (!history.length) return;
+    const previous = history[history.length - 1];
+    setHistory((prev) => prev.slice(0, -1));
+    setFuture((prev) => [draft, ...prev.slice(0, 19)]);
+    setDraft(previous);
+  }
+
+  function redo() {
+    if (!future.length) return;
+    const next = future[0];
+    setFuture((prev) => prev.slice(1));
+    setHistory((prev) => [...prev.slice(-19), draft]);
+    setDraft(next);
+  }
+
+  const draftSkillKeys = useMemo(
+    () => new Set(draft.skills.flatMap((group) => group.items.map((item) => item.trim().toLowerCase()))),
+    [draft.skills],
+  );
+
+  const missingAlignmentSkills = useMemo(() => {
+    const sourceSkills = career.profile?.skills ?? [];
+    return sourceSkills.filter((skill) => skill.trim() && !draftSkillKeys.has(skill.trim().toLowerCase()));
+  }, [career.profile?.skills, draftSkillKeys]);
+
+  const previewSkills = useMemo(
+    () => draft.skills.flatMap((group) => group.items).filter(Boolean),
+    [draft.skills],
+  );
+
+  function addAlignedSkills() {
+    if (!missingAlignmentSkills.length) return;
+    commitDraft((current) => {
+      const skills = [...current.skills];
+      if (skills.length > 0) {
+        skills[0] = {
+          ...skills[0],
+          items: Array.from(new Set([...skills[0].items, ...missingAlignmentSkills])),
+        };
+      } else {
+        skills.push({ category: "Technical Skills", items: missingAlignmentSkills });
+      }
+      return { ...current, skills };
+    });
+    toast(`Added ${missingAlignmentSkills.length} skills from your Career Profile.`, "success");
+  }
 
   function setPersonal(key: keyof ResumeDraft["personal"], value: string) {
-    setDraft((current) => ({ ...current, personal: { ...current.personal, [key]: value } }));
+    commitDraft((current) => ({ ...current, personal: { ...current.personal, [key]: value } }));
   }
 
   function updateExperience(index: number, patch: Partial<ResumeDraft["experience"][number]>) {
-    setDraft((current) => ({ ...current, experience: current.experience.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item) }));
+    commitDraft((current) => ({
+      ...current,
+      experience: current.experience.map((item, idx) => (idx === index ? { ...item, ...patch } : item)),
+    }));
   }
 
   function updateProject(index: number, patch: Partial<ResumeDraft["projects"][number]>) {
-    setDraft((current) => ({ ...current, projects: current.projects.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item) }));
+    commitDraft((current) => ({
+      ...current,
+      projects: current.projects.map((item, idx) => (idx === index ? { ...item, ...patch } : item)),
+    }));
   }
 
   function updateEducation(index: number, patch: Partial<ResumeDraft["education"][number]>) {
-    setDraft((current) => ({ ...current, education: current.education.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item) }));
+    commitDraft((current) => ({
+      ...current,
+      education: current.education.map((item, idx) => (idx === index ? { ...item, ...patch } : item)),
+    }));
   }
 
   function reorderExperience(index: number, direction: -1 | 1) {
     const target = index + direction;
-    setDraft((current) => {
+    commitDraft((current) => {
       if (target < 0 || target >= current.experience.length) return current;
       const experience = current.experience.slice();
       [experience[index], experience[target]] = [experience[target], experience[index]];
@@ -262,9 +427,17 @@ export default function ResumeCreatorPage() {
     });
   }
 
+  function moveSection(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= sectionOrder.length) return;
+    const next = sectionOrder.slice();
+    [next[index], next[target]] = [next[target], next[index]];
+    setSectionOrder(next);
+  }
+
   function mergeScan(result: ScanAutofillResponse) {
     const patch = result.suggestedPatch;
-    setDraft((current) => {
+    commitDraft((current) => {
       const skills = [...current.skills];
       for (const incoming of patch.skills ?? []) {
         const existing = skills.find((group) => group.category.toLowerCase() === incoming.category.toLowerCase());
@@ -278,15 +451,17 @@ export default function ResumeCreatorPage() {
       };
       return {
         ...current,
-        personal: patch.personal ? {
-          ...current.personal,
-          fullName: current.personal.fullName || patch.personal.fullName || "",
-          headline: current.personal.headline || patch.personal.headline || "",
-          email: current.personal.email || patch.personal.email || "",
-          phone: current.personal.phone || patch.personal.phone || "",
-          location: current.personal.location || patch.personal.location || "",
-          portfolioUrl: current.personal.portfolioUrl || patch.personal.portfolioUrl || "",
-        } : current.personal,
+        personal: patch.personal
+          ? {
+              ...current.personal,
+              fullName: current.personal.fullName || patch.personal.fullName || "",
+              headline: current.personal.headline || patch.personal.headline || "",
+              email: current.personal.email || patch.personal.email || "",
+              phone: current.personal.phone || patch.personal.phone || "",
+              location: current.personal.location || patch.personal.location || "",
+              portfolioUrl: current.personal.portfolioUrl || patch.personal.portfolioUrl || "",
+            }
+          : current.personal,
         summary: current.summary || patch.summary || "",
         skills,
         experience: combine(current.experience, patch.experience),
@@ -297,7 +472,7 @@ export default function ResumeCreatorPage() {
         activities: combine(current.activities, patch.activities),
       };
     });
-    setNotice("Suggested fields merged into the draft. Review each detail before exporting.");
+    setNotice("Suggested fields merged into your draft.");
   }
 
   async function submitImage(file: File | undefined) {
@@ -316,7 +491,7 @@ export default function ResumeCreatorPage() {
     try {
       setImageResult(await scanCreatorImage(file));
     } catch (cause) {
-      setError(safeErrorMessage(cause, "Image scan failed."));
+      setError(safeErrorMessage(cause, "Document scan failed."));
     } finally {
       setBusy("");
     }
@@ -340,7 +515,7 @@ export default function ResumeCreatorPage() {
     setError("");
     try {
       const blob = await exportCreatedResume(draft, format);
-      downloadBlob(blob, `${draft.personal.fullName.trim().replace(/\s+/gu, "-") || "resume"}.${format}`);
+      downloadBlob(blob, `${(draft.personal.fullName || resumeTitle).trim().replace(/\s+/gu, "-") || "resume"}.${format}`);
       toast(`Your ${format.toUpperCase()} export is ready.`, "success");
     } catch (cause) {
       const message = safeErrorMessage(cause, "Resume export failed.");
@@ -360,7 +535,9 @@ export default function ResumeCreatorPage() {
       window.location.assign(`/workspace/${result.resume.id}`);
     } catch (cause) {
       setError(safeErrorMessage(cause, "Resume could not be saved and analyzed."));
-    } finally { setBusy(""); }
+    } finally {
+      setBusy("");
+    }
   }
 
   async function syncFromCareerProfile() {
@@ -372,7 +549,7 @@ export default function ResumeCreatorPage() {
     setError("");
     try {
       const { profile } = await evaluateCareerProfile(career.profile);
-      setDraft((current) => ({
+      commitDraft((current) => ({
         ...current,
         personal: {
           ...current.personal,
@@ -391,12 +568,16 @@ export default function ResumeCreatorPage() {
         certifications: current.certifications.length ? current.certifications : profile.certifications,
         achievements: current.achievements.length ? current.achievements : profile.achievements,
       }));
-      setNotice("Career profile details synced into the creator draft. Review them before export.");
-      toast("Career profile synced into the draft.", "success");
+      if (profile.personal.fullName) setResumeTitle(`${profile.personal.fullName} Resume`);
+      setNotice("Career profile synced into draft.");
+      toast("Career profile synced into draft.", "success");
     } catch (cause) {
       const message = safeErrorMessage(cause, "Career profile could not be synced.");
-      setError(message); toast(message, "error");
-    } finally { setBusy(""); }
+      setError(message);
+      toast(message, "error");
+    } finally {
+      setBusy("");
+    }
   }
 
   function saveDraftToCareerProfile() {
@@ -438,18 +619,7 @@ export default function ResumeCreatorPage() {
       updatedAt: new Date().toISOString(),
     };
     career.saveProfile(profile);
-    setNotice("Creator details saved to your local Career Profile. Identity and work-preference details were preserved.");
-    toast("Creator edits saved to the Career Profile in this browser.", "success");
-  }
-
-  function clearDraft() {
-    if (!window.confirm("Clear all resume draft fields? This cannot be undone.")) return;
-    const empty = createEmptyDraft();
-    setDraft(empty);
-    localStorage.removeItem("resume-creator-draft-v1");
-    setImageResult(null);
-    setUrlResult(null);
-    setNotice("Draft cleared.");
+    toast("Creator edits saved to your Career Profile.", "success");
   }
 
   function suggestSummary() {
@@ -460,230 +630,1114 @@ export default function ResumeCreatorPage() {
     const clauses = [
       identity ? `${identity}.` : "",
       skills.length ? `Skilled in ${skills.join(", ")}.` : "",
-      experience.length ? `Experience includes ${experience.slice(0, 2).map((item) => [item.role, item.organization].filter(Boolean).join(" at ")).join(" and ")}.` : "",
+      experience.length
+        ? `Experience includes ${experience.slice(0, 2).map((item) => [item.role, item.organization].filter(Boolean).join(" at ")).join(" and ")}.`
+        : "",
       projects.length ? `Selected work includes ${projects.slice(0, 2).map((item) => item.name).join(" and ")}.` : "",
     ].filter(Boolean);
-    setDraft((current) => ({ ...current, summary: clauses.join(" ") }));
+    commitDraft((current) => ({ ...current, summary: clauses.join(" ") }));
   }
 
-  function addSkillCategory() {
-    setDraft((current) => ({ ...current, skills: [...current.skills, { category: "", items: [] }] }));
+  async function runInlineAiAction(mode: "rewrite" | "match" | "clarity") {
+    if (!selectedTarget || !selectedTarget.text.trim()) {
+      toast("Select a summary or bullet on the resume preview first.", "info");
+      return;
+    }
+    if (mode === "match" && !jdPrompt.trim()) {
+      setShowJdInput(true);
+      return;
+    }
+    setBusy("ai-inline");
+    setError("");
+    try {
+      let targetResumeId = sessionResumeId || resolveActiveResumeId(career.profile, settings.ownedResumeIds);
+      if (!targetResumeId) {
+        const saved = await saveAndAnalyzeResume(draft);
+        targetResumeId = saved.resume.id;
+        setSessionResumeId(targetResumeId);
+      }
+      const roleContext = career.profile?.workingStatus.targetDreamRole || draft.personal.headline || "Software Engineer";
+      const jobDescription =
+        mode === "match"
+          ? jdPrompt.trim()
+          : mode === "clarity"
+            ? `Improve clarity, active verb phrasing, and concise impact for a ${roleContext} resume while preserving every fact.`
+            : `Align and strengthen bullet phrasing for a ${roleContext} role with skills: ${previewSkills.slice(0, 8).join(", ") || roleContext}.`;
+      const result = await rewriteBullets(targetResumeId, {
+        jobDescription,
+        bullets: [selectedTarget.text.trim()],
+      });
+      if (result.rewrites[0]) {
+        setAiSuggestion(result.rewrites[0]);
+      }
+    } catch (cause) {
+      toast(safeErrorMessage(cause, "Could not rewrite this selection."), "error");
+    } finally {
+      setBusy("");
+    }
   }
 
-  const sectionName = draft.personal.fullName.trim();
-  const contactLine = [draft.personal.email, draft.personal.phone, draft.personal.location, draft.personal.portfolioUrl].filter(Boolean).join(" | ");
+  function applyAiSuggestion() {
+    if (!selectedTarget || !aiSuggestion) return;
+    const text = aiSuggestion.rewrittenBullet;
+    if (selectedTarget.kind === "summary") {
+      commitDraft((current) => ({ ...current, summary: text }));
+    } else if (selectedTarget.kind === "experience") {
+      commitDraft((current) => ({
+        ...current,
+        experience: current.experience.map((item, idx) =>
+          idx === selectedTarget.expIndex
+            ? {
+                ...item,
+                bullets: item.bullets.map((b, bIdx) => (bIdx === selectedTarget.bulletIndex ? text : b)),
+              }
+            : item,
+        ),
+      }));
+    } else {
+      commitDraft((current) => ({
+        ...current,
+        projects: current.projects.map((item, idx) =>
+          idx === selectedTarget.projIndex
+            ? {
+                ...item,
+                bullets: item.bullets.map((b, bIdx) => (bIdx === selectedTarget.bulletIndex ? text : b)),
+              }
+            : item,
+        ),
+      }));
+    }
+    setSelectedTarget({ ...selectedTarget, text });
+    setAiSuggestion(null);
+    toast("Applied rewrite to your resume draft.", "success");
+  }
 
-  return (
-    <main className="min-h-screen bg-slate-50 px-4 py-7 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-[1500px]">
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <Link className="text-sm font-semibold text-indigo-700 hover:text-slate-900" href="/">← Home / Upload</Link>
-            <p className="mt-3 text-xs font-semibold uppercase tracking-[0.18em] text-indigo-600">Smart Resume Creator</p>
-            <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-950">Build an ATS-clean resume</h1>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">Create a focused, single-column resume from your details, projects, courses, and achievements. Draft changes save automatically in this browser.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <ActionButton onClick={() => { setDraft(sampleDraft); setNotice("Sample draft loaded. Replace it with your own verified details."); }}><FileText className="h-3.5 w-3.5" /> Load Sample Draft</ActionButton>
-            <ActionButton onClick={clearDraft} variant="danger"><Trash2 className="h-3.5 w-3.5" /> Clear Draft</ActionButton>
-          </div>
-        </header>
+  const fontStyleClass =
+    studioFont === "serif" ? "font-serif" : studioFont === "mono" ? "font-mono" : "font-sans";
+  const densitySpacingClass =
+    density === "compact" ? "p-6 space-y-3" : density === "relaxed" ? "p-10 space-y-5" : "p-8 space-y-4";
 
-        <section className="mt-6 rounded-xl border border-slate-200 bg-white p-4">
-          <h2 className="font-semibold text-slate-950">Auto-fill tools</h2>
-          <p className="mt-1 text-xs text-slate-900/70">Scan a certificate, award, resume image, or your personal website. Review detected values and merge only what you want.</p>
-          <div className="mt-4 grid gap-4 xl:grid-cols-2">
-            <article className="rounded-xl border border-slate-200 bg-white p-4 xl:col-span-2">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><p className="font-semibold text-slate-900">Career Profile</p><p className="mt-1 text-xs text-slate-500">{career.profile && !career.isLocked ? `Ready to sync ${career.profile.personal.fullName || "your profile"} into this draft.` : career.isLocked ? "Unlock your PIN-protected profile to use it here." : "Create or auto-fill a profile to bring its details into the draft."}</p></div>
-                <div className="flex flex-wrap gap-2">
-                  <ActionButton disabled={busy !== "" || !career.profile || career.isLocked} onClick={() => void syncFromCareerProfile()}><FileText className="h-3.5 w-3.5" />{busy === "profile" ? "Syncing…" : "Import from Career Profile"}</ActionButton>
-                  <ActionButton disabled={busy !== "" || career.isLocked} onClick={saveDraftToCareerProfile}><Save className="h-3.5 w-3.5" />Save & Update Career Profile</ActionButton>
-                </div>
-              </div>
-            </article>
-            <article className="rounded-xl border border-slate-200 bg-white p-4">
-              <div className="flex items-center gap-2 font-semibold text-slate-900"><FileImage className="h-4 w-4 text-indigo-600" /> Scan image / certificate</div>
-              <label className="mt-3 block text-xs text-slate-600">PDF, DOCX, PNG, JPG, JPEG, or WEBP · maximum {MAX_DOCUMENT_UPLOAD_LABEL}
-                <input accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg,image/webp" className="mt-2 block w-full rounded-lg border border-slate-300 p-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-indigo-700" disabled={Boolean(busy)} onChange={(event) => void submitImage(event.target.files?.[0])} type="file" />
-              </label>
-              {busy === "image" && <p className="mt-3 flex items-center gap-2 text-xs text-indigo-700"><LoaderCircle className="h-4 w-4 animate-spin" /> Reading document text…</p>}
-              {imageResult && <ScanResult result={imageResult} onMerge={() => mergeScan(imageResult)} showJson={settings.showDeveloperJson} />}
-            </article>
-            <article className="rounded-xl border border-slate-200 bg-white p-4">
-              <div className="flex items-center gap-2 font-semibold text-slate-900"><FileText className="h-4 w-4 text-indigo-600" /> Scan portfolio / personal website</div>
-              <form className="mt-3 flex flex-col gap-2 sm:flex-row" onSubmit={(event) => { event.preventDefault(); void submitUrl(); }}>
-                <input className={`${fieldClass} mt-0 min-w-0 flex-1`} onChange={(event) => setPortfolioUrl(event.target.value)} placeholder="https://your-personal-site.example" type="url" value={portfolioUrl} />
-                <ActionButton disabled={!portfolioUrl.trim() || Boolean(busy)} type="submit"><FileText className="h-3.5 w-3.5" /> Scan URL</ActionButton>
-              </form>
-              <p className="mt-2 text-[11px] leading-4 text-slate-500">Only public HTTP(S) pages are scanned; local/private hosts and social-code platform scrapers are not supported.</p>
-              {busy === "url" && <p className="mt-3 flex items-center gap-2 text-xs text-indigo-700"><LoaderCircle className="h-4 w-4 animate-spin" /> Scanning webpage…</p>}
-              {urlResult && <ScanResult result={urlResult} onMerge={() => mergeScan(urlResult)} showJson={settings.showDeveloperJson} />}
-            </article>
+  const contactLine = [
+    draft.personal.email,
+    draft.personal.phone,
+    draft.personal.location,
+    draft.personal.portfolioUrl,
+  ]
+    .filter(Boolean)
+    .join(" | ");
+
+  function renderPreviewSection(key: SectionKey) {
+    if (key === "summary") {
+      return (
+        <section className="mt-3" key={key}>
+          <h3 className="mb-1.5 border-b border-[#D2D2D2] pb-0.5 text-[11px] font-bold tracking-wider text-[#1F1F1F]">
+            {SECTION_LABELS[key]}
+          </h3>
+          <div
+            className={`cursor-pointer rounded-md p-1.5 transition ${
+              selectedTarget?.kind === "summary"
+                ? "ring-2 ring-[#7C3AED] bg-[#F5EEFE]/60"
+                : "hover:bg-[#F7F7F9]"
+            }`}
+            onClick={() => {
+              setSelectedTarget({ kind: "summary", text: draft.summary });
+              setAiSuggestion(null);
+            }}
+            role="button"
+            tabIndex={0}
+          >
+            <p className="leading-relaxed text-[#1F1F1F]">
+              {draft.summary || "Click here or use Professional Summary on the left to add your summary."}
+            </p>
           </div>
         </section>
+      );
+    }
 
-        {error && <p className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>}
-        {notice && <p className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{notice}</p>}
+    if (key === "skills" && draft.skills.some((g) => g.items.length > 0)) {
+      return (
+        <section className="mt-3" key={key}>
+          <h3 className="mb-1.5 border-b border-[#D2D2D2] pb-0.5 text-[11px] font-bold tracking-wider text-[#1F1F1F]">
+            {SECTION_LABELS[key]}
+          </h3>
+          {draft.skills.map((group, idx) =>
+            group.items.length ? (
+              <p className="mb-1 leading-relaxed text-[#4D4B4B]" key={`${group.category}-${idx}`}>
+                <strong className="text-[#1F1F1F]">{group.category || "Skills"}:</strong> {group.items.join(", ")}
+              </p>
+            ) : null,
+          )}
+        </section>
+      );
+    }
 
-        <div aria-label="Resume creator view" className="creator-view-toggle" role="tablist">
-          <button aria-selected={mobilePane === "edit"} className={mobilePane === "edit" ? "selected" : ""} onClick={() => setMobilePane("edit")} role="tab" type="button">Edit Sections</button>
-          <button aria-selected={mobilePane === "preview"} className={mobilePane === "preview" ? "selected" : ""} onClick={() => setMobilePane("preview")} role="tab" type="button">Live Paper Preview</button>
+    if (key === "experience" && draft.experience.length > 0) {
+      return (
+        <section className="mt-3" key={key}>
+          <h3 className="mb-1.5 border-b border-[#D2D2D2] pb-0.5 text-[11px] font-bold tracking-wider text-[#1F1F1F]">
+            {SECTION_LABELS[key]}
+          </h3>
+          {draft.experience.map((item, expIndex) => (
+            <div className="mb-2.5" key={item.id}>
+              <p className="font-bold text-[#1F1F1F]">
+                {[item.role || "Role", item.organization].filter(Boolean).join(" @ ")}
+              </p>
+              <p className="text-[11px] text-[#4D4B4B]">
+                {[item.location, item.startDate, item.current ? "Present" : item.endDate].filter(Boolean).join(" · ")}
+              </p>
+              <ul className="ml-4 mt-1 list-disc space-y-1">
+                {item.bullets
+                  .filter((b) => b.trim())
+                  .map((bullet, bulletIndex) => {
+                    const isSelected =
+                      selectedTarget?.kind === "experience" &&
+                      selectedTarget.expIndex === expIndex &&
+                      selectedTarget.bulletIndex === bulletIndex;
+                    return (
+                      <li
+                        className={`cursor-pointer rounded px-1 py-0.5 transition ${
+                          isSelected ? "ring-2 ring-[#7C3AED] bg-[#F5EEFE]/60" : "hover:bg-[#F7F7F9]"
+                        }`}
+                        key={`${expIndex}-${bulletIndex}`}
+                        onClick={() => {
+                          setSelectedTarget({ kind: "experience", expIndex, bulletIndex, text: bullet });
+                          setAiSuggestion(null);
+                        }}
+                      >
+                        {bullet}
+                      </li>
+                    );
+                  })}
+              </ul>
+            </div>
+          ))}
+        </section>
+      );
+    }
+
+    if (key === "projects" && draft.projects.length > 0) {
+      return (
+        <section className="mt-3" key={key}>
+          <h3 className="mb-1.5 border-b border-[#D2D2D2] pb-0.5 text-[11px] font-bold tracking-wider text-[#1F1F1F]">
+            {SECTION_LABELS[key]}
+          </h3>
+          {draft.projects.map((item, projIndex) => (
+            <div className="mb-2.5" key={item.id}>
+              <p className="font-bold text-[#1F1F1F]">{[item.name || "Project", item.role].filter(Boolean).join(" | ")}</p>
+              <p className="text-[11px] text-[#4D4B4B]">{[item.techStack.join(", "), item.link].filter(Boolean).join(" | ")}</p>
+              <ul className="ml-4 mt-1 list-disc space-y-1">
+                {item.bullets
+                  .filter((b) => b.trim())
+                  .map((bullet, bulletIndex) => {
+                    const isSelected =
+                      selectedTarget?.kind === "project" &&
+                      selectedTarget.projIndex === projIndex &&
+                      selectedTarget.bulletIndex === bulletIndex;
+                    return (
+                      <li
+                        className={`cursor-pointer rounded px-1 py-0.5 transition ${
+                          isSelected ? "ring-2 ring-[#7C3AED] bg-[#F5EEFE]/60" : "hover:bg-[#F7F7F9]"
+                        }`}
+                        key={`${projIndex}-${bulletIndex}`}
+                        onClick={() => {
+                          setSelectedTarget({ kind: "project", projIndex, bulletIndex, text: bullet });
+                          setAiSuggestion(null);
+                        }}
+                      >
+                        {bullet}
+                      </li>
+                    );
+                  })}
+              </ul>
+            </div>
+          ))}
+        </section>
+      );
+    }
+
+    if (key === "education" && draft.education.length > 0) {
+      return (
+        <section className="mt-3" key={key}>
+          <h3 className="mb-1.5 border-b border-[#D2D2D2] pb-0.5 text-[11px] font-bold tracking-wider text-[#1F1F1F]">
+            {SECTION_LABELS[key]}
+          </h3>
+          {draft.education.map((item) => (
+            <div className="mb-2" key={item.id}>
+              <p className="font-bold text-[#1F1F1F]">{[item.degree || "Degree", item.institution].filter(Boolean).join(" | ")}</p>
+              <p className="text-[11px] text-[#4D4B4B]">
+                {[item.location, item.startDate, item.endDate, item.score].filter(Boolean).join(" · ")}
+              </p>
+              {item.coursework.length > 0 && (
+                <p className="text-[11px] text-[#4D4B4B]">Relevant Coursework: {item.coursework.join(", ")}</p>
+              )}
+            </div>
+          ))}
+        </section>
+      );
+    }
+
+    if (key === "certifications" && draft.certifications.length > 0) {
+      return (
+        <section className="mt-3" key={key}>
+          <h3 className="mb-1.5 border-b border-[#D2D2D2] pb-0.5 text-[11px] font-bold tracking-wider text-[#1F1F1F]">
+            {SECTION_LABELS[key]}
+          </h3>
+          {draft.certifications.map((item) => (
+            <p className="mb-1 text-[#4D4B4B]" key={item.id}>
+              {[item.name, item.issuer, item.date, item.credentialId].filter(Boolean).join(" | ")}
+            </p>
+          ))}
+        </section>
+      );
+    }
+
+    if (key === "achievements" && draft.achievements.length > 0) {
+      return (
+        <section className="mt-3" key={key}>
+          <h3 className="mb-1.5 border-b border-[#D2D2D2] pb-0.5 text-[11px] font-bold tracking-wider text-[#1F1F1F]">
+            {SECTION_LABELS[key]}
+          </h3>
+          {draft.achievements.map((item) => (
+            <div className="mb-1.5" key={item.id}>
+              <p className="font-semibold text-[#1F1F1F]">
+                {[item.title, item.organizer, item.date].filter(Boolean).join(" | ")}
+              </p>
+              {item.description && <p className="text-[#4D4B4B]">{item.description}</p>}
+            </div>
+          ))}
+        </section>
+      );
+    }
+
+    if (key === "activities" && draft.activities.length > 0) {
+      return (
+        <section className="mt-3" key={key}>
+          <h3 className="mb-1.5 border-b border-[#D2D2D2] pb-0.5 text-[11px] font-bold tracking-wider text-[#1F1F1F]">
+            {SECTION_LABELS[key]}
+          </h3>
+          {draft.activities.map((item) => (
+            <div className="mb-1.5" key={item.id}>
+              <p className="font-semibold text-[#1F1F1F]">
+                {[item.role, item.organization, item.dates].filter(Boolean).join(" | ")}
+              </p>
+              {item.description && <p className="text-[#4D4B4B]">{item.description}</p>}
+            </div>
+          ))}
+        </section>
+      );
+    }
+
+    return null;
+  }
+
+  return (
+    <main className="page-shell">
+      {/* Top Studio Bar */}
+      <header className="card p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-1">
+            <button
+              aria-label="Undo edit"
+              className="icon-button"
+              disabled={!history.length}
+              onClick={undo}
+              title="Undo"
+              type="button"
+            >
+              <Undo2 size={15} />
+            </button>
+            <button
+              aria-label="Redo edit"
+              className="icon-button"
+              disabled={!future.length}
+              onClick={redo}
+              title="Redo"
+              type="button"
+            >
+              <Redo2 size={15} />
+            </button>
+          </div>
+          <span className="pill pill-green text-[11px]">Autosaved locally</span>
+          <input
+            aria-label="Resume title"
+            className="min-w-[160px] max-w-[260px] rounded-lg border border-transparent bg-transparent px-2 py-1 text-sm font-bold text-[#1F1F1F] hover:border-[#D2D2D2] focus:border-[#7C3AED] focus:bg-white focus:outline-none"
+            onChange={(event) => setResumeTitle(event.target.value)}
+            value={resumeTitle}
+          />
         </div>
 
-        <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)]">
-          <section aria-label="Resume details builder" className={`creator-mobile-pane creator-editor-pane grid gap-3 ${mobilePane === "preview" ? "mobile-pane-hidden" : ""}`}>
-            <Section defaultOpen title="Personal & Contact Details">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Full name" onChange={(value) => setPersonal("fullName", value)} value={draft.personal.fullName} />
-                <Field label="Headline / target role" onChange={(value) => setPersonal("headline", value)} value={draft.personal.headline} />
-                <Field label="Email" onChange={(value) => setPersonal("email", value)} type="email" value={draft.personal.email} />
-                <Field label="Phone" onChange={(value) => setPersonal("phone", value)} type="tel" value={draft.personal.phone} />
-                <Field label="Location" onChange={(value) => setPersonal("location", value)} value={draft.personal.location} />
-                <Field label="Portfolio / personal website" onChange={(value) => setPersonal("portfolioUrl", value)} type="url" value={draft.personal.portfolioUrl} />
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            className="button text-xs"
+            onClick={() => {
+              commitDraft(() => sampleDraft);
+              setResumeTitle(`${sampleDraft.personal.fullName} Resume`);
+              setNotice("Sample draft loaded.");
+            }}
+            type="button"
+          >
+            Load Sample
+          </button>
+          <button
+            className="button button-soft-accent text-xs"
+            disabled={Boolean(busy)}
+            onClick={() => void saveAnalyze()}
+            type="button"
+          >
+            {busy === "save" ? <LoaderCircle className="animate-spin" size={14} /> : <Sparkles size={14} />}
+            {busy === "save" ? "Analyzing…" : "Analyze"}
+          </button>
+          <button
+            className="button button-primary text-xs"
+            disabled={Boolean(busy)}
+            onClick={() => void download("pdf")}
+            type="button"
+          >
+            {busy === "pdf" ? <LoaderCircle className="animate-spin" size={14} /> : <Download size={14} />}
+            Export PDF
+          </button>
+          <button
+            className="button text-xs"
+            disabled={Boolean(busy)}
+            onClick={() => void download("docx")}
+            type="button"
+          >
+            Export DOCX
+          </button>
+        </div>
+      </header>
+
+      {error && <p className="error-note mb-4" role="alert">{error}</p>}
+      {notice && <p className="mb-4 rounded-xl border border-[#BCEBC0] bg-[#EAF9EC] px-4 py-2.5 text-xs font-semibold text-[#15803D]" role="status">{notice}</p>}
+
+      {/* Mobile < 1024px 3-Pane Toggle */}
+      <div aria-label="Resume builder view" className="creator-view-toggle mb-4" role="tablist">
+        <button
+          aria-selected={mobilePane === "edit"}
+          className={mobilePane === "edit" ? "selected" : ""}
+          onClick={() => setMobilePane("edit")}
+          role="tab"
+          type="button"
+        >
+          Edit Sections
+        </button>
+        <button
+          aria-selected={mobilePane === "preview"}
+          className={mobilePane === "preview" ? "selected" : ""}
+          onClick={() => setMobilePane("preview")}
+          role="tab"
+          type="button"
+        >
+          Live Preview
+        </button>
+        <button
+          aria-selected={mobilePane === "style"}
+          className={mobilePane === "style" ? "selected" : ""}
+          onClick={() => setMobilePane("style")}
+          role="tab"
+          type="button"
+        >
+          Style &amp; Skills
+        </button>
+      </div>
+
+      {/* 3-Column Studio Workspace */}
+      <div className="grid items-start gap-5 lg:grid-cols-[310px_minmax(0,1fr)_280px]">
+        {/* LEFT COLUMN: Builder / Templates + Accordions + Scan Tools */}
+        <aside className={`creator-mobile-pane grid gap-4 ${mobilePane !== "edit" ? "mobile-pane-hidden lg:grid" : ""}`}>
+          <div className="card overflow-hidden">
+            <div className="grid grid-cols-2 gap-1 bg-[#F7F7F9] p-1.5 border-b border-[#E3E3E3]">
+              <button
+                className={`rounded-lg py-2 text-xs font-bold transition ${
+                  leftTab === "builder" ? "bg-white text-[#1F1F1F] shadow-sm" : "text-[#4D4B4B]"
+                }`}
+                onClick={() => setLeftTab("builder")}
+                type="button"
+              >
+                Builder
+              </button>
+              <button
+                className={`rounded-lg py-2 text-xs font-bold transition ${
+                  leftTab === "templates" ? "bg-white text-[#1F1F1F] shadow-sm" : "text-[#4D4B4B]"
+                }`}
+                onClick={() => setLeftTab("templates")}
+                type="button"
+              >
+                Templates
+              </button>
+            </div>
+
+            {leftTab === "builder" ? (
+              <div>
+                <div className="border-b border-[#E3E3E3] bg-[#F5EEFE]/60 p-3 grid gap-2">
+                  <button
+                    className="button button-soft-accent w-full text-xs"
+                    disabled={Boolean(busy) || !career.profile || career.isLocked}
+                    onClick={() => void syncFromCareerProfile()}
+                    type="button"
+                  >
+                    <FileText size={14} />
+                    {busy === "profile" ? "Importing…" : "Import from Career Profile"}
+                  </button>
+                  <div className="flex gap-2">
+                    <input
+                      ref={scanFileRef}
+                      accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg,image/webp"
+                      className="sr-only"
+                      onChange={(event) => {
+                        void submitImage(event.target.files?.[0]);
+                        event.target.value = "";
+                      }}
+                      type="file"
+                    />
+                    <button
+                      className="button flex-1 min-h-8 px-2.5 py-1 text-[11px]"
+                      disabled={Boolean(busy)}
+                      onClick={() => scanFileRef.current?.click()}
+                      type="button"
+                    >
+                      {busy === "image" ? <LoaderCircle className="animate-spin" size={13} /> : <FileImage size={13} />}
+                      Scan File/OCR
+                    </button>
+                    <button
+                      className="button flex-1 min-h-8 px-2.5 py-1 text-[11px]"
+                      onClick={() => setOpenAccordion("url")}
+                      type="button"
+                    >
+                      <Globe size={13} />
+                      Scan Site
+                    </button>
+                  </div>
+
+                  {imageResult && (
+                    <div className="rounded-lg border border-[#BCEBC0] bg-[#EAF9EC] p-2.5 text-xs">
+                      <p className="font-bold text-[#15803D]">Detected: {imageResult.detectedSection}</p>
+                      <button
+                        className="button button-primary mt-2 w-full min-h-8 py-1 text-xs"
+                        onClick={() => mergeScan(imageResult)}
+                        type="button"
+                      >
+                        Merge Extracted Fields
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {openAccordion === "url" && (
+                  <div className="border-b border-[#E3E3E3] bg-[#F7F7F9] p-3 grid gap-2">
+                    <p className="text-[11px] font-bold text-[#1F1F1F]">Scan Personal Website</p>
+                    <form
+                      className="flex gap-1.5"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void submitUrl();
+                      }}
+                    >
+                      <input
+                        className={`${fieldClass} mt-0 flex-1`}
+                        onChange={(event) => setPortfolioUrl(event.target.value)}
+                        placeholder="https://your-site.example"
+                        type="url"
+                        value={portfolioUrl}
+                      />
+                      <button className="button button-primary min-h-9 px-3 text-xs" disabled={!portfolioUrl.trim() || Boolean(busy)} type="submit">
+                        Scan
+                      </button>
+                    </form>
+                    {urlResult && (
+                      <button className="button button-soft-accent text-xs" onClick={() => mergeScan(urlResult)} type="button">
+                        Merge Website Details
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <Accordion
+                  open={openAccordion === "summary"}
+                  onToggle={() => setOpenAccordion(openAccordion === "summary" ? "" : "summary")}
+                  title="Professional Summary"
+                >
+                  <textarea
+                    className={`${fieldClass} min-h-24`}
+                    onChange={(event) => commitDraft((current) => ({ ...current, summary: event.target.value }))}
+                    placeholder="Write a brief summary of your verifiable experience…"
+                    value={draft.summary}
+                  />
+                  <button className="button button-primary text-xs" onClick={suggestSummary} type="button">
+                    <Plus size={14} /> Add my summary
+                  </button>
+                </Accordion>
+
+                <Accordion
+                  count={String(draft.experience.length)}
+                  open={openAccordion === "experience"}
+                  onToggle={() => setOpenAccordion(openAccordion === "experience" ? "" : "experience")}
+                  title="Work Experience"
+                >
+                  {draft.experience.map((item, idx) => (
+                    <div className="rounded-xl border border-[#E3E3E3] bg-white p-3 grid gap-2" key={item.id}>
+                      <div className="flex items-center justify-between gap-1">
+                        <div className="flex gap-1">
+                          <button className="icon-button h-7 w-7" disabled={idx === 0} onClick={() => reorderExperience(idx, -1)} type="button">
+                            <ArrowUp size={12} />
+                          </button>
+                          <button className="icon-button h-7 w-7" disabled={idx === draft.experience.length - 1} onClick={() => reorderExperience(idx, 1)} type="button">
+                            <ArrowDown size={12} />
+                          </button>
+                        </div>
+                        <button
+                          className="icon-button danger-icon h-7 w-7"
+                          onClick={() => commitDraft((c) => ({ ...c, experience: c.experience.filter((e) => e.id !== item.id) }))}
+                          type="button"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                      <input className={fieldClass} onChange={(e) => updateExperience(idx, { role: e.target.value })} placeholder="Role" value={item.role} />
+                      <input className={fieldClass} onChange={(e) => updateExperience(idx, { organization: e.target.value })} placeholder="Organization" value={item.organization} />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input className={fieldClass} onChange={(e) => updateExperience(idx, { startDate: e.target.value })} placeholder="Start" value={item.startDate} />
+                        <input className={fieldClass} onChange={(e) => updateExperience(idx, { endDate: e.target.value })} placeholder="End" value={item.endDate} />
+                      </div>
+                      <label className="flex items-center gap-2 text-[11px] text-[#4D4B4B]">
+                        <input checked={item.current} className="accent-[#7C3AED]" onChange={(e) => updateExperience(idx, { current: e.target.checked })} type="checkbox" />
+                        Current role
+                      </label>
+                      <textarea
+                        className={`${fieldClass} min-h-20`}
+                        onChange={(e) => updateExperience(idx, { bullets: e.target.value.split("\n") })}
+                        placeholder="Impact bullets (one per line)"
+                        value={item.bullets.join("\n")}
+                      />
+                    </div>
+                  ))}
+                  <button
+                    className="button text-xs"
+                    onClick={() =>
+                      commitDraft((c) => ({
+                        ...c,
+                        experience: [...c.experience, { id: id(), role: "", organization: "", location: "", startDate: "", endDate: "", current: false, bullets: [""] }],
+                      }))
+                    }
+                    type="button"
+                  >
+                    <Plus size={14} /> Add Experience
+                  </button>
+                </Accordion>
+
+                <Accordion
+                  count={String(draft.projects.length)}
+                  open={openAccordion === "projects"}
+                  onToggle={() => setOpenAccordion(openAccordion === "projects" ? "" : "projects")}
+                  title="Projects"
+                >
+                  {draft.projects.map((item, idx) => (
+                    <div className="rounded-xl border border-[#E3E3E3] bg-white p-3 grid gap-2" key={item.id}>
+                      <div className="flex justify-end">
+                        <button className="icon-button danger-icon h-7 w-7" onClick={() => commitDraft((c) => ({ ...c, projects: c.projects.filter((e) => e.id !== item.id) }))} type="button">
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                      <input className={fieldClass} onChange={(e) => updateProject(idx, { name: e.target.value })} placeholder="Project name" value={item.name} />
+                      <input className={fieldClass} onChange={(e) => updateProject(idx, { role: e.target.value })} placeholder="Role" value={item.role} />
+                      <TagEditor items={item.techStack} label="Tech stack" onChange={(techStack) => updateProject(idx, { techStack })} placeholder="TypeScript, Docker…" />
+                      <textarea className={`${fieldClass} min-h-16`} onChange={(e) => updateProject(idx, { bullets: e.target.value.split("\n") })} placeholder="Highlights (one per line)" value={item.bullets.join("\n")} />
+                    </div>
+                  ))}
+                  <button
+                    className="button text-xs"
+                    onClick={() =>
+                      commitDraft((c) => ({
+                        ...c,
+                        projects: [...c.projects, { id: id(), name: "", role: "", techStack: [], link: "", bullets: [""] }],
+                      }))
+                    }
+                    type="button"
+                  >
+                    <Plus size={14} /> Add Project
+                  </button>
+                </Accordion>
+
+                <Accordion
+                  count={String(draft.education.length)}
+                  open={openAccordion === "education"}
+                  onToggle={() => setOpenAccordion(openAccordion === "education" ? "" : "education")}
+                  title="Education"
+                >
+                  {draft.education.map((item, idx) => (
+                    <div className="rounded-xl border border-[#E3E3E3] bg-white p-3 grid gap-2" key={item.id}>
+                      <div className="flex justify-end">
+                        <button className="icon-button danger-icon h-7 w-7" onClick={() => commitDraft((c) => ({ ...c, education: c.education.filter((e) => e.id !== item.id) }))} type="button">
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                      <input className={fieldClass} onChange={(e) => updateEducation(idx, { degree: e.target.value })} placeholder="Degree" value={item.degree} />
+                      <input className={fieldClass} onChange={(e) => updateEducation(idx, { institution: e.target.value })} placeholder="Institution" value={item.institution} />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input className={fieldClass} onChange={(e) => updateEducation(idx, { startDate: e.target.value })} placeholder="Start" value={item.startDate} />
+                        <input className={fieldClass} onChange={(e) => updateEducation(idx, { endDate: e.target.value })} placeholder="End" value={item.endDate} />
+                      </div>
+                      <input className={fieldClass} onChange={(e) => updateEducation(idx, { score: e.target.value })} placeholder="Score / GPA" value={item.score} />
+                    </div>
+                  ))}
+                  <button
+                    className="button text-xs"
+                    onClick={() =>
+                      commitDraft((c) => ({
+                        ...c,
+                        education: [...c.education, { id: id(), degree: "", institution: "", location: "", startDate: "", endDate: "", score: "", coursework: [] }],
+                      }))
+                    }
+                    type="button"
+                  >
+                    <Plus size={14} /> Add Education
+                  </button>
+                </Accordion>
+
+                <Accordion
+                  count={String(draft.certifications.length)}
+                  open={openAccordion === "certifications"}
+                  onToggle={() => setOpenAccordion(openAccordion === "certifications" ? "" : "certifications")}
+                  title="Certifications"
+                >
+                  {draft.certifications.map((item) => (
+                    <div className="rounded-xl border border-[#E3E3E3] bg-white p-3 grid gap-2" key={item.id}>
+                      <div className="flex justify-end">
+                        <button className="icon-button danger-icon h-7 w-7" onClick={() => commitDraft((c) => ({ ...c, certifications: c.certifications.filter((e) => e.id !== item.id) }))} type="button">
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                      <input className={fieldClass} onChange={(e) => commitDraft((c) => ({ ...c, certifications: c.certifications.map((entry) => (entry.id === item.id ? { ...entry, name: e.target.value } : entry)) }))} placeholder="Certification name" value={item.name} />
+                      <input className={fieldClass} onChange={(e) => commitDraft((c) => ({ ...c, certifications: c.certifications.map((entry) => (entry.id === item.id ? { ...entry, issuer: e.target.value } : entry)) }))} placeholder="Issuer" value={item.issuer} />
+                      <input className={fieldClass} onChange={(e) => commitDraft((c) => ({ ...c, certifications: c.certifications.map((entry) => (entry.id === item.id ? { ...entry, date: e.target.value } : entry)) }))} placeholder="Date" value={item.date} />
+                    </div>
+                  ))}
+                  <button
+                    className="button text-xs"
+                    onClick={() => commitDraft((c) => ({ ...c, certifications: [...c.certifications, { id: id(), name: "", issuer: "", date: "", credentialId: "" }] }))}
+                    type="button"
+                  >
+                    <Plus size={14} /> Add Certification
+                  </button>
+                </Accordion>
+
+                <Accordion
+                  count={String(draft.achievements.length)}
+                  open={openAccordion === "achievements"}
+                  onToggle={() => setOpenAccordion(openAccordion === "achievements" ? "" : "achievements")}
+                  title="Achievements"
+                >
+                  {draft.achievements.map((item) => (
+                    <div className="rounded-xl border border-[#E3E3E3] bg-white p-3 grid gap-2" key={item.id}>
+                      <div className="flex justify-end">
+                        <button className="icon-button danger-icon h-7 w-7" onClick={() => commitDraft((c) => ({ ...c, achievements: c.achievements.filter((e) => e.id !== item.id) }))} type="button">
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                      <input className={fieldClass} onChange={(e) => commitDraft((c) => ({ ...c, achievements: c.achievements.map((entry) => (entry.id === item.id ? { ...entry, title: e.target.value } : entry)) }))} placeholder="Title" value={item.title} />
+                      <input className={fieldClass} onChange={(e) => commitDraft((c) => ({ ...c, achievements: c.achievements.map((entry) => (entry.id === item.id ? { ...entry, organizer: e.target.value } : entry)) }))} placeholder="Organizer" value={item.organizer} />
+                      <textarea className={fieldClass} onChange={(e) => commitDraft((c) => ({ ...c, achievements: c.achievements.map((entry) => (entry.id === item.id ? { ...entry, description: e.target.value } : entry)) }))} placeholder="Description" value={item.description} />
+                    </div>
+                  ))}
+                  <button
+                    className="button text-xs"
+                    onClick={() => commitDraft((c) => ({ ...c, achievements: [...c.achievements, { id: id(), title: "", organizer: "", date: "", category: "other", description: "" }] }))}
+                    type="button"
+                  >
+                    <Plus size={14} /> Add Achievement
+                  </button>
+                </Accordion>
+
+                <Accordion
+                  open={openAccordion === "contacts"}
+                  onToggle={() => setOpenAccordion(openAccordion === "contacts" ? "" : "contacts")}
+                  title="Contacts"
+                >
+                  <input className={fieldClass} onChange={(e) => setPersonal("fullName", e.target.value)} placeholder="Full Name" value={draft.personal.fullName} />
+                  <input className={fieldClass} onChange={(e) => setPersonal("headline", e.target.value)} placeholder="Headline / Target Role" value={draft.personal.headline} />
+                  <input className={fieldClass} onChange={(e) => setPersonal("email", e.target.value)} placeholder="Email" type="email" value={draft.personal.email} />
+                  <input className={fieldClass} onChange={(e) => setPersonal("phone", e.target.value)} placeholder="Phone" type="tel" value={draft.personal.phone} />
+                  <input className={fieldClass} onChange={(e) => setPersonal("location", e.target.value)} placeholder="Location" value={draft.personal.location} />
+                </Accordion>
+
+                <Accordion
+                  open={openAccordion === "portfolio"}
+                  onToggle={() => setOpenAccordion(openAccordion === "portfolio" ? "" : "portfolio")}
+                  title="Portfolio URL"
+                >
+                  <input
+                    className={fieldClass}
+                    onChange={(e) => setPersonal("portfolioUrl", e.target.value)}
+                    placeholder="https://your-portfolio.example"
+                    type="url"
+                    value={draft.personal.portfolioUrl}
+                  />
+                </Accordion>
+
+                <Accordion
+                  count={String(previewSkills.length)}
+                  open={openAccordion === "skills"}
+                  onToggle={() => setOpenAccordion(openAccordion === "skills" ? "" : "skills")}
+                  title="Skills"
+                >
+                  {draft.skills.map((group, index) => (
+                    <div className="rounded-xl border border-[#E3E3E3] bg-white p-3 grid gap-2" key={index}>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          className={`${fieldClass} mt-0 flex-1`}
+                          onChange={(e) =>
+                            commitDraft((c) => ({
+                              ...c,
+                              skills: c.skills.map((item, idx) => (idx === index ? { ...item, category: e.target.value } : item)),
+                            }))
+                          }
+                          placeholder="Category (e.g. Languages)"
+                          value={group.category}
+                        />
+                        <button
+                          className="icon-button danger-icon h-8 w-8"
+                          onClick={() => commitDraft((c) => ({ ...c, skills: c.skills.filter((_, idx) => idx !== index) }))}
+                          type="button"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                      <TagEditor
+                        items={group.items}
+                        label="Skills"
+                        onChange={(items) =>
+                          commitDraft((c) => ({
+                            ...c,
+                            skills: c.skills.map((item, idx) => (idx === index ? { ...item, items } : item)),
+                          }))
+                        }
+                        placeholder="TypeScript, PostgreSQL…"
+                      />
+                    </div>
+                  ))}
+                  <button
+                    className="button text-xs"
+                    onClick={() => commitDraft((c) => ({ ...c, skills: [...c.skills, { category: "", items: [] }] }))}
+                    type="button"
+                  >
+                    <Plus size={14} /> Add Skill Group
+                  </button>
+                </Accordion>
+
+                <Accordion
+                  count={String(draft.activities.length)}
+                  open={openAccordion === "activities"}
+                  onToggle={() => setOpenAccordion(openAccordion === "activities" ? "" : "activities")}
+                  title="Leadership & Activities"
+                >
+                  {draft.activities.map((item) => (
+                    <div className="rounded-xl border border-[#E3E3E3] bg-white p-3 grid gap-2" key={item.id}>
+                      <div className="flex justify-end">
+                        <button className="icon-button danger-icon h-7 w-7" onClick={() => commitDraft((c) => ({ ...c, activities: c.activities.filter((e) => e.id !== item.id) }))} type="button">
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                      <input className={fieldClass} onChange={(e) => commitDraft((c) => ({ ...c, activities: c.activities.map((entry) => (entry.id === item.id ? { ...entry, role: e.target.value } : entry)) }))} placeholder="Role" value={item.role} />
+                      <input className={fieldClass} onChange={(e) => commitDraft((c) => ({ ...c, activities: c.activities.map((entry) => (entry.id === item.id ? { ...entry, organization: e.target.value } : entry)) }))} placeholder="Organization" value={item.organization} />
+                      <input className={fieldClass} onChange={(e) => commitDraft((c) => ({ ...c, activities: c.activities.map((entry) => (entry.id === item.id ? { ...entry, dates: e.target.value } : entry)) }))} placeholder="Dates" value={item.dates} />
+                    </div>
+                  ))}
+                  <button
+                    className="button text-xs"
+                    onClick={() => commitDraft((c) => ({ ...c, activities: [...c.activities, { id: id(), role: "", organization: "", dates: "", description: "" }] }))}
+                    type="button"
+                  >
+                    <Plus size={14} /> Add Activity
+                  </button>
+                </Accordion>
               </div>
-            </Section>
+            ) : (
+              <div className="p-4 grid gap-3">
+                <p className="text-xs text-[#4D4B4B]">
+                  Choose an ATS-safe single-column preset for the live preview. Exports always use clean machine-readable formatting.
+                </p>
+                {(
+                  [
+                    { id: "classic", title: "ATS Classic", desc: "Centered header, crisp rule dividers, maximum parser compatibility." },
+                    { id: "modern", title: "Modern Engineer", desc: "Left-aligned header with violet accent rule and dense skill layout." },
+                    { id: "academic", title: "Compact Early-Career", desc: "Tight vertical rhythm tailored for projects and education." },
+                  ] as Array<{ id: StudioTemplate; title: string; desc: string }>
+                ).map((preset) => (
+                  <button
+                    className={`rounded-xl border p-3.5 text-left transition ${
+                      template === preset.id
+                        ? "border-[#7C3AED] bg-[#F5EEFE]"
+                        : "border-[#E3E3E3] bg-[#F7F7F9] hover:border-[#BA7DF2]"
+                    }`}
+                    key={preset.id}
+                    onClick={() => setTemplate(preset.id)}
+                    type="button"
+                  >
+                    <div className="flex items-center justify-between">
+                      <strong className="text-xs text-[#1F1F1F]">{preset.title}</strong>
+                      {template === preset.id && <Check className="text-[#7C3AED]" size={14} />}
+                    </div>
+                    <p className="mt-1 text-[11px] text-[#4D4B4B]">{preset.desc}</p>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </aside>
 
-            <Section description="Keep the summary specific to experience and skills you can support." title="Professional Summary">
-              <TextArea label="Summary" onChange={(value) => setDraft((current) => ({ ...current, summary: value }))} rows={5} value={draft.summary} />
-              <div><ActionButton onClick={suggestSummary}><Plus className="h-3.5 w-3.5" /> Draft Summary from My Details</ActionButton></div>
-            </Section>
+        {/* CENTER CANVAS: Formatting Bar + Paper Preview + Floating Inline AI Bar */}
+        <section className={`creator-mobile-pane min-w-0 ${mobilePane !== "preview" ? "mobile-pane-hidden lg:block" : ""}`}>
+          {/* Formatting Bar */}
+          <div className="card mb-3 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Preview font family"
+                className="rounded-lg border border-[#D2D2D2] bg-white px-2.5 py-1 text-xs font-semibold text-[#1F1F1F]"
+                onChange={(event) => setStudioFont(event.target.value as StudioFont)}
+                value={studioFont}
+              >
+                <option value="sans">Figtree Sans</option>
+                <option value="serif">Serif Editorial</option>
+                <option value="mono">IBM Plex Mono</option>
+              </select>
+              <select
+                aria-label="Paper size"
+                className="rounded-lg border border-[#D2D2D2] bg-white px-2.5 py-1 text-xs font-semibold text-[#1F1F1F]"
+                onChange={(event) => updateAppSettings({ preferredPageSize: event.target.value as "letter" | "a4" })}
+                value={settings.preferredPageSize}
+              >
+                <option value="letter">US Letter</option>
+                <option value="a4">A4</option>
+              </select>
+              <select
+                aria-label="Layout density"
+                className="rounded-lg border border-[#D2D2D2] bg-white px-2.5 py-1 text-xs font-semibold text-[#1F1F1F]"
+                onChange={(event) => setDensity(event.target.value as StudioDensity)}
+                value={density}
+              >
+                <option value="compact">Compact</option>
+                <option value="standard">Standard</option>
+                <option value="relaxed">Relaxed</option>
+              </select>
+            </div>
+            <span className="pill pill-green text-[11px]">Click any bullet to AI-rewrite</span>
+          </div>
 
-            <Section description="Group related skills; click a chip to remove it." title="Technical & Domain Skills">
-              {draft.skills.map((group, index) => <div className="rounded-xl border border-slate-200 p-3" key={index}>
-                <div className="flex items-end gap-2"><Field label="Category" onChange={(category) => setDraft((current) => ({ ...current, skills: current.skills.map((item, itemIndex) => itemIndex === index ? { ...item, category } : item) }))} value={group.category} /><ActionButton onClick={() => setDraft((current) => ({ ...current, skills: current.skills.filter((_item, itemIndex) => itemIndex !== index) }))} variant="danger"><Trash2 className="h-3.5 w-3.5" /></ActionButton></div>
-                <div className="mt-3"><TagEditor label="Skills" onChange={(items) => setDraft((current) => ({ ...current, skills: current.skills.map((item, itemIndex) => itemIndex === index ? { ...item, items } : item) }))} items={group.items} placeholder="TypeScript, PostgreSQL…" /></div>
-              </div>)}
-              <div><ActionButton onClick={addSkillCategory}><Plus className="h-3.5 w-3.5" /> Add skill category</ActionButton></div>
-            </Section>
-
-            <Section description="Add internships and roles; use arrows to change their order." title="Work Experience & Internships">
-              {draft.experience.map((item, index) => <EditorCard key={item.id} onRemove={() => setDraft((current) => ({ ...current, experience: current.experience.filter((entry) => entry.id !== item.id) }))}>
-                <div className="mb-3 flex gap-2"><ActionButton disabled={index === 0} onClick={() => reorderExperience(index, -1)}><ArrowUp className="h-3.5 w-3.5" /> Earlier</ActionButton><ActionButton disabled={index === draft.experience.length - 1} onClick={() => reorderExperience(index, 1)}><ArrowDown className="h-3.5 w-3.5" /> Later</ActionButton></div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Role" onChange={(role) => updateExperience(index, { role })} value={item.role} />
-                  <Field label="Organization" onChange={(organization) => updateExperience(index, { organization })} value={item.organization} />
-                  <Field label="Location" onChange={(location) => updateExperience(index, { location })} value={item.location} />
-                  <div className="grid grid-cols-2 gap-2"><Field label="Start date" onChange={(startDate) => updateExperience(index, { startDate })} value={item.startDate} /><Field label="End date" onChange={(endDate) => updateExperience(index, { endDate })} value={item.endDate} /></div>
-                  <label className="flex items-center gap-2 text-xs font-medium text-slate-600 sm:col-span-2"><input checked={item.current} onChange={(event) => updateExperience(index, { current: event.target.checked })} type="checkbox" /> This is my current role</label>
-                  <TextArea label="Impact bullets (one per line)" onChange={(value) => updateExperience(index, { bullets: value.split("\n") })} rows={4} value={item.bullets.join("\n")} />
+          {/* Floating Inline AI Action Bar */}
+          {selectedTarget && (
+            <div className="mb-3 rounded-xl border border-[#E4CFFD] bg-white p-3 shadow-lg">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#5B21B6]">
+                  <WandSparkles size={14} />
+                  <span>Selected {selectedTarget.kind === "summary" ? "Summary" : "Bullet"}</span>
                 </div>
-              </EditorCard>)}
-              <div><ActionButton onClick={() => setDraft((current) => ({ ...current, experience: [...current.experience, { id: id(), role: "", organization: "", location: "", startDate: "", endDate: "", current: false, bullets: [""] }] }))}><Plus className="h-3.5 w-3.5" /> Add experience / internship</ActionButton></div>
-            </Section>
-
-            <Section description="Capture personal, academic, and professional projects." title="Projects">
-              {draft.projects.map((item, index) => <EditorCard key={item.id} onRemove={() => setDraft((current) => ({ ...current, projects: current.projects.filter((entry) => entry.id !== item.id) }))}>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Project name" onChange={(name) => updateProject(index, { name })} value={item.name} />
-                  <Field label="Your role" onChange={(role) => updateProject(index, { role })} value={item.role} />
-                  <Field label="Project link (optional)" onChange={(link) => updateProject(index, { link })} type="url" value={item.link} />
-                  <div className="sm:col-span-2"><TagEditor label="Tech stack" onChange={(techStack) => updateProject(index, { techStack })} items={item.techStack} placeholder="React, Node.js…" /></div>
-                  <div className="sm:col-span-2"><TextArea label="Project highlights (one per line)" onChange={(value) => updateProject(index, { bullets: value.split("\n") })} rows={3} value={item.bullets.join("\n")} /></div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    className="button button-soft-accent min-h-8 px-2.5 py-1 text-xs"
+                    disabled={busy === "ai-inline"}
+                    onClick={() => void runInlineAiAction("rewrite")}
+                    type="button"
+                  >
+                    Rewrite
+                  </button>
+                  <button
+                    className="button min-h-8 px-2.5 py-1 text-xs"
+                    disabled={busy === "ai-inline"}
+                    onClick={() => void runInlineAiAction("match")}
+                    type="button"
+                  >
+                    Match Job Description
+                  </button>
+                  <button
+                    className="button min-h-8 px-2.5 py-1 text-xs"
+                    disabled={busy === "ai-inline"}
+                    onClick={() => void runInlineAiAction("clarity")}
+                    type="button"
+                  >
+                    Improve Clarity
+                  </button>
                 </div>
-              </EditorCard>)}
-              <div><ActionButton onClick={() => setDraft((current) => ({ ...current, projects: [...current.projects, { id: id(), name: "", role: "", techStack: [], link: "", bullets: [""] }] }))}><Plus className="h-3.5 w-3.5" /> Add project</ActionButton></div>
-            </Section>
+              </div>
 
-            <Section description="Degrees, diplomas, and relevant coursework." title="Education">
-              {draft.education.map((item, index) => <EditorCard key={item.id} onRemove={() => setDraft((current) => ({ ...current, education: current.education.filter((entry) => entry.id !== item.id) }))}>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Degree / qualification" onChange={(degree) => updateEducation(index, { degree })} value={item.degree} />
-                  <Field label="Institution" onChange={(institution) => updateEducation(index, { institution })} value={item.institution} />
-                  <Field label="Location" onChange={(location) => updateEducation(index, { location })} value={item.location} />
-                  <div className="grid grid-cols-2 gap-2"><Field label="Start date" onChange={(startDate) => updateEducation(index, { startDate })} value={item.startDate} /><Field label="End date" onChange={(endDate) => updateEducation(index, { endDate })} value={item.endDate} /></div>
-                  <Field label="Score / CGPA (optional)" onChange={(score) => updateEducation(index, { score })} value={item.score} />
-                  <div className="sm:col-span-2"><TagEditor label="Relevant coursework" onChange={(coursework) => updateEducation(index, { coursework })} items={item.coursework} placeholder="Databases, Algorithms…" /></div>
+              {showJdInput && (
+                <div className="mt-2.5 flex flex-wrap gap-2 border-t border-[#E3E3E3] pt-2.5">
+                  <input
+                    className={`${fieldClass} mt-0 flex-1`}
+                    onChange={(e) => setJdPrompt(e.target.value)}
+                    placeholder="Paste job description or target skills to align against…"
+                    value={jdPrompt}
+                  />
+                  <button
+                    className="button button-primary min-h-8 px-3 py-1 text-xs"
+                    disabled={!jdPrompt.trim() || busy === "ai-inline"}
+                    onClick={() => void runInlineAiAction("match")}
+                    type="button"
+                  >
+                    Align Now
+                  </button>
                 </div>
-              </EditorCard>)}
-              <div><ActionButton onClick={() => setDraft((current) => ({ ...current, education: [...current.education, { id: id(), degree: "", institution: "", location: "", startDate: "", endDate: "", score: "", coursework: [] }] }))}><Plus className="h-3.5 w-3.5" /> Add education</ActionButton></div>
-            </Section>
+              )}
 
-            <Section description="Include relevant credentials, short courses, and training." title="Certifications & Courses">
-              {draft.certifications.map((item) => <EditorCard key={item.id} onRemove={() => setDraft((current) => ({ ...current, certifications: current.certifications.filter((entry) => entry.id !== item.id) }))}>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Certification / course" onChange={(name) => setDraft((current) => ({ ...current, certifications: current.certifications.map((entry) => entry.id === item.id ? { ...entry, name } : entry) }))} value={item.name} />
-                  <Field label="Issuer" onChange={(issuer) => setDraft((current) => ({ ...current, certifications: current.certifications.map((entry) => entry.id === item.id ? { ...entry, issuer } : entry) }))} value={item.issuer} />
-                  <Field label="Date" onChange={(date) => setDraft((current) => ({ ...current, certifications: current.certifications.map((entry) => entry.id === item.id ? { ...entry, date } : entry) }))} value={item.date} />
-                  <Field label="Credential ID (optional)" onChange={(credentialId) => setDraft((current) => ({ ...current, certifications: current.certifications.map((entry) => entry.id === item.id ? { ...entry, credentialId } : entry) }))} value={item.credentialId} />
-                </div>
-              </EditorCard>)}
-              <div><ActionButton onClick={() => setDraft((current) => ({ ...current, certifications: [...current.certifications, { id: id(), name: "", issuer: "", date: "", credentialId: "" }] }))}><Plus className="h-3.5 w-3.5" /> Add certification or course</ActionButton></div>
-            </Section>
+              {busy === "ai-inline" && (
+                <p className="mt-2 flex items-center gap-2 text-xs text-[#7C3AED]">
+                  <LoaderCircle className="animate-spin" size={14} /> Generating truth-locked rewrite…
+                </p>
+              )}
 
-            <Section description="Record wins big and small: hackathons, awards, publications, and milestones." title="Achievements, Hackathons & Awards">
-              {draft.achievements.map((item) => <EditorCard key={item.id} onRemove={() => setDraft((current) => ({ ...current, achievements: current.achievements.filter((entry) => entry.id !== item.id) }))}>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Title" onChange={(title) => setDraft((current) => ({ ...current, achievements: current.achievements.map((entry) => entry.id === item.id ? { ...entry, title } : entry) }))} value={item.title} />
-                  <Field label="Organizer" onChange={(organizer) => setDraft((current) => ({ ...current, achievements: current.achievements.map((entry) => entry.id === item.id ? { ...entry, organizer } : entry) }))} value={item.organizer} />
-                  <Field label="Date" onChange={(date) => setDraft((current) => ({ ...current, achievements: current.achievements.map((entry) => entry.id === item.id ? { ...entry, date } : entry) }))} value={item.date} />
-                  <label className="block text-xs font-semibold text-slate-600">Category<select className={fieldClass} onChange={(event) => setDraft((current) => ({ ...current, achievements: current.achievements.map((entry) => entry.id === item.id ? { ...entry, category: event.target.value as ResumeDraft["achievements"][number]["category"] } : entry) }))} value={item.category}>{["hackathon", "award", "publication", "milestone", "other"].map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
-                  <div className="sm:col-span-2"><TextArea label="Description" onChange={(description) => setDraft((current) => ({ ...current, achievements: current.achievements.map((entry) => entry.id === item.id ? { ...entry, description } : entry) }))} value={item.description} /></div>
+              {aiSuggestion && (
+                <div className="mt-2.5 rounded-lg border border-[#BCEBC0] bg-[#EAF9EC] p-3">
+                  <p className="text-[11px] font-bold uppercase text-[#15803D]">Truth-Locked Suggestion</p>
+                  <p className="mt-1 text-xs leading-5 text-[#1F1F1F]">{aiSuggestion.rewrittenBullet}</p>
+                  <p className="mt-1 text-[11px] text-[#4D4B4B]">{aiSuggestion.alignmentRationale}</p>
+                  <div className="mt-2 flex gap-2">
+                    <button className="button button-primary min-h-8 px-3 py-1 text-xs" onClick={applyAiSuggestion} type="button">
+                      Apply to Draft
+                    </button>
+                    <button className="button min-h-8 px-3 py-1 text-xs" onClick={() => setAiSuggestion(null)} type="button">
+                      Dismiss
+                    </button>
+                  </div>
                 </div>
-              </EditorCard>)}
-              <div><ActionButton onClick={() => setDraft((current) => ({ ...current, achievements: [...current.achievements, { id: id(), title: "", organizer: "", date: "", category: "other", description: "" }] }))}><Plus className="h-3.5 w-3.5" /> Add achievement</ActionButton></div>
-            </Section>
+              )}
+            </div>
+          )}
 
-            <Section description="Leadership, volunteering, clubs, and community contributions." title="Leadership, Volunteering & Activities">
-              {draft.activities.map((item) => <EditorCard key={item.id} onRemove={() => setDraft((current) => ({ ...current, activities: current.activities.filter((entry) => entry.id !== item.id) }))}>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Role" onChange={(role) => setDraft((current) => ({ ...current, activities: current.activities.map((entry) => entry.id === item.id ? { ...entry, role } : entry) }))} value={item.role} />
-                  <Field label="Organization" onChange={(organization) => setDraft((current) => ({ ...current, activities: current.activities.map((entry) => entry.id === item.id ? { ...entry, organization } : entry) }))} value={item.organization} />
-                  <Field label="Dates" onChange={(dates) => setDraft((current) => ({ ...current, activities: current.activities.map((entry) => entry.id === item.id ? { ...entry, dates } : entry) }))} value={item.dates} />
-                  <div className="sm:col-span-2"><TextArea label="Description" onChange={(description) => setDraft((current) => ({ ...current, activities: current.activities.map((entry) => entry.id === item.id ? { ...entry, description } : entry) }))} value={item.description} /></div>
+          {/* Crisp Single-Column Live Paper Preview */}
+          <article
+            className={`creator-paper creator-paper-${settings.preferredPageSize} ${fontStyleClass} ${densitySpacingClass} rounded-xl border border-[#D2D2D2] bg-white shadow-sm min-h-[560px]`}
+            style={{ fontSize: `${fontSizePx}px` }}
+          >
+            <header
+              className={`border-b pb-3 ${
+                template === "modern"
+                  ? "border-[#7C3AED] text-left"
+                  : "border-[#1F1F1F] text-center"
+              }`}
+            >
+              <h2 className="text-xl font-bold uppercase tracking-wide text-[#1F1F1F]">
+                {draft.personal.fullName.trim() || "Your Name"}
+              </h2>
+              {draft.personal.headline && (
+                <p className={`mt-0.5 font-semibold ${template === "modern" ? "text-[#7C3AED]" : "text-[#4D4B4B]"}`}>
+                  {draft.personal.headline}
+                </p>
+              )}
+              <p className="mt-1 break-all text-[11px] text-[#4D4B4B]">
+                {contactLine || "Email · Phone · Location · Portfolio"}
+              </p>
+            </header>
+
+            {sectionOrder.map((key) => renderPreviewSection(key))}
+          </article>
+        </section>
+
+        {/* RIGHT COLUMN: Skill Alignment + Typography, Spacing & Section Order */}
+        <aside className={`creator-mobile-pane grid gap-4 ${mobilePane !== "style" ? "mobile-pane-hidden lg:grid" : ""}`}>
+          {!ignoredAlignment && (
+            <section className="card border-[#E4CFFD] bg-gradient-to-b from-[#F5EEFE] to-white p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B21B6]">
+                  <Sparkles size={14} />
+                  Skill Alignment
+                </span>
+                <span className="tabular-nums text-[11px] font-semibold text-[#7C3AED]">
+                  {missingAlignmentSkills.length} missing
+                </span>
+              </div>
+              <p className="mt-2 text-xs leading-5 text-[#4D4B4B]">
+                {missingAlignmentSkills.length > 0
+                  ? `${missingAlignmentSkills.length} skill${missingAlignmentSkills.length === 1 ? "" : "s"} from your Career Profile are not listed in this draft yet (${missingAlignmentSkills.slice(0, 4).join(", ")}).`
+                  : "Your draft includes all skills from your Career Profile."}
+              </p>
+              {missingAlignmentSkills.length > 0 && (
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button className="button min-h-8 px-2 py-1 text-xs" onClick={() => setIgnoredAlignment(true)} type="button">
+                    Ignore
+                  </button>
+                  <button className="button button-primary min-h-8 px-2 py-1 text-xs" onClick={addAlignedSkills} type="button">
+                    Add skills
+                  </button>
                 </div>
-              </EditorCard>)}
-              <div><ActionButton onClick={() => setDraft((current) => ({ ...current, activities: [...current.activities, { id: id(), role: "", organization: "", dates: "", description: "" }] }))}><Plus className="h-3.5 w-3.5" /> Add activity</ActionButton></div>
-            </Section>
+              )}
+            </section>
+          )}
+
+          <section className="card p-4 grid gap-4">
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#4D4B4B]">Typography &amp; Spacing</h2>
+              <label className="field-label mt-3">
+                Text Size ({fontSizePx}px)
+                <input
+                  className="accent-[#7C3AED]"
+                  max={15}
+                  min={11}
+                  onChange={(event) => setFontSizePx(Number(event.target.value))}
+                  type="range"
+                  value={fontSizePx}
+                />
+              </label>
+            </div>
+
+            <div className="border-t border-[#E3E3E3] pt-3">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#4D4B4B] mb-2">Section Order</h2>
+              <ul className="grid gap-1.5">
+                {sectionOrder.map((key, index) => (
+                  <li
+                    className="flex items-center justify-between gap-2 rounded-lg border border-[#E3E3E3] bg-[#F7F7F9] px-2.5 py-1.5 text-[11px] font-semibold text-[#1F1F1F]"
+                    key={key}
+                  >
+                    <span className="truncate">{SECTION_LABELS[key]}</span>
+                    <span className="flex gap-1 shrink-0">
+                      <button
+                        aria-label={`Move ${SECTION_LABELS[key]} up`}
+                        className="icon-button h-6 w-6"
+                        disabled={index === 0}
+                        onClick={() => moveSection(index, -1)}
+                        type="button"
+                      >
+                        <ArrowUp size={11} />
+                      </button>
+                      <button
+                        aria-label={`Move ${SECTION_LABELS[key]} down`}
+                        className="icon-button h-6 w-6"
+                        disabled={index === sectionOrder.length - 1}
+                        onClick={() => moveSection(index, 1)}
+                        type="button"
+                      >
+                        <ArrowDown size={11} />
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="border-t border-[#E3E3E3] pt-3 grid gap-2">
+              <button
+                className="button w-full text-xs"
+                disabled={Boolean(busy) || career.isLocked}
+                onClick={saveDraftToCareerProfile}
+                type="button"
+              >
+                <Save size={14} />
+                Save to Career Profile
+              </button>
+              <button
+                className="button button-danger w-full text-xs"
+                onClick={() => {
+                  if (!window.confirm("Clear all resume draft fields?")) return;
+                  commitDraft(() => createEmptyDraft());
+                  localStorage.removeItem("resume-creator-draft-v1");
+                }}
+                type="button"
+              >
+                <Trash2 size={14} />
+                Clear Draft
+              </button>
+            </div>
           </section>
-
-          <aside className={`creator-mobile-pane creator-preview-pane xl:sticky xl:top-5 ${mobilePane === "edit" ? "mobile-pane-hidden" : ""}`}>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <div><h2 className="font-semibold text-slate-900">Live ATS preview</h2><p className="text-xs text-slate-500">Single column · standard section headings · updates as you type</p></div>
-              <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">ATS-clean layout</span>
-            </div>
-            <article className={`creator-paper creator-paper-${settings.preferredPageSize} max-h-[calc(100vh-190px)] min-h-[480px] overflow-y-auto rounded-lg border border-slate-200 bg-white p-7 sm:p-10`}>
-              <div className="border-b border-slate-300 pb-3 text-center">
-                <h2 className="break-words text-2xl font-bold uppercase tracking-wide text-slate-900">{sectionName || "Your Name"}</h2>
-                {draft.personal.headline && <p className="mt-1 text-sm font-semibold text-slate-700">{draft.personal.headline}</p>}
-                <p className="mt-1 break-all text-xs text-slate-600">{contactLine || "Email · Phone · Location · Portfolio"}</p>
-              </div>
-              <PreviewSection title="SUMMARY">{draft.summary || "A concise, evidence-based professional summary will appear here."}</PreviewSection>
-              <PreviewSection title="TECHNICAL SKILLS">{draft.skills.map((group) => group.items.length ? <p className="mb-1 text-xs leading-5 text-slate-700" key={group.category}><strong>{group.category || "Skills"}:</strong> {group.items.join(", ")}</p> : null)}</PreviewSection>
-              <PreviewSection title="WORK EXPERIENCE">{draft.experience.map((item) => <div className="mb-3" key={item.id}><p className="text-sm font-semibold text-slate-900">{[item.role || "Role", item.organization].filter(Boolean).join(" | ")}</p><p className="text-xs text-slate-500">{[item.location, item.startDate, item.current ? "Present" : item.endDate].filter(Boolean).join(" | ")}</p><PreviewBullets bullets={item.bullets} /></div>)}</PreviewSection>
-              <PreviewSection title="PROJECTS">{draft.projects.map((item) => <div className="mb-3" key={item.id}><p className="text-sm font-semibold text-slate-900">{[item.name || "Project", item.role].filter(Boolean).join(" | ")}</p><p className="text-xs text-slate-500">{[item.techStack.join(", "), item.link].filter(Boolean).join(" | ")}</p><PreviewBullets bullets={item.bullets} /></div>)}</PreviewSection>
-              <PreviewSection title="EDUCATION">{draft.education.map((item) => <div className="mb-2" key={item.id}><p className="text-sm font-semibold text-slate-900">{[item.degree || "Degree", item.institution].filter(Boolean).join(" | ")}</p><p className="text-xs text-slate-500">{[item.location, item.startDate, item.endDate, item.score].filter(Boolean).join(" | ")}</p>{item.coursework.length > 0 && <p className="text-xs text-slate-600">Relevant Coursework: {item.coursework.join(", ")}</p>}</div>)}</PreviewSection>
-              <PreviewSection title="CERTIFICATIONS">{draft.certifications.map((item) => <p className="mb-1 text-xs text-slate-700" key={item.id}>{[item.name, item.issuer, item.date, item.credentialId].filter(Boolean).join(" | ")}</p>)}</PreviewSection>
-              <PreviewSection title="ACHIEVEMENTS">{draft.achievements.map((item) => <div className="mb-2" key={item.id}><p className="text-xs font-semibold text-slate-800">{[item.title, item.organizer, item.date].filter(Boolean).join(" | ")}</p>{item.description && <p className="text-xs text-slate-600">{item.description}</p>}</div>)}</PreviewSection>
-              <PreviewSection title="LEADERSHIP & ACTIVITIES">{draft.activities.map((item) => <div className="mb-2" key={item.id}><p className="text-xs font-semibold text-slate-800">{[item.role, item.organization, item.dates].filter(Boolean).join(" | ")}</p>{item.description && <p className="text-xs text-slate-600">{item.description}</p>}</div>)}</PreviewSection>
-            </article>
-            <div className="mt-3 grid gap-2 sm:grid-cols-3">
-              <ActionButton disabled={Boolean(busy)} onClick={() => void download("pdf")}><Download className="h-3.5 w-3.5" /> {busy === "pdf" ? "Preparing…" : `Download PDF${settings.preferredExportFormat === "pdf" ? " · Default" : ""}`}</ActionButton>
-              <ActionButton disabled={Boolean(busy)} onClick={() => void download("docx")}><Download className="h-3.5 w-3.5" /> {busy === "docx" ? "Preparing…" : `Download DOCX${settings.preferredExportFormat === "docx" ? " · Default" : ""}`}</ActionButton>
-              <ActionButton disabled={Boolean(busy)} onClick={() => void saveAnalyze()} variant="primary"><Save className="h-3.5 w-3.5" /> {busy === "save" ? "Analyzing…" : "Save & Analyze Now"}</ActionButton>
-            </div>
-            <p className="mt-2 text-center text-[11px] text-slate-500">Preview: {settings.preferredPageSize.toUpperCase()}. Exports use the backend’s current US Letter, single-column layout.</p>
-          </aside>
-        </div>
+        </aside>
       </div>
     </main>
   );
-}
-
-function ScanResult({ result, onMerge, showJson }: { result: ScanAutofillResponse; onMerge: () => void; showJson: boolean }) {
-  return <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
-    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold text-slate-800">Detected: {result.detectedSection} · {result.executionMode} mode</p><ActionButton onClick={onMerge} variant="primary"><Plus className="h-3.5 w-3.5" /> Merge into Draft</ActionButton></div>
-    <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold text-indigo-700">Preview extracted text{showJson ? " & suggested fields" : ""}</summary><p className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap rounded bg-white p-2 text-[11px] text-slate-600">{result.extractedText || "No readable text detected."}</p>{showJson && <pre className="mt-2 max-h-32 overflow-auto rounded bg-white p-2 text-[10px] text-slate-600">{JSON.stringify(result.suggestedPatch, null, 2)}</pre>}</details>
-  </div>;
-}
-
-function PreviewSection({ title, children }: { title: string; children: ReactNode }) {
-  if (!children || Array.isArray(children) && children.length === 0) return null;
-  return <section className="mt-4"><h3 className="mb-2 border-b border-slate-300 pb-1 text-xs font-bold tracking-wide text-slate-900">{title}</h3><div className="text-xs leading-5 text-slate-700">{children}</div></section>;
-}
-
-function PreviewBullets({ bullets }: { bullets: string[] }) {
-  const visible = bullets.filter((bullet) => bullet.trim());
-  if (!visible.length) return null;
-  return <ul className="ml-4 mt-1 list-disc space-y-0.5 text-xs leading-4 text-slate-700">{visible.map((bullet, index) => <li key={`${index}-${bullet}`}>{bullet}</li>)}</ul>;
 }

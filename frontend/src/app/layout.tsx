@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { TopNavBar } from "@/components/layout/TopNavBar";
+import { AppShell } from "@/components/layout/AppShell";
 import { ProfileGate } from "@/components/layout/ProfileGate";
 import { ToastProvider } from "@/components/layout/ToastProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ResumeScreen — Career Intelligence",
-  description: "A private, browser-scoped workspace for resume analysis, role matching, and career profile building.",
+  title: "ResumeScreen — ATS & Career Intelligence",
+  description: "A private, local-first workspace for ATS resume analysis, career intelligence reporting, role matching, and resume building.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
@@ -16,12 +16,16 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
+          rel="stylesheet"
+        />
       </head>
       <body>
         <ToastProvider>
-          <TopNavBar />
-          <ProfileGate>{children}</ProfileGate>
+          <ProfileGate>
+            <AppShell>{children}</AppShell>
+          </ProfileGate>
         </ToastProvider>
       </body>
     </html>
