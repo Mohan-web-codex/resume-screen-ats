@@ -306,7 +306,7 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
               </label>
               {(["all", "pdf", "docx", "image", "creator"] as ActivityFilter[]).map((kind) => (
                 <button
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`min-h-9 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                     filter === kind
                       ? "border-[#7C3AED] bg-[#7C3AED] text-white"
                       : "border-[#E3E3E3] bg-white text-[#4D4B4B] hover:border-[#BA7DF2]"
@@ -342,7 +342,7 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
                 const isImage = resume.fileType.startsWith("image/");
                 const isPdf = resume.fileType === "application/pdf";
                 return (
-                  <article className="card p-4 flex flex-wrap items-center gap-3.5" key={resume.id}>
+                  <article className="card p-4 flex flex-wrap items-center gap-4" key={resume.id}>
                     <span
                       className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
                         isPdf
@@ -361,7 +361,7 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
                       </small>
                     </div>
                     {settings.creatorResumeIds.includes(resume.id) && (
-                      <span className="pill pill-accent text-[11px]">Creator Export</span>
+                      <span className="pill pill-accent text-xs">Creator Export</span>
                     )}
                     <span className={`pill ${(scores[resume.id] ?? 0) >= settings.targetAtsScore ? "pill-green" : "pill-amber"} tabular-nums`}>
                       ATS {scores[resume.id] ?? "—"}%
@@ -505,7 +505,7 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
               {(["fresher", "early", "mid", "senior"] as const).map((level) => (
                 <button
                   aria-pressed={settings.experienceLevel === level}
-                  className={`min-h-9 rounded-lg border text-xs font-semibold transition ${
+                  className={`min-h-9 rounded-lg border text-xs font-semibold transition-colors ${
                     settings.experienceLevel === level
                       ? "border-[#7C3AED] bg-[#7C3AED] text-white"
                       : "border-[#E3E3E3] bg-[#F7F7F9] text-[#4D4B4B] hover:border-[#BA7DF2]"
@@ -545,7 +545,7 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
                 {(["pdf", "docx"] as const).map((format) => (
                   <button
                     aria-pressed={settings.preferredExportFormat === format}
-                    className={`min-h-9 rounded-lg border text-xs font-bold uppercase transition ${
+                    className={`min-h-9 rounded-lg border text-xs font-bold transition-colors ${
                       settings.preferredExportFormat === format
                         ? "border-[#7C3AED] bg-[#7C3AED] text-white"
                         : "border-[#E3E3E3] bg-[#F7F7F9] text-[#4D4B4B]"
@@ -554,7 +554,7 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
                     onClick={() => updateAppSettings({ preferredExportFormat: format })}
                     type="button"
                   >
-                    {format}
+                    {format.toUpperCase()}
                   </button>
                 ))}
               </div>
@@ -566,7 +566,7 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
                 {(["letter", "a4"] as const).map((size) => (
                   <button
                     aria-pressed={settings.preferredPageSize === size}
-                    className={`min-h-9 rounded-lg border text-xs font-bold uppercase transition ${
+                    className={`min-h-9 rounded-lg border text-xs font-bold transition-colors ${
                       settings.preferredPageSize === size
                         ? "border-[#7C3AED] bg-[#7C3AED] text-white"
                         : "border-[#E3E3E3] bg-[#F7F7F9] text-[#4D4B4B]"
@@ -575,7 +575,7 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
                     onClick={() => updateAppSettings({ preferredPageSize: size })}
                     type="button"
                   >
-                    {size}
+                    {size === "letter" ? "Letter" : "A4"}
                   </button>
                 ))}
               </div>
@@ -591,7 +591,7 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
             />
             <span>
               <b className="block text-xs text-[#1F1F1F]">Developer JSON Inspector</b>
-              <small className="block text-[11px] text-[#4D4B4B]">
+              <small className="block text-xs text-[#4D4B4B]">
                 Show raw API payloads on analysis pages (off by default).
               </small>
             </span>

@@ -734,7 +734,7 @@ export default function ResumeCreatorPage() {
             {SECTION_LABELS[key]}
           </h3>
           <div
-            className={`cursor-pointer rounded-md p-1.5 transition ${
+            className={`cursor-pointer rounded-md p-1.5 transition-colors ${
               selectedTarget?.kind === "summary"
                 ? "ring-2 ring-[#7C3AED] bg-[#F5EEFE]/60"
                 : "hover:bg-[#F7F7F9]"
@@ -795,7 +795,7 @@ export default function ResumeCreatorPage() {
                       selectedTarget.bulletIndex === bulletIndex;
                     return (
                       <li
-                        className={`cursor-pointer rounded px-1 py-0.5 transition ${
+                        className={`cursor-pointer rounded px-1 py-0.5 transition-colors ${
                           isSelected ? "ring-2 ring-[#7C3AED] bg-[#F5EEFE]/60" : "hover:bg-[#F7F7F9]"
                         }`}
                         key={`${expIndex}-${bulletIndex}`}
@@ -835,7 +835,7 @@ export default function ResumeCreatorPage() {
                       selectedTarget.bulletIndex === bulletIndex;
                     return (
                       <li
-                        className={`cursor-pointer rounded px-1 py-0.5 transition ${
+                        className={`cursor-pointer rounded px-1 py-0.5 transition-colors ${
                           isSelected ? "ring-2 ring-[#7C3AED] bg-[#F5EEFE]/60" : "hover:bg-[#F7F7F9]"
                         }`}
                         key={`${projIndex}-${bulletIndex}`}
@@ -933,7 +933,7 @@ export default function ResumeCreatorPage() {
   return (
     <main className="page-shell">
       {/* Top Studio Bar */}
-      <header className="card p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3 mb-4">
+      <header className="card p-4 sm:px-5 flex flex-wrap items-center justify-between gap-3 mb-4">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
           <div className="flex items-center gap-1">
             <button
@@ -957,7 +957,7 @@ export default function ResumeCreatorPage() {
               <Redo2 size={15} />
             </button>
           </div>
-          <span className="pill pill-green text-[11px]">Autosaved locally</span>
+          <span className="pill pill-green text-xs">Autosaved locally</span>
           <input
             aria-label="Resume title"
             className="min-w-[160px] max-w-[260px] rounded-lg border border-transparent bg-transparent px-2 py-1 text-sm font-bold text-[#1F1F1F] hover:border-[#D2D2D2] focus:border-[#7C3AED] focus:bg-white focus:outline-none"
@@ -1048,7 +1048,7 @@ export default function ResumeCreatorPage() {
           <div className="card overflow-hidden">
             <div className="grid grid-cols-2 gap-1 bg-[#F7F7F9] p-1.5 border-b border-[#E3E3E3]">
               <button
-                className={`rounded-lg py-2 text-xs font-bold transition ${
+                className={`rounded-lg py-2 text-xs font-bold transition-colors ${
                   leftTab === "builder" ? "bg-white text-[#1F1F1F] shadow-sm" : "text-[#4D4B4B]"
                 }`}
                 onClick={() => setLeftTab("builder")}
@@ -1057,7 +1057,7 @@ export default function ResumeCreatorPage() {
                 Builder
               </button>
               <button
-                className={`rounded-lg py-2 text-xs font-bold transition ${
+                className={`rounded-lg py-2 text-xs font-bold transition-colors ${
                   leftTab === "templates" ? "bg-white text-[#1F1F1F] shadow-sm" : "text-[#4D4B4B]"
                 }`}
                 onClick={() => setLeftTab("templates")}
@@ -1091,7 +1091,7 @@ export default function ResumeCreatorPage() {
                       type="file"
                     />
                     <button
-                      className="button flex-1 min-h-8 px-2.5 py-1 text-[11px]"
+                      className="button flex-1 min-h-9 px-3 py-1.5 text-xs"
                       disabled={Boolean(busy)}
                       onClick={() => scanFileRef.current?.click()}
                       type="button"
@@ -1100,7 +1100,7 @@ export default function ResumeCreatorPage() {
                       Scan File/OCR
                     </button>
                     <button
-                      className="button flex-1 min-h-8 px-2.5 py-1 text-[11px]"
+                      className="button flex-1 min-h-9 px-3 py-1.5 text-xs"
                       onClick={() => setOpenAccordion("url")}
                       type="button"
                     >
@@ -1464,7 +1464,7 @@ export default function ResumeCreatorPage() {
                   ] as Array<{ id: StudioTemplate; title: string; desc: string }>
                 ).map((preset) => (
                   <button
-                    className={`rounded-xl border p-3.5 text-left transition ${
+                    className={`rounded-xl border p-4 text-left transition-colors ${
                       template === preset.id
                         ? "border-[#7C3AED] bg-[#F5EEFE]"
                         : "border-[#E3E3E3] bg-[#F7F7F9] hover:border-[#BA7DF2]"
@@ -1477,7 +1477,7 @@ export default function ResumeCreatorPage() {
                       <strong className="text-xs text-[#1F1F1F]">{preset.title}</strong>
                       {template === preset.id && <Check className="text-[#7C3AED]" size={14} />}
                     </div>
-                    <p className="mt-1 text-[11px] text-[#4D4B4B]">{preset.desc}</p>
+                    <p className="mt-1 text-xs text-[#4D4B4B]">{preset.desc}</p>
                   </button>
                 ))}
               </div>
@@ -1496,7 +1496,7 @@ export default function ResumeCreatorPage() {
                 onChange={(event) => setStudioFont(event.target.value as StudioFont)}
                 value={studioFont}
               >
-                <option value="sans">Figtree Sans</option>
+                <option value="sans">Plus Jakarta Sans</option>
                 <option value="serif">Serif Editorial</option>
                 <option value="mono">IBM Plex Mono</option>
               </select>
@@ -1586,14 +1586,14 @@ export default function ResumeCreatorPage() {
 
               {aiSuggestion && (
                 <div className="mt-2.5 rounded-lg border border-[#BCEBC0] bg-[#EAF9EC] p-3">
-                  <p className="text-[11px] font-bold uppercase text-[#15803D]">Truth-Locked Suggestion</p>
+                  <p className="text-xs font-bold text-[#15803D]">Truth-Locked Suggestion</p>
                   <p className="mt-1 text-xs leading-5 text-[#1F1F1F]">{aiSuggestion.rewrittenBullet}</p>
-                  <p className="mt-1 text-[11px] text-[#4D4B4B]">{aiSuggestion.alignmentRationale}</p>
+                  <p className="mt-1 text-xs text-[#4D4B4B]">{aiSuggestion.alignmentRationale}</p>
                   <div className="mt-2 flex gap-2">
-                    <button className="button button-primary min-h-8 px-3 py-1 text-xs" onClick={applyAiSuggestion} type="button">
+                    <button className="button button-primary min-h-9 px-3 py-1.5 text-xs" onClick={applyAiSuggestion} type="button">
                       Apply to Draft
                     </button>
-                    <button className="button min-h-8 px-3 py-1 text-xs" onClick={() => setAiSuggestion(null)} type="button">
+                    <button className="button min-h-9 px-3 py-1.5 text-xs" onClick={() => setAiSuggestion(null)} type="button">
                       Dismiss
                     </button>
                   </div>
@@ -1634,7 +1634,7 @@ export default function ResumeCreatorPage() {
         {/* RIGHT COLUMN: Skill Alignment + Typography, Spacing & Section Order */}
         <aside className={`creator-mobile-pane grid gap-4 ${mobilePane !== "style" ? "mobile-pane-hidden lg:grid" : ""}`}>
           {!ignoredAlignment && (
-            <section className="card border-[#E4CFFD] bg-gradient-to-b from-[#F5EEFE] to-white p-4">
+            <section className="card border-[#E4CFFD] bg-[#F5EEFE] p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B21B6]">
                   <Sparkles size={14} />
@@ -1651,10 +1651,10 @@ export default function ResumeCreatorPage() {
               </p>
               {missingAlignmentSkills.length > 0 && (
                 <div className="mt-3 grid grid-cols-2 gap-2">
-                  <button className="button min-h-8 px-2 py-1 text-xs" onClick={() => setIgnoredAlignment(true)} type="button">
+                  <button className="button min-h-9 px-2 py-1 text-xs" onClick={() => setIgnoredAlignment(true)} type="button">
                     Ignore
                   </button>
-                  <button className="button button-primary min-h-8 px-2 py-1 text-xs" onClick={addAlignedSkills} type="button">
+                  <button className="button button-primary min-h-9 px-2 py-1 text-xs" onClick={addAlignedSkills} type="button">
                     Add skills
                   </button>
                 </div>
@@ -1664,7 +1664,7 @@ export default function ResumeCreatorPage() {
 
           <section className="card p-4 grid gap-4">
             <div>
-              <h2 className="text-xs font-bold uppercase tracking-wider text-[#4D4B4B]">Typography &amp; Spacing</h2>
+              <h2 className="text-xs font-bold text-[#4D4B4B]">Typography &amp; Spacing</h2>
               <label className="field-label mt-3">
                 Text Size ({fontSizePx}px)
                 <input
@@ -1679,7 +1679,7 @@ export default function ResumeCreatorPage() {
             </div>
 
             <div className="border-t border-[#E3E3E3] pt-3">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-[#4D4B4B] mb-2">Section Order</h2>
+              <h2 className="text-xs font-bold text-[#4D4B4B] mb-2">Section Order</h2>
               <ul className="grid gap-1.5">
                 {sectionOrder.map((key, index) => (
                   <li

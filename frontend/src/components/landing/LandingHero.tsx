@@ -14,13 +14,12 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { HeroEyebrowPill, KineticHeading } from "./LandingMotion";
+import { KineticHeading } from "./LandingMotion";
 
 const NAV_LINKS = [
   { href: "#features", label: "Features" },
   { href: "#templates", label: "Templates" },
   { href: "#workflow", label: "Workflow" },
-  { href: "#reviews", label: "Reviews" },
 ];
 
 export interface LandingHeroProps {
@@ -170,11 +169,9 @@ export function LandingHero({
       <div className="relative z-10 mx-auto grid w-[min(1240px,calc(100%-32px))] items-center gap-10 pb-20 pt-6 sm:w-[min(1240px,calc(100%-48px))] lg:grid-cols-[1.03fr_0.97fr] lg:gap-12 lg:pb-28 lg:pt-10">
         {/* Left Column */}
         <div className="min-w-0">
-          <HeroEyebrowPill label="Smart AI · Deterministic ATS Screening" />
-
           <KineticHeading
             as="h1"
-            className="mt-5 max-w-[14ch] text-[clamp(2.25rem,4.6vw,3.75rem)] font-bold leading-[1.05] tracking-[-0.035em] text-white"
+            className="max-w-[14ch] text-[clamp(2.25rem,4.6vw,3.75rem)] font-bold leading-[1.05] tracking-[-0.035em] text-white"
             mode="mount"
             text="Build & Audit Resumes Using Smart AI"
           />
@@ -184,21 +181,21 @@ export function LandingHero({
           </p>
 
           <div className="mt-6 flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#393939] bg-[#2C2B2B]/90 px-3.5 py-1.5 text-xs font-semibold text-[#F7F7F9]">
+            <span className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#393939] bg-[#2C2B2B] px-3.5 py-1.5 text-xs font-semibold text-[#F7F7F9]">
               <ScanEye className="text-[#BA7DF2]" size={14} />
               Instant ATS Score
             </span>
-            <span className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#393939] bg-[#2C2B2B]/90 px-3.5 py-1.5 text-xs font-semibold text-[#F7F7F9]">
+            <span className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#393939] bg-[#2C2B2B] px-3.5 py-1.5 text-xs font-semibold text-[#F7F7F9]">
               <FileCheck2 className="text-[#37BB40]" size={14} />
               Multi-Format OCR
             </span>
-            <span className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#393939] bg-[#2C2B2B]/90 px-3.5 py-1.5 text-xs font-semibold text-[#F7F7F9]">
+            <span className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#393939] bg-[#2C2B2B] px-3.5 py-1.5 text-xs font-semibold text-[#F7F7F9]">
               <ShieldCheck className="text-[#BA7DF2]" size={14} />
               100% Local Privacy
             </span>
           </div>
 
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             <Link
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-7 py-3 text-sm font-bold text-[#1F1F1F] transition-colors duration-150 hover:bg-[#F5EEFE]"
               href="/profile"
@@ -207,7 +204,7 @@ export function LandingHero({
               <ArrowRight size={16} />
             </Link>
             <button
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#4D4B4B] bg-[#2C2B2B]/90 px-6 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:border-[#BA7DF2] hover:bg-[#393939] disabled:opacity-60"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#4D4B4B] bg-[#2C2B2B] px-6 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:border-[#BA7DF2] hover:bg-[#393939] disabled:opacity-60"
               disabled={uploading}
               onClick={onTriggerUpload}
               type="button"
@@ -234,19 +231,19 @@ export function LandingHero({
           )}
         </div>
 
-        {/* Right Column: Floating Dark Glass Product Card Stack */}
+        {/* Right Column: Floating Product Card Stack */}
         <div
           aria-label="ResumeScreen interactive workspace preview"
-          className="relative min-w-0 rounded-[26px] border border-[#393939] bg-[#2C2B2B]/80 p-3.5 shadow-2xl backdrop-blur-md sm:p-5"
+          className="relative min-w-0 rounded-[24px] border border-[#393939] bg-[#2C2B2B] p-4 sm:p-5"
         >
           {/* Top Showcase Card */}
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#FFFFFF] via-[#F9F6FE] to-[#EFE6FC] p-5 text-[#1F1F1F]">
+          <div className="relative overflow-hidden rounded-2xl border border-[#E4CFFD] bg-[#F5EEFE] p-5 text-[#1F1F1F]">
             <div className="grid items-center gap-4 sm:grid-cols-[1.15fr_0.85fr]">
               <div className="min-w-0">
                 <p className="text-base font-bold leading-snug tracking-tight text-[#1F1F1F] sm:text-lg">
                   Audit Your Resume in Seconds
                 </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#4D4B4B]">
+                <p className="mt-2 text-xs leading-relaxed text-[#4D4B4B]">
                   Upload PDF, DOCX, or image scans to expose parser traps and skill gaps immediately.
                 </p>
                 <Link
@@ -260,30 +257,30 @@ export function LandingHero({
               {/* Crisp Angled Dark Resume Document Preview */}
               <div
                 aria-hidden="true"
-                className="hidden rounded-xl border border-[#393939] bg-[#1F1F1F] p-3.5 text-white shadow-lg sm:block sm:rotate-[4deg]"
+                className="hidden rounded-xl border border-[#393939] bg-[#1F1F1F] p-4 text-white sm:block sm:rotate-[3deg]"
               >
                 <div className="flex items-center justify-between gap-2 border-b border-[#393939] pb-2">
                   <div>
-                    <p className="text-[11px] font-bold tracking-tight text-white">Alex Rivera</p>
-                    <p className="text-[10px] text-[#BA7DF2]">Backend Engineer</p>
+                    <p className="text-xs font-bold tracking-tight text-white">Alex Rivera</p>
+                    <p className="text-[11px] text-[#BA7DF2]">Backend Engineer</p>
                   </div>
-                  <span className="tabular-nums rounded-full bg-[#37BB40]/20 px-2 py-0.5 text-[10px] font-bold text-[#37BB40]">
+                  <span className="tabular-nums rounded-full bg-[#37BB40]/20 px-2 py-0.5 text-[11px] font-bold text-[#37BB40]">
                     92 ATS
                   </span>
                 </div>
-                <div className="mt-2.5 space-y-1.5">
+                <div className="mt-3 space-y-1.5">
                   <div className="h-1.5 w-4/5 rounded-full bg-[#4D4B4B]" />
                   <div className="h-1.5 w-full rounded-full bg-[#393939]" />
                   <div className="h-1.5 w-3/4 rounded-full bg-[#393939]" />
                 </div>
                 <div className="mt-3 flex flex-wrap gap-1">
-                  <span className="rounded bg-[#2C2B2B] px-1.5 py-0.5 text-[9px] font-medium text-[#E4CFFD]">
+                  <span className="rounded bg-[#2C2B2B] px-1.5 py-0.5 text-[11px] font-medium text-[#E4CFFD]">
                     Node.js
                   </span>
-                  <span className="rounded bg-[#2C2B2B] px-1.5 py-0.5 text-[9px] font-medium text-[#E4CFFD]">
+                  <span className="rounded bg-[#2C2B2B] px-1.5 py-0.5 text-[11px] font-medium text-[#E4CFFD]">
                     PostgreSQL
                   </span>
-                  <span className="rounded bg-[#2C2B2B] px-1.5 py-0.5 text-[9px] font-medium text-[#BCEBC0]">
+                  <span className="rounded bg-[#2C2B2B] px-1.5 py-0.5 text-[11px] font-medium text-[#BCEBC0]">
                     Docker
                   </span>
                 </div>
@@ -345,7 +342,7 @@ export function LandingHero({
           </div>
 
           {/* Bottom Floating AI Engine Bar */}
-          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#404040] bg-[#1F1F1F]/90 px-4 py-3">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#393939] bg-[#1F1F1F] px-4 py-3">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#BA7DF2]/20 text-[#BA7DF2]">
                 <Sparkles size={16} />

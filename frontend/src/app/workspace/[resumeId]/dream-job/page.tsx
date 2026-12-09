@@ -247,7 +247,7 @@ export default function DreamJobPage() {
             <p className="mt-1 text-xs text-[#4D4B4B]">
               <strong>Nice to have:</strong> {gap.missingNiceToHave.join(", ") || "None identified"}
             </p>
-            <h4 className="mt-4 text-xs font-bold uppercase tracking-wide text-[#5B21B6]">Interactive upgrade checklist</h4>
+            <h4 className="mt-4 text-xs font-bold text-[#5B21B6]">Interactive upgrade checklist</h4>
             <ul className="mt-2 space-y-2">
               {gap.upgradeSteps.map((step) => (
                 <li key={step}>
@@ -292,7 +292,7 @@ export default function DreamJobPage() {
                 <p className="mt-3 text-xs leading-5 text-[#1F1F1F]">
                   <strong>Architecture:</strong> {project.architectureOverview}
                 </p>
-                <h4 className="mt-4 text-xs font-bold uppercase tracking-wide text-[#4D4B4B]">Milestones</h4>
+                <h4 className="mt-4 text-xs font-bold text-[#4D4B4B]">Milestones</h4>
                 <ol className="mt-2 space-y-1 text-xs text-[#4D4B4B]">
                   {project.dailyMilestones.map((milestone) => (
                     <li key={`${milestone.day}-${milestone.milestone}`}>
@@ -307,7 +307,7 @@ export default function DreamJobPage() {
                   {project.draftBullet}
                 </blockquote>
                 <button
-                  className="button mt-3 min-h-8 px-3 py-1 text-xs"
+                  className="button mt-3 min-h-9 px-3 py-1.5 text-xs"
                   onClick={() => {
                     void navigator.clipboard
                       .writeText(project.draftBullet)

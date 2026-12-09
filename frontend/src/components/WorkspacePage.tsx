@@ -57,7 +57,7 @@ export function WorkspacePage({
     <section className="page-shell">
       <div className="mb-6">
         <p className="eyebrow">Resume workspace</p>
-        <h1 className="page-title mt-1.5">{title}</h1>
+        <h1 className="page-title mt-1">{title}</h1>
         <p className="page-subtitle">{description}</p>
       </div>
       <div>{children}</div>

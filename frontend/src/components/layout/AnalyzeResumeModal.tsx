@@ -156,7 +156,7 @@ export function AnalyzeResumeModal({ open, onClose, onAnalyzed }: AnalyzeResumeM
       <section
         aria-labelledby="analyze-modal-title"
         aria-modal="true"
-        className="w-full max-w-[540px] rounded-2xl border border-[#E3E3E3] bg-white p-6 shadow-2xl"
+        className="w-full max-w-[540px] rounded-2xl border border-[#E3E3E3] bg-white p-6 shadow-xl"
         role="dialog"
       >
         <div className="flex items-start justify-between gap-4">
@@ -180,7 +180,7 @@ export function AnalyzeResumeModal({ open, onClose, onAnalyzed }: AnalyzeResumeM
         </div>
 
         {/* Option A: Existing Profile / Saved Resume */}
-        <div className="mt-4 rounded-xl border border-[#E4CFFD] bg-[#F5EEFE] p-3.5">
+        <div className="mt-4 rounded-xl border border-[#E4CFFD] bg-[#F5EEFE] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold text-[#5B21B6]">
               <UserCheck size={15} />
@@ -229,7 +229,7 @@ export function AnalyzeResumeModal({ open, onClose, onAnalyzed }: AnalyzeResumeM
         <div className="mt-4">
           <div className="mb-2 flex items-center justify-between">
             <span className="text-xs font-bold text-[#1F1F1F]">Option B · Upload New Resume</span>
-            <span className="text-[11px] font-medium text-[#4D4B4B]">Max {MAX_DOCUMENT_UPLOAD_LABEL}</span>
+            <span className="text-xs font-medium text-[#4D4B4B]">Max {MAX_DOCUMENT_UPLOAD_LABEL}</span>
           </div>
 
           <input
@@ -242,7 +242,7 @@ export function AnalyzeResumeModal({ open, onClose, onAnalyzed }: AnalyzeResumeM
           />
 
           <div
-            className={`upload-dropzone flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-5 py-7 text-center transition ${
+            className={`upload-dropzone flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-5 py-7 text-center transition-colors ${
               selectedFile
                 ? "border-[#37BB40] bg-[#EAF9EC]"
                 : dragOver
@@ -277,7 +277,7 @@ export function AnalyzeResumeModal({ open, onClose, onAnalyzed }: AnalyzeResumeM
                 <p className="mt-1 max-w-full truncate text-xs font-medium text-[#15803D]">
                   {selectedFile.name} · {formatBytes(selectedFile.size)}
                 </p>
-                <span className="mt-2 text-[11px] font-semibold text-[#4D4B4B] underline">
+                <span className="mt-2 text-xs font-semibold text-[#4D4B4B] underline">
                   Click or drop to replace file
                 </span>
               </>
@@ -298,14 +298,14 @@ export function AnalyzeResumeModal({ open, onClose, onAnalyzed }: AnalyzeResumeM
         </div>
 
         {/* What We'll Analyze */}
-        <div className="mt-4 rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-3.5">
+        <div className="mt-4 rounded-xl bg-[#F7F7F9] p-4">
           <p className="text-xs font-bold text-[#5B21B6]">What We&apos;ll Analyze</p>
-          <div className="mt-2.5 grid gap-3 sm:grid-cols-2">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div className="flex items-start gap-2">
               <FileCheck2 className="mt-0.5 shrink-0 text-[#7C3AED]" size={15} />
               <div>
                 <p className="text-xs font-semibold text-[#1F1F1F]">ATS Compatibility</p>
-                <p className="mt-0.5 text-[11px] leading-4 text-[#4D4B4B]">
+                <p className="mt-1 text-xs leading-4 text-[#4D4B4B]">
                   How cleanly your layout and sections parse across ATS engines.
                 </p>
               </div>
@@ -314,7 +314,7 @@ export function AnalyzeResumeModal({ open, onClose, onAnalyzed }: AnalyzeResumeM
               <Sparkles className="mt-0.5 shrink-0 text-[#37BB40]" size={15} />
               <div>
                 <p className="text-xs font-semibold text-[#1F1F1F]">Keyword Matching</p>
-                <p className="mt-0.5 text-[11px] leading-4 text-[#4D4B4B]">
+                <p className="mt-1 text-xs leading-4 text-[#4D4B4B]">
                   Canonical skills extracted vs. target role requirements.
                 </p>
               </div>

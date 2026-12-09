@@ -423,13 +423,13 @@ export default function ActiveHomeDashboardPage() {
                   </div>
                   <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#393939]">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#BA7DF2] to-[#37BB40]"
+                      className="h-full rounded-full bg-[#37BB40]"
                       style={{ width: `${completeness}%` }}
                     />
                   </div>
                 </div>
 
-                <div className="mt-3 flex items-center gap-1.5 text-[11px] font-semibold text-[#37BB40]">
+                <div className="mt-3 flex items-center gap-2 text-xs font-semibold text-[#37BB40]">
                   <ShieldCheck size={14} />
                   <span>{career.pinEnabled ? "SHA-256 PIN Active" : "Local Browser Storage"}</span>
                 </div>
@@ -452,10 +452,10 @@ export default function ActiveHomeDashboardPage() {
                 {checklistItems.filter((item) => item.done).length}/{checklistItems.length}
               </span>
             </div>
-            <ul className="mt-3.5 grid gap-2.5">
+            <ul className="mt-4 grid gap-2">
               {checklistItems.map((item) => (
                 <li
-                  className="flex items-center justify-between gap-2 rounded-lg border border-[#E3E3E3] bg-[#F7F7F9] px-3 py-2.5"
+                  className="flex items-center justify-between gap-2 rounded-lg bg-[#F7F7F9] px-3 py-2.5"
                   key={item.label}
                 >
                   <span className="text-xs font-semibold text-[#1F1F1F]">{item.label}</span>
@@ -476,7 +476,7 @@ export default function ActiveHomeDashboardPage() {
         {/* Center Column: Tabbed Resumes / ATS Reports / Creator Drafts + Score Breakdown */}
         <div className="grid gap-4 min-w-0">
           <section className="card p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E3E3E3] pb-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E3E3E3] pb-4">
               <div aria-label="Workspace items" className="inline-flex rounded-xl bg-[#F7F7F9] p-1 border border-[#E3E3E3]" role="tablist">
                 {(
                   [
@@ -487,7 +487,7 @@ export default function ActiveHomeDashboardPage() {
                 ).map((tab) => (
                   <button
                     aria-selected={activeTab === tab.id}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                       activeTab === tab.id
                         ? "bg-white text-[#1F1F1F] shadow-sm"
                         : "text-[#4D4B4B] hover:text-[#1F1F1F]"
@@ -519,7 +519,7 @@ export default function ActiveHomeDashboardPage() {
                     const meetsTarget = (scoreVal ?? 0) >= settings.targetAtsScore;
                     return (
                       <article
-                        className="flex flex-col gap-3 rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-3.5 transition hover:border-[#BA7DF2]"
+                        className="flex flex-col gap-3 rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-4 transition-colors hover:border-[#BA7DF2]"
                         key={item.id}
                       >
                         <div className="flex items-center justify-between gap-3 min-w-0">
@@ -539,12 +539,12 @@ export default function ActiveHomeDashboardPage() {
                           </span>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#E3E3E3] pt-2.5">
-                          <Link className="button min-h-8 px-3 py-1 text-xs" href={`/workspace/${item.id}/report`}>
+                        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#E3E3E3] pt-3">
+                          <Link className="button min-h-9 px-3 py-1.5 text-xs" href={`/workspace/${item.id}/report`}>
                             <BarChart3 size={13} />
                             View Report
                           </Link>
-                          <Link className="button button-primary min-h-8 px-3 py-1 text-xs" href={`/workspace/${item.id}`}>
+                          <Link className="button button-primary min-h-9 px-3 py-1.5 text-xs" href={`/workspace/${item.id}`}>
                             Open Analyzer
                           </Link>
                         </div>
@@ -576,7 +576,7 @@ export default function ActiveHomeDashboardPage() {
                 {savedReports.length > 0 ? (
                   savedReports.map((report) => (
                     <article
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-3.5"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-4"
                       key={report.id}
                     >
                       <div className="min-w-0 flex-1">
@@ -587,7 +587,7 @@ export default function ActiveHomeDashboardPage() {
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="pill pill-accent tabular-nums">Readiness {report.overallScore}/100</span>
-                        <Link className="button button-primary min-h-8 px-3 py-1 text-xs" href={`/workspace/${report.resumeId}/report`}>
+                        <Link className="button button-primary min-h-9 px-3 py-1.5 text-xs" href={`/workspace/${report.resumeId}/report`}>
                           View Report
                         </Link>
                       </div>
@@ -667,7 +667,7 @@ export default function ActiveHomeDashboardPage() {
                 <ScoreCardSkeleton />
               ) : (
                 <>
-                  <div className="mt-4 grid gap-3.5 sm:grid-cols-2">
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
                     {scoreBars.map(({ key, label }) => {
                       const score = categories.find((cat) => cat.key === key)?.score ?? 0;
                       return (
@@ -709,44 +709,42 @@ export default function ActiveHomeDashboardPage() {
           <section className="card p-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-[#1F1F1F]">Resume Preview</h2>
-              <span className="pill pill-green text-[11px]">Single-Column</span>
+              <span className="pill pill-green text-xs">Single-Column</span>
             </div>
 
-            <div className="mt-3 rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-3">
-              <div className="rounded-lg border border-[#E3E3E3] bg-white p-4 text-[#1F1F1F]">
-                <p className="text-xs font-bold uppercase tracking-wide">{previewName}</p>
-                <p className="mt-0.5 text-[11px] font-semibold text-[#7C3AED]">{previewHeadline}</p>
-                <div className="mt-2.5 border-t border-[#E3E3E3] pt-2">
-                  <p className="text-[10px] font-bold uppercase text-[#4D4B4B]">Summary</p>
-                  <p className="mt-1 line-clamp-3 text-[11px] leading-4 text-[#4D4B4B]">{previewSummary}</p>
-                </div>
-                {previewExp && (
-                  <div className="mt-2.5 border-t border-[#E3E3E3] pt-2">
-                    <p className="text-[10px] font-bold uppercase text-[#4D4B4B]">Experience</p>
-                    <p className="mt-1 truncate text-[11px] font-semibold text-[#1F1F1F]">
-                      {[previewExp.role, previewExp.org].filter(Boolean).join(" · ")}
-                    </p>
-                    {previewExp.bullets[0] && (
-                      <p className="mt-0.5 line-clamp-2 text-[10px] leading-4 text-[#4D4B4B]">• {previewExp.bullets[0]}</p>
-                    )}
-                  </div>
-                )}
-                {previewSkills.length > 0 && (
-                  <div className="mt-2.5 border-t border-[#E3E3E3] pt-2">
-                    <p className="text-[10px] font-bold uppercase text-[#4D4B4B]">Skills</p>
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {previewSkills.slice(0, 6).map((skill) => (
-                        <span className="rounded bg-[#F5EEFE] px-1.5 py-0.5 text-[10px] font-semibold text-[#5B21B6]" key={skill}>
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
+            <div className="mt-4 rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-4 text-[#1F1F1F]">
+              <p className="text-sm font-bold text-[#1F1F1F]">{previewName}</p>
+              <p className="mt-0.5 text-xs font-semibold text-[#7C3AED]">{previewHeadline}</p>
+              <div className="mt-3 border-t border-[#E3E3E3] pt-3">
+                <p className="text-xs font-bold text-[#4D4B4B]">Summary</p>
+                <p className="mt-1 line-clamp-3 text-xs leading-5 text-[#4D4B4B]">{previewSummary}</p>
               </div>
+              {previewExp && (
+                <div className="mt-3 border-t border-[#E3E3E3] pt-3">
+                  <p className="text-xs font-bold text-[#4D4B4B]">Experience</p>
+                  <p className="mt-1 truncate text-xs font-semibold text-[#1F1F1F]">
+                    {[previewExp.role, previewExp.org].filter(Boolean).join(" · ")}
+                  </p>
+                  {previewExp.bullets[0] && (
+                    <p className="mt-1 line-clamp-2 text-xs leading-4 text-[#4D4B4B]">• {previewExp.bullets[0]}</p>
+                  )}
+                </div>
+              )}
+              {previewSkills.length > 0 && (
+                <div className="mt-3 border-t border-[#E3E3E3] pt-3">
+                  <p className="text-xs font-bold text-[#4D4B4B]">Skills</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {previewSkills.slice(0, 6).map((skill) => (
+                      <span className="rounded bg-[#F5EEFE] px-2 py-0.5 text-[11px] font-semibold text-[#5B21B6]" key={skill}>
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="mt-4 grid grid-cols-2 gap-2">
               <button className="button text-xs" disabled={Boolean(busy)} onClick={() => void openWorkspace("/xray")} type="button">
                 <Eye size={14} />
                 Preview
@@ -768,15 +766,15 @@ export default function ActiveHomeDashboardPage() {
               <span className="eyebrow">Target Role Fit</span>
               <Target className="text-[#7C3AED]" size={16} />
             </div>
-            <h2 className="mt-1.5 text-base font-bold text-[#1F1F1F]">
+            <h2 className="mt-1 text-base font-bold text-[#1F1F1F]">
               {dreamJob?.targetRole || career.profile?.workingStatus.targetDreamRole || roles?.roles[0]?.roleTitle || "Choose a target role"}
             </h2>
-            <div className="mt-3 flex items-center justify-between rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-3">
+            <div className="mt-3 flex items-center justify-between rounded-xl bg-[#F7F7F9] p-3">
               <div>
                 <p className="tabular-nums text-2xl font-bold text-[#1F1F1F]">
                   {dreamJob ? `${dreamJob.hiringProbability}%` : "—"}
                 </p>
-                <p className="text-[11px] text-[#4D4B4B]">Shortlist Probability</p>
+                <p className="text-xs text-[#4D4B4B]">Shortlist Probability</p>
               </div>
               <span className={`pill ${dreamJob?.probabilityBand === "High" ? "pill-green" : "pill-amber"}`}>
                 {dreamJob?.probabilityBand || "Pending"}
@@ -785,7 +783,7 @@ export default function ActiveHomeDashboardPage() {
             {(dreamJob?.missingTrendingSkills ?? []).length > 0 && (
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {dreamJob?.missingTrendingSkills.slice(0, 4).map((skill) => (
-                  <span className="pill pill-amber text-[11px]" key={skill}>
+                  <span className="pill pill-amber text-xs" key={skill}>
                     + {skill}
                   </span>
                 ))}

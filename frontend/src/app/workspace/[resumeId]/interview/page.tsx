@@ -278,7 +278,7 @@ export default function InterviewPage() {
           {/* Left Question Rail */}
           <aside className="grid gap-4">
             <section className="card p-4">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#4D4B4B]">Interview Session</p>
+              <p className="eyebrow">Interview Session</p>
               <h2 className="mt-1 text-sm font-bold text-[#1F1F1F]">
                 6 Claims from {resume?.fileName || "your resume"}
               </h2>
@@ -286,7 +286,7 @@ export default function InterviewPage() {
                 <span>Answered</span>
                 <strong className="tabular-nums text-[#15803D]">{answeredCount} / {session.questions.length}</strong>
               </div>
-              <div className="progress-track mt-1.5">
+              <div className="progress-track mt-2">
                 <div
                   className="progress-fill progress-fill-success"
                   style={{ width: `${(answeredCount / session.questions.length) * 100}%` }}
@@ -297,8 +297,8 @@ export default function InterviewPage() {
             <section className="card p-3 grid gap-2">
               <div className="flex items-center justify-between px-1 pb-1">
                 <span className="text-xs font-bold text-[#1F1F1F]">Questions ({session.questions.length})</span>
-                <Link className="text-link text-[11px]" href={`/workspace/${resumeId}/dream-job#skills-roadmap`}>
-                  Roadmap <ArrowRight size={11} />
+                <Link className="text-link text-xs" href={`/workspace/${resumeId}/dream-job#skills-roadmap`}>
+                  Roadmap <ArrowRight size={12} />
                 </Link>
               </div>
               {session.questions.map((q, index) => {
@@ -307,7 +307,7 @@ export default function InterviewPage() {
                 const qEval = evaluation?.evaluations.find((ev) => ev.questionId === q.questionId);
                 return (
                   <button
-                    className={`w-full rounded-xl border p-3 text-left transition ${
+                    className={`w-full rounded-xl border p-3 text-left transition-colors ${
                       isSelected
                         ? "border-[#7C3AED] bg-[#F5EEFE]"
                         : "border-[#E3E3E3] bg-[#F7F7F9] hover:border-[#BA7DF2]"
@@ -321,7 +321,7 @@ export default function InterviewPage() {
                       <div className="flex items-center gap-1.5">
                         {qEval && (
                           <span
-                            className={`tabular-nums rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            className={`tabular-nums rounded-full px-2 py-0.5 text-[11px] font-bold ${
                               qEval.defensibility === "defensible"
                                 ? "bg-[#EAF9EC] text-[#15803D]"
                                 : "bg-[#FEF3C7] text-[#92400E]"
@@ -333,7 +333,7 @@ export default function InterviewPage() {
                         {isAnswered && <CheckCircle2 className="text-[#37BB40]" size={15} />}
                       </div>
                     </div>
-                    <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-[#4D4B4B]">{q.claim}</p>
+                    <p className="mt-1 line-clamp-2 text-xs leading-4 text-[#4D4B4B]">{q.claim}</p>
                   </button>
                 );
               })}
@@ -451,7 +451,7 @@ export default function InterviewPage() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span
-                      className={`inline-flex items-center gap-1.5 text-xs font-bold uppercase ${
+                      className={`inline-flex items-center gap-1.5 text-xs font-bold capitalize ${
                         activeEval.defensibility === "defensible"
                           ? "text-[#15803D]"
                           : activeEval.defensibility === "red_flag"
@@ -477,7 +477,7 @@ export default function InterviewPage() {
 
             {/* Session Settings Card */}
             <article className="card p-5">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#4D4B4B]">Question Settings</p>
+              <p className="eyebrow">Question Settings</p>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <label className="flex items-center justify-between rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] px-4 py-3 text-xs font-semibold text-[#1F1F1F]">
                   <span>Include Follow-Up Probes</span>

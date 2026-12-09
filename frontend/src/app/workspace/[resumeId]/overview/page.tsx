@@ -461,10 +461,10 @@ export default function OverviewPage() {
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-base font-bold text-[#1F1F1F]">ATS Analysis Score</h2>
-                  <span className="pill pill-accent text-[11px]">{activeRole || "General Fit"}</span>
+                  <span className="pill pill-accent text-xs">{activeRole || "General Fit"}</span>
                 </div>
 
-                <div className="mt-5 flex flex-col items-center justify-center rounded-2xl border border-[#E3E3E3] bg-[#F7F7F9] py-6 px-4">
+                <div className="mt-5 flex flex-col items-center justify-center rounded-2xl bg-[#F7F7F9] py-6 px-4">
                   <svg aria-label={`ATS score ${score} percent`} className="ats-donut" role="img" viewBox="0 0 140 140">
                     <circle className="ats-donut-track" cx="70" cy="70" r={donutRadius} />
                     <circle
@@ -483,7 +483,7 @@ export default function OverviewPage() {
                   </svg>
 
                   <p className="mt-4 text-center text-base font-bold text-[#1F1F1F] break-all">
-                    New CV: {resume.fileName}
+                    {resume.fileName}
                   </p>
                   <p className="mt-1 text-center text-xs text-[#4D4B4B]">
                     {proposedSkills.length !== resume.parsedProfile.skills.length || Object.keys(acceptedRewrites).length > 0
@@ -495,14 +495,14 @@ export default function OverviewPage() {
                 {/* Two Prominent Tile Buttons */}
                 <div className="mt-4 grid grid-cols-2 gap-3">
                   <Link
-                    className="flex flex-col items-center justify-center gap-2 rounded-xl border border-[#E4CFFD] bg-[#F5EEFE] px-3 py-4 text-center text-xs font-bold text-[#5B21B6] transition hover:bg-[#ebd8fd]"
+                    className="flex flex-col items-center justify-center gap-2 rounded-xl border border-[#E4CFFD] bg-[#F5EEFE] px-3 py-4 text-center text-xs font-bold text-[#5B21B6] transition-colors hover:bg-[#ebd8fd]"
                     href={`/workspace/${resumeId}/report`}
                   >
                     <Download size={18} />
                     <span>Download Report</span>
                   </Link>
                   <button
-                    className="flex flex-col items-center justify-center gap-2 rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] px-3 py-4 text-center text-xs font-bold text-[#1F1F1F] transition hover:border-[#BA7DF2] hover:bg-white"
+                    className="flex flex-col items-center justify-center gap-2 rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] px-3 py-4 text-center text-xs font-bold text-[#1F1F1F] transition-colors hover:border-[#BA7DF2] hover:bg-white"
                     onClick={() => triggerAnalyzeModal()}
                     type="button"
                   >
@@ -589,7 +589,7 @@ export default function OverviewPage() {
                       Inspect ATS X-Ray
                     </button>
                     <button
-                      className="button min-h-8 px-3 py-1 text-xs"
+                      className="button min-h-9 px-3 py-1.5 text-xs"
                       disabled={busy === "tool"}
                       onClick={() => void openToolDrawer("scan")}
                       type="button"
@@ -600,10 +600,10 @@ export default function OverviewPage() {
                   </div>
                 </div>
 
-                <div className="mt-3.5 grid gap-2">
+                <div className="mt-4 grid gap-2">
                   {passedChecks.map((check) => (
                     <div
-                      className="flex items-center gap-2.5 rounded-xl border border-[#BCEBC0] bg-[#EAF9EC] px-3.5 py-2.5 text-xs font-semibold text-[#15803D]"
+                      className="flex items-center gap-2.5 rounded-xl border border-[#BCEBC0] bg-[#EAF9EC] px-4 py-2.5 text-xs font-semibold text-[#15803D]"
                       key={check}
                     >
                       <CheckCircle2 className="shrink-0 text-[#37BB40]" size={16} />
@@ -612,7 +612,7 @@ export default function OverviewPage() {
                   ))}
                   {traps.map((trap, index) => (
                     <div
-                      className="flex items-start gap-2.5 rounded-xl border border-[#FDE68A] bg-[#FEF3C7] px-3.5 py-2.5 text-xs text-[#92400E]"
+                      className="flex items-start gap-2.5 rounded-xl border border-[#FDE68A] bg-[#FEF3C7] px-4 py-2.5 text-xs text-[#92400E]"
                       key={`${trap.type}-${trap.page}-${index}`}
                     >
                       <AlertTriangle className="mt-0.5 shrink-0 text-[#D97706]" size={16} />
@@ -644,7 +644,7 @@ export default function OverviewPage() {
                         );
                         return (
                           <button
-                            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
                               isOriginal
                                 ? "border border-[#E4CFFD] bg-[#F5EEFE] text-[#5B21B6]"
                                 : "border border-[#BCEBC0] bg-[#EAF9EC] text-[#15803D]"
@@ -676,7 +676,7 @@ export default function OverviewPage() {
                     {missingKeywords.length ? (
                       missingKeywords.slice(0, 12).map((skill) => (
                         <button
-                          className="inline-flex items-center gap-1 rounded-full border border-[#FDE68A] bg-[#FEF3C7] px-3 py-1 text-xs font-semibold text-[#92400E] transition hover:bg-[#fde68a]"
+                          className="inline-flex items-center gap-1 rounded-full border border-[#FDE68A] bg-[#FEF3C7] px-3 py-1 text-xs font-semibold text-[#92400E] transition-colors hover:bg-[#fde68a]"
                           key={skill}
                           onClick={() => toggleSkill(skill)}
                           title="Click to simulate adding this keyword"
@@ -708,7 +708,7 @@ export default function OverviewPage() {
             </div>
             <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {(simulation?.scoreBreakdown.categories ?? xray?.scoreBreakdown.categories ?? []).map((category) => (
-                <div className="rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-3.5" key={category.key}>
+                <div className="rounded-xl bg-[#F7F7F9] p-4" key={category.key}>
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="font-semibold text-[#4D4B4B]">{category.label}</span>
                     <strong className="tabular-nums text-[#1F1F1F]">{category.score}%</strong>
@@ -719,7 +719,7 @@ export default function OverviewPage() {
                       style={{ width: `${category.score}%` }}
                     />
                   </div>
-                  <p className="mt-1.5 text-[11px] text-[#4D4B4B]">Weight: {category.weight}%</p>
+                  <p className="mt-2 text-xs text-[#4D4B4B]">Weight: {category.weight}%</p>
                 </div>
               ))}
             </div>
@@ -746,11 +746,11 @@ export default function OverviewPage() {
                       <div className="flex gap-3 text-right">
                         <span className="tabular-nums text-sm font-bold text-[#7C3AED]">
                           {role.matchScore}%
-                          <small className="block text-[10px] font-medium text-[#4D4B4B]">match</small>
+                          <small className="block text-[11px] font-medium text-[#4D4B4B]">match</small>
                         </span>
                         <span className="tabular-nums text-sm font-bold text-[#15803D]">
                           {role.hiringProbability}%
-                          <small className="block text-[10px] font-medium text-[#4D4B4B]">shortlist</small>
+                          <small className="block text-[11px] font-medium text-[#4D4B4B]">shortlist</small>
                         </span>
                       </div>
                     </div>
@@ -761,7 +761,7 @@ export default function OverviewPage() {
                       Gaps: {role.missingSkills.slice(0, 5).join(", ") || "Core skills covered"}
                     </p>
                     <button
-                      className="button button-soft-accent mt-3 min-h-8 px-3 py-1 text-xs"
+                      className="button button-soft-accent mt-3 min-h-9 px-3 py-1.5 text-xs"
                       disabled={Boolean(busy)}
                       onClick={() => void runDreamJob(role.roleTitle)}
                       type="button"
@@ -851,7 +851,7 @@ export default function OverviewPage() {
                       <span className="ml-1 text-xs text-[#15803D]">shortlist</span>
                     </div>
                   </div>
-                  <div className="mt-2 flex justify-between text-[11px] font-semibold text-[#4D4B4B]">
+                  <div className="mt-2 flex justify-between text-xs font-semibold text-[#4D4B4B]">
                     <span>Current: {currentProbability}%</span>
                     <span>Simulated: {dreamProbability}%</span>
                   </div>
@@ -919,10 +919,10 @@ export default function OverviewPage() {
                   const accepted = acceptedRewrites[index] === candidateBullet;
                   const alreadyApplied = Boolean(acceptedRewrites[index]);
                   return (
-                    <article className="rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-4" key={`${rewrite.originalBullet}-${index}`}>
-                      <p className="text-[11px] font-bold uppercase tracking-wide text-[#4D4B4B]">Original</p>
+                    <article className="rounded-xl bg-[#F7F7F9] p-4" key={`${rewrite.originalBullet}-${index}`}>
+                      <p className="text-xs font-bold text-[#4D4B4B]">Original</p>
                       <p className="mt-1 text-xs leading-5 text-[#4D4B4B]">{rewrite.originalBullet}</p>
-                      <p className="mt-3 text-[11px] font-bold uppercase tracking-wide text-[#7C3AED]">Truth-locked rewrite</p>
+                      <p className="mt-3 text-xs font-bold text-[#7C3AED]">Truth-locked rewrite</p>
                       <p className="mt-1 text-sm leading-6 text-[#1F1F1F]">
                         {renderTruthLockedBullet(rewrite.rewrittenBullet, placeholderValues[index] ?? {}, (placeholder, value) =>
                           updatePlaceholder(index, placeholder, value),
@@ -932,7 +932,7 @@ export default function OverviewPage() {
                         <p className="mt-2 text-xs text-[#4D4B4B]">{rewrite.alignmentRationale}</p>
                       )}
                       <button
-                        className={`button mt-3 min-h-8 px-3 py-1 text-xs ${accepted ? "button-soft-accent" : ""}`}
+                        className={`button mt-3 min-h-9 px-3 py-1.5 text-xs ${accepted ? "button-soft-accent" : ""}`}
                         disabled={Boolean(busy)}
                         onClick={() => applyRewrite(index, rewrite.rewrittenBullet)}
                         type="button"

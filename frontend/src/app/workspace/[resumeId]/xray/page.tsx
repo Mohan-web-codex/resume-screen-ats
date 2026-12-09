@@ -39,7 +39,7 @@ export default function XrayPage() {
           <section className="card min-w-0 overflow-hidden">
             <div className="flex gap-1 border-b border-[#E3E3E3] bg-[#F7F7F9] p-2">
               <button
-                className={`rounded-lg px-4 py-2 text-xs font-bold transition ${
+                className={`rounded-lg px-4 py-2 text-xs font-bold transition-colors ${
                   tab === "text" ? "bg-[#F5EEFE] text-[#5B21B6]" : "text-[#4D4B4B]"
                 }`}
                 onClick={() => setTab("text")}
@@ -49,7 +49,7 @@ export default function XrayPage() {
               </button>
               {showDeveloperJson && (
                 <button
-                  className={`rounded-lg px-4 py-2 text-xs font-bold transition ${
+                  className={`rounded-lg px-4 py-2 text-xs font-bold transition-colors ${
                     tab === "profile" ? "bg-[#F5EEFE] text-[#5B21B6]" : "text-[#4D4B4B]"
                   }`}
                   onClick={() => setTab("profile")}
@@ -97,10 +97,10 @@ export default function XrayPage() {
                         <span>
                           {trap.type.replaceAll("_", " ")} · page {trap.page}
                         </span>
-                        <span className="uppercase">{trap.severity}</span>
+                        <span className="capitalize">{trap.severity}</span>
                       </div>
                       <p className="mt-1 text-xs text-[#92400E]">{trap.snippet || "No text snippet available."}</p>
-                      <p className="mt-2 text-[11px] leading-5 text-[#92400E]">{trap.fixAdvice}</p>
+                      <p className="mt-2 text-xs leading-5 text-[#92400E]">{trap.fixAdvice}</p>
                     </li>
                   ))}
                 </ul>

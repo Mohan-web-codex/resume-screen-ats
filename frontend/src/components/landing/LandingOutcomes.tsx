@@ -1,38 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, FileCheck2, FileUp, ShieldCheck, Star } from "lucide-react";
-import { KineticHeading, ScrollReveal, StaggerGroup, StaggerItem } from "./LandingMotion";
-
-const CANDIDATE_REVIEWS = [
-  {
-    initials: "AR",
-    name: "Ananya R.",
-    role: "Backend Engineer",
-    avatarClass: "bg-[#7C3AED] text-white",
-    quote:
-      "Parser X-Ray caught a hidden two-column table from my old template that was scrambling my skills section. Switching to single-column lifted my shortlist score immediately.",
-    tag: "ATS Parser X-Ray",
-  },
-  {
-    initials: "PK",
-    name: "Pranav K.",
-    role: "ML Engineer",
-    avatarClass: "bg-[#15803D] text-white",
-    quote:
-      "I loved that the bullet upgrader refused to invent fake percentages and put clear [add metric] slots instead. Everything stayed honest during my technical screens.",
-    tag: "Truth-Locked Rewriter",
-  },
-  {
-    initials: "DM",
-    name: "Daniel M.",
-    role: "Full-Stack Developer",
-    avatarClass: "bg-[#2C2B2B] text-white",
-    quote:
-      "Auto-filling the 5-step Career Profile from my existing DOCX took seconds, and the 6-question mock interview pressed directly on the trade-offs in my project bullets.",
-    tag: "Mock Interview Prep",
-  },
-];
+import { ArrowRight, FileCheck2, FileUp, ShieldCheck } from "lucide-react";
+import { KineticHeading, ScrollReveal } from "./LandingMotion";
 
 export function LandingOutcomesAndFooter({
   uploading,
@@ -43,104 +13,22 @@ export function LandingOutcomesAndFooter({
 }) {
   return (
     <>
-      {/* Band 7: Candidate Outcomes & Reviews */}
-      <section className="bg-[#F7F7F9] py-16 lg:py-24" id="reviews">
-        <div className="mx-auto w-[min(1240px,calc(100%-32px))] sm:w-[min(1240px,calc(100%-48px))]">
-          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-            <KineticHeading
-              as="h2"
-              className="max-w-lg text-[clamp(1.85rem,3.6vw,2.75rem)] font-bold leading-[1.12] tracking-[-0.03em]"
-              mode="inView"
-              segments={[
-                { text: "Real Candidates.", className: "text-[#1F1F1F]" },
-                { text: "Real ATS Clarity.", className: "text-[#6B6B6B]" },
-              ]}
-            />
-            <ScrollReveal className="max-w-sm">
-              <p className="text-sm leading-relaxed text-[#4D4B4B]">
-                Built for candidates who want transparent parser checks, verifiable bullet improvements, and calm interview prep with zero account friction.
-              </p>
-            </ScrollReveal>
-          </div>
-
-          <StaggerGroup className="mt-10 grid gap-5 md:grid-cols-3" itemCount={3}>
-            {CANDIDATE_REVIEWS.map((review) => (
-              <StaggerItem key={review.name}>
-                <article className="landing-card-hover flex h-full flex-col justify-between rounded-2xl border border-[#E3E3E3] bg-white p-6">
-                  <div>
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span
-                          aria-hidden="true"
-                          className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-xs font-bold ${review.avatarClass}`}
-                        >
-                          {review.initials}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-[#1F1F1F]">{review.name}</p>
-                          <p className="truncate text-xs text-[#4D4B4B]">{review.role}</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div aria-label="5 out of 5 stars" className="mt-4 flex items-center gap-1 text-[#D97706]">
-                      {Array.from({ length: 5 }).map((_, idx) => (
-                        <Star className="fill-current" key={idx} size={14} />
-                      ))}
-                    </div>
-
-                    <p className="mt-3.5 text-sm leading-relaxed text-[#1F1F1F]">
-                      “{review.quote}”
-                    </p>
-                  </div>
-
-                  <p className="mt-5 border-t border-[#E3E3E3] pt-3 text-xs font-semibold text-[#4D4B4B]">
-                    {review.tag}
-                  </p>
-                </article>
-              </StaggerItem>
-            ))}
-          </StaggerGroup>
-
-          {/* Bottom Summary Strip */}
-          <ScrollReveal>
-            <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-[#E3E3E3] pt-6">
-              <div className="flex items-center gap-4">
-                <span className="tabular-nums text-3xl font-bold tracking-tight text-[#1F1F1F] sm:text-4xl">
-                  4.9/5
-                </span>
-                <p className="max-w-[28ch] text-xs leading-snug text-[#4D4B4B] sm:text-sm">
-                  Candidate clarity score across ATS X-Ray, Role Matching, &amp; Interview Prep.
-                </p>
-              </div>
-              <Link
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#1F1F1F] px-6 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#393939]"
-                href="/profile"
-              >
-                Audit Your Resume Now
-                <ArrowRight size={15} />
-              </Link>
-            </div>
-          </ScrollReveal>
-        </div>
-      </section>
-
-      {/* Band 8 (Pre-Footer Atmospheric CTA) + Band 9 (Structured Footer) */}
-      <div className="landing-prefooter pt-16 pb-10 lg:pt-24 lg:pb-12">
-        {/* Band 8: Pre-Footer CTA */}
-        <section className="mx-auto w-[min(1240px,calc(100%-32px))] pb-14 text-center sm:w-[min(1240px,calc(100%-48px))] lg:pb-20">
+      {/* Band 7 (Pre-Footer Atmospheric CTA) + Band 8 (Structured Footer) */}
+      <div className="landing-prefooter pt-16 pb-10 lg:pt-20 lg:pb-12">
+        {/* Pre-Footer CTA */}
+        <section className="mx-auto w-[min(1240px,calc(100%-32px))] pb-12 text-center sm:w-[min(1240px,calc(100%-48px))] lg:pb-16">
           <div className="mx-auto max-w-2xl">
             <KineticHeading
               as="h2"
               className="text-[clamp(1.9rem,4vw,3rem)] font-bold leading-[1.1] tracking-[-0.03em] text-[#1F1F1F]"
               mode="inView"
-              text="Audit your resume and prepare for interviews effortlessly"
+              text="Audit your resume and prepare for interviews locally"
             />
             <ScrollReveal delay={0.08}>
               <p className="mt-4 text-sm font-medium text-[#4D4B4B]">
                 Zero accounts required · Browser-local privacy · Optional PIN lock
               </p>
-              <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
                 <Link
                   className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1F1F1F] px-7 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#2C2B2B] sm:w-auto"
                   href="/profile"
@@ -162,8 +50,8 @@ export function LandingOutcomesAndFooter({
           </div>
         </section>
 
-        {/* Band 9: Clean Structured Footer */}
-        <footer className="mx-auto w-[min(1240px,calc(100%-32px))] rounded-[28px] border border-white/80 bg-white/88 px-6 py-9 shadow-sm backdrop-blur-sm sm:w-[min(1240px,calc(100%-48px))] sm:px-10 sm:py-11">
+        {/* Clean Structured Footer */}
+        <footer className="mx-auto w-[min(1240px,calc(100%-32px))] rounded-[28px] border border-[#E4CFFD] bg-white px-6 py-8 shadow-sm sm:w-[min(1240px,calc(100%-48px))] sm:px-10 sm:py-10">
           <div className="grid gap-10 lg:grid-cols-12">
             <div className="lg:col-span-5">
               <Link
@@ -213,9 +101,6 @@ export function LandingOutcomesAndFooter({
                 <a className="text-xs font-medium text-[#4D4B4B] transition-colors hover:text-[#7C3AED]" href="#rewriter-spotlight">
                   Truth-Locked Rewrites
                 </a>
-                <a className="text-xs font-medium text-[#4D4B4B] transition-colors hover:text-[#7C3AED]" href="#reviews">
-                  Candidate Reviews
-                </a>
               </div>
 
               <div className="grid content-start gap-2.5">
@@ -233,7 +118,7 @@ export function LandingOutcomesAndFooter({
             </div>
           </div>
 
-          <div className="mt-9 flex flex-wrap items-center justify-between gap-3 border-t border-[#E3E3E3] pt-5 text-xs text-[#4D4B4B]">
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#E3E3E3] pt-5 text-xs text-[#4D4B4B]">
             <p>© 2026 ResumeScreen · Browser-local career intelligence.</p>
             <p>Zero account walls · Optional SHA-256 PIN lock</p>
           </div>

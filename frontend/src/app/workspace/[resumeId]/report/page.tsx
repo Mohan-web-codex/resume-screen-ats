@@ -477,30 +477,30 @@ export default function ResumeIntelligenceReportPage() {
             <article className="card p-6 flex flex-col justify-between">
               <h2 className="text-base font-bold text-[#1F1F1F]">At a glance</h2>
               <div className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
-                <div className="rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-4">
+                <div className="rounded-xl bg-[#F7F7F9] p-4">
                   <span className="grid h-9 w-9 place-items-center rounded-lg bg-[#F5EEFE] text-[#7C3AED]">
                     <ShieldCheck size={18} />
                   </span>
                   <p className="mt-3 tabular-nums text-xl font-bold text-[#1F1F1F]">{atsScore}%</p>
-                  <p className="mt-0.5 text-[11px] font-medium text-[#4D4B4B]">ATS Parsability</p>
+                  <p className="mt-1 text-xs font-medium text-[#4D4B4B]">ATS Parsability</p>
                 </div>
 
-                <div className="rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-4">
+                <div className="rounded-xl bg-[#F7F7F9] p-4">
                   <span className="grid h-9 w-9 place-items-center rounded-lg bg-[#EAF9EC] text-[#15803D]">
                     <CheckCircle2 size={18} />
                   </span>
                   <p className="mt-3 tabular-nums text-xl font-bold text-[#1F1F1F]">
                     {matchedSkillsCount} / {totalTrackedSkills}
                   </p>
-                  <p className="mt-0.5 text-[11px] font-medium text-[#4D4B4B]">Canonical Skills Matched</p>
+                  <p className="mt-1 text-xs font-medium text-[#4D4B4B]">Canonical Skills Matched</p>
                 </div>
 
-                <div className="rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-4">
+                <div className="rounded-xl bg-[#F7F7F9] p-4">
                   <span className="grid h-9 w-9 place-items-center rounded-lg bg-[#F5EEFE] text-[#7C3AED]">
                     <Clock size={18} />
                   </span>
                   <p className="mt-3 tabular-nums text-xl font-bold text-[#1F1F1F]">{estimatedTimeLabel}</p>
-                  <p className="mt-0.5 text-[11px] font-medium text-[#4D4B4B]">Est. Time to Dream Role</p>
+                  <p className="mt-1 text-xs font-medium text-[#4D4B4B]">Est. Time to Dream Role</p>
                 </div>
               </div>
             </article>
@@ -589,7 +589,7 @@ export default function ResumeIntelligenceReportPage() {
                       <p className="tabular-nums text-lg font-bold text-[#1F1F1F]">
                         {role.matchScore}% <span className="text-xs font-medium text-[#4D4B4B]">match</span>
                       </p>
-                      <p className="mt-0.5 text-[11px] text-[#4D4B4B]">
+                      <p className="mt-1 text-xs text-[#4D4B4B]">
                         {role.matchingSkills.length} of {role.matchingSkills.length + role.missingSkills.length} skills matched
                       </p>
                     </div>
@@ -613,16 +613,16 @@ export default function ResumeIntelligenceReportPage() {
                 <div className="flex flex-col items-center text-center">
                   <BestMatchArcGauge percent={matchScore} roleTitle={targetRole} />
                   <p className="mt-1 text-xs font-bold text-[#1F1F1F]">{targetRole}</p>
-                  <div className="mt-3 w-full rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-3 text-left text-[11px] leading-4 text-[#4D4B4B]">
+                  <div className="mt-3 w-full rounded-xl bg-[#F7F7F9] p-3 text-left text-xs leading-5 text-[#4D4B4B]">
                     <p>{topRole?.rationale || `Strong alignment with ${matchedSkillsCount} benchmarked skills.`}</p>
-                    <Link className="text-link mt-1.5 text-[11px]" href={`/workspace/${resumeId}/dream-job`}>
+                    <Link className="text-link mt-2 text-xs" href={`/workspace/${resumeId}/dream-job`}>
                       Why this role? <ArrowRight size={12} />
                     </Link>
                   </div>
                 </div>
 
                 <div className="grid gap-3">
-                  <div className="flex items-center gap-3 rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-3.5">
+                  <div className="flex items-center gap-3 rounded-xl bg-[#F7F7F9] p-4">
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#F5EEFE] text-[#7C3AED]">
                       <Target size={17} />
                     </span>
@@ -630,11 +630,11 @@ export default function ResumeIntelligenceReportPage() {
                       <p className="tabular-nums text-sm font-bold text-[#1F1F1F]">
                         {coreMet} / {coreTotal} core skills
                       </p>
-                      <p className="text-[11px] text-[#4D4B4B]">Core Skills Met</p>
+                      <p className="text-xs text-[#4D4B4B]">Core Skills Met</p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-3.5">
+                  <div className="flex items-center gap-3 rounded-xl bg-[#F7F7F9] p-4">
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#FEF3C7] text-[#92400E]">
                       <Layers size={17} />
                     </span>
@@ -642,11 +642,11 @@ export default function ResumeIntelligenceReportPage() {
                       <p className="tabular-nums text-sm font-bold text-[#1F1F1F]">
                         {trendingGapCount} {trendingGapCount === 1 ? "skill" : "skills"} to add
                       </p>
-                      <p className="text-[11px] text-[#4D4B4B]">Trending Skills Gap</p>
+                      <p className="text-xs text-[#4D4B4B]">Trending Skills Gap</p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-3.5">
+                  <div className="flex items-center gap-3 rounded-xl bg-[#F7F7F9] p-4">
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#EAF9EC] text-[#15803D]">
                       <FileCheck2 size={17} />
                     </span>
@@ -656,7 +656,7 @@ export default function ResumeIntelligenceReportPage() {
                           ? "Clean (0 traps)"
                           : `${xray?.parserTraps.length} traps detected`}
                       </p>
-                      <p className="text-[11px] text-[#4D4B4B]">Parser Health</p>
+                      <p className="text-xs text-[#4D4B4B]">Parser Health</p>
                     </div>
                   </div>
                 </div>
@@ -686,20 +686,20 @@ export default function ResumeIntelligenceReportPage() {
                 {projects.length > 0 ? (
                   projects.slice(0, 3).map((project, index) => (
                     <article
-                      className="rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-4 flex flex-col justify-between"
+                      className="rounded-xl bg-[#F7F7F9] p-4 flex flex-col justify-between"
                       key={project.id}
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="grid h-8 w-8 place-items-center rounded-lg bg-white border border-[#E3E3E3] text-[#7C3AED]">
+                          <span className="grid h-8 w-8 place-items-center rounded-lg bg-white text-[#7C3AED]">
                             <Sparkles size={15} />
                           </span>
-                          <span className={`pill ${index === 0 ? "pill-green" : "pill-accent"} text-[10px] px-2 py-0.5`}>
+                          <span className={`pill ${index === 0 ? "pill-green" : "pill-accent"} text-[11px] px-2 py-0.5`}>
                             {index === 0 ? "High Impact" : "Medium Impact"}
                           </span>
                         </div>
                         <h3 className="mt-3 text-xs font-bold leading-4 text-[#1F1F1F]">{project.title}</h3>
-                        <p className="mt-1.5 text-[11px] text-[#4D4B4B]">
+                        <p className="mt-2 text-xs text-[#4D4B4B]">
                           {project.durationDays} days · {project.skills.slice(0, 2).join(", ")}
                         </p>
                       </div>
@@ -714,11 +714,11 @@ export default function ResumeIntelligenceReportPage() {
                 ) : (
                   (dreamJob?.upgradeSteps ?? []).slice(0, 3).map((step, index) => (
                     <article
-                      className="rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-4 flex flex-col justify-between"
+                      className="rounded-xl bg-[#F7F7F9] p-4 flex flex-col justify-between"
                       key={step}
                     >
                       <div>
-                        <span className={`pill ${index === 0 ? "pill-green" : "pill-accent"} text-[10px]`}>
+                        <span className={`pill ${index === 0 ? "pill-green" : "pill-accent"} text-[11px]`}>
                           {index === 0 ? "High Impact" : "Medium Impact"}
                         </span>
                         <p className="mt-3 text-xs font-semibold leading-5 text-[#1F1F1F]">{step}</p>

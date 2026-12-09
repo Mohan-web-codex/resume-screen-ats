@@ -83,11 +83,11 @@ export default function RewriterPage() {
             <article className="card p-5" key={`${item.originalBullet}-${index}`}>
               <div className="grid gap-5 md:grid-cols-2">
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-[#4D4B4B]">Original</p>
+                  <p className="text-xs font-bold text-[#4D4B4B]">Original</p>
                   <p className="mt-2 text-xs leading-6 text-[#4D4B4B]">{item.originalBullet}</p>
                 </div>
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-[#7C3AED]">Truth-locked rewrite</p>
+                  <p className="text-xs font-bold text-[#7C3AED]">Truth-locked rewrite</p>
                   <div className="mt-2">
                     <HighlightedRewrite text={item.rewrittenBullet} />
                   </div>

@@ -116,13 +116,13 @@ export function LandingCapabilities({
           />
 
           <ScrollReveal delay={0.06}>
-            <p className="mx-auto mt-3.5 max-w-[54ch] text-sm leading-relaxed text-[#4D4B4B] sm:text-base">
+            <p className="mx-auto mt-4 max-w-[54ch] text-sm leading-relaxed text-[#4D4B4B] sm:text-base">
               Set your target role or drop an existing resume to inspect parser fidelity, close skill gaps, and build an ATS-ready profile.
             </p>
 
             {/* Interactive Pill Launcher Bar */}
             <form
-              className="mx-auto mt-7 flex max-w-[600px] items-center gap-2 rounded-full border border-[#D2D2D2] bg-white p-1.5 pl-4 shadow-sm transition-colors duration-150 focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-[#7C3AED]/15"
+              className="mx-auto mt-8 flex max-w-[600px] items-center gap-2 rounded-full border border-[#D2D2D2] bg-white p-2 pl-4 transition-colors duration-150 focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-[#7C3AED]/15"
               onSubmit={handleLauncherSubmit}
             >
               <Sparkles aria-hidden="true" className="shrink-0 text-[#7C3AED]" size={17} />
@@ -130,13 +130,13 @@ export function LandingCapabilities({
                 aria-label="Enter your target dream role"
                 className="min-h-10 min-w-0 flex-1 bg-transparent text-base text-[#1F1F1F] placeholder:text-[#6B6B6B] focus:outline-none sm:text-sm"
                 onChange={(event) => setRoleDraft(event.target.value)}
-                placeholder="Target dream role (e.g., Backend Engineer)..."
+                placeholder="Target dream role (e.g., Backend Engineer)"
                 type="text"
                 value={roleDraft}
               />
               <button
                 aria-label="Upload existing resume file"
-                className="hidden min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-[#E3E3E3] bg-[#F7F7F9] px-3.5 py-1.5 text-xs font-semibold text-[#1F1F1F] transition-colors duration-150 hover:border-[#BA7DF2] hover:bg-[#F5EEFE] sm:inline-flex"
+                className="hidden min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-[#E3E3E3] bg-[#F7F7F9] px-4 py-1.5 text-xs font-semibold text-[#1F1F1F] transition-colors duration-150 hover:border-[#BA7DF2] hover:bg-[#F5EEFE] sm:inline-flex"
                 onClick={onTriggerUpload}
                 type="button"
               >
@@ -168,7 +168,7 @@ export function LandingCapabilities({
                 </span>
                 <div className="mt-5">
                   <h3 className="text-base font-bold leading-snug text-[#1F1F1F]">{item.title}</h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#4D4B4B] sm:text-sm">
+                  <p className="mt-2 text-xs leading-relaxed text-[#4D4B4B] sm:text-sm">
                     {item.description}
                   </p>
                 </div>

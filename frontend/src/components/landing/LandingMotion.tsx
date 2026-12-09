@@ -20,32 +20,6 @@ export function LandingMotionRoot({ children }: { children: ReactNode }) {
   return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
 }
 
-export function HeroEyebrowPill({
-  label,
-  className = "",
-}: {
-  label: string;
-  className?: string;
-}) {
-  const reduced = useReducedMotion();
-
-  return (
-    <motion.div
-      animate={{ opacity: 1, y: 0 }}
-      className={`landing-shimmer-pill inline-flex w-fit items-center gap-2 rounded-full border border-[#393939] bg-[#2C2B2B]/90 px-3.5 py-1.5 text-xs font-semibold text-[#E4CFFD] ${className}`}
-      initial={reduced ? false : { opacity: 0.92, y: 4 }}
-      transition={{ duration: 0.28, ease: CRISP_EASE }}
-    >
-      {!reduced && <span aria-hidden="true" className="landing-shimmer-sweep" />}
-      <span
-        aria-hidden="true"
-        className="relative inline-flex h-2 w-2 shrink-0 rounded-full bg-[#37BB40]"
-      />
-      <span className="relative z-[1] tracking-tight">{label}</span>
-    </motion.div>
-  );
-}
-
 const motionHeadingMap = {
   h1: motion.h1,
   h2: motion.h2,

@@ -35,7 +35,7 @@ export function LandingWorkflowSplits() {
               </div>
 
               {/* Compact Progress Preview Card */}
-              <div className="mt-8 flex items-center justify-between gap-4 rounded-2xl border border-[#E3E3E3] bg-white p-4 shadow-sm sm:p-5">
+              <div className="mt-8 flex items-center justify-between gap-4 rounded-2xl border border-[#E3E3E3] bg-white p-4 sm:p-5">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold text-[#1F1F1F]">Career Profile</p>
                   <p className="mt-0.5 text-xs text-[#4D4B4B]">Guided 5-Step Sync</p>
@@ -66,14 +66,14 @@ export function LandingWorkflowSplits() {
           </ScrollReveal>
 
           <ScrollReveal className="flex" delay={0.08}>
-            <div className="flex w-full items-end justify-center overflow-hidden rounded-[28px] border border-[#E4CFFD] bg-gradient-to-br from-[#E4CFFD] via-[#CFA2FA] to-[#F5EEFE] px-6 pt-8 pb-0 sm:px-10 sm:pt-10">
-              <div className="w-full max-w-[360px] rounded-t-[28px] border-[6px] border-b-0 border-[#1F1F1F] bg-white p-5 shadow-2xl">
+            <div className="flex w-full items-end justify-center overflow-hidden rounded-[28px] border border-[#E4CFFD] bg-[#F5EEFE] px-6 pt-8 pb-0 sm:px-10 sm:pt-10">
+              <div className="w-full max-w-[360px] rounded-t-[28px] border-[6px] border-b-0 border-[#1F1F1F] bg-white p-5">
                 <div className="flex items-center justify-between border-b border-[#E3E3E3] pb-3">
                   <div className="flex items-center gap-2 text-xs font-bold text-[#1F1F1F]">
                     <ArrowLeft size={14} />
                     <span>Career Profile</span>
                   </div>
-                  <span className="rounded-full border border-[#E4CFFD] bg-[#F5EEFE] px-2.5 py-0.5 text-[11px] font-semibold text-[#5B21B6]">
+                  <span className="shrink-0 whitespace-nowrap rounded-full border border-[#E4CFFD] bg-[#F5EEFE] px-2.5 py-0.5 text-[11px] font-semibold text-[#5B21B6]">
                     5 Steps
                   </span>
                 </div>
@@ -83,7 +83,7 @@ export function LandingWorkflowSplits() {
                     <li className="flex items-center justify-between gap-3 py-3" key={step.label}>
                       <div className="min-w-0">
                         <p className="truncate text-xs font-bold text-[#1F1F1F]">{step.label}</p>
-                        <p className="truncate text-[11px] text-[#4D4B4B]">{step.detail}</p>
+                        <p className="truncate text-xs text-[#4D4B4B]">{step.detail}</p>
                       </div>
                       {step.done ? (
                         <CheckCircle2 className="shrink-0 text-[#7C3AED]" size={17} />
@@ -101,32 +101,32 @@ export function LandingWorkflowSplits() {
         {/* Band 6: Alternating Feature Split B (Flipped — Lavender App Frame Left / Text Right) */}
         <div className="grid items-stretch gap-6 lg:grid-cols-2" id="rewriter-spotlight">
           <ScrollReveal className="order-2 flex lg:order-1">
-            <div className="flex w-full items-end justify-center overflow-hidden rounded-[28px] border border-[#E4CFFD] bg-gradient-to-br from-[#CFA2FA] via-[#E4CFFD] to-[#F5EEFE] px-6 pt-8 pb-0 sm:px-10 sm:pt-10">
-              <div className="w-full max-w-[360px] rounded-t-[28px] border-[6px] border-b-0 border-[#1F1F1F] bg-white p-5 shadow-2xl">
+            <div className="flex w-full items-end justify-center overflow-hidden rounded-[28px] border border-[#E4CFFD] bg-[#F5EEFE] px-6 pt-8 pb-0 sm:px-10 sm:pt-10">
+              <div className="w-full max-w-[360px] rounded-t-[28px] border-[6px] border-b-0 border-[#1F1F1F] bg-white p-5">
                 <div className="flex items-center justify-between gap-2 border-b border-[#E3E3E3] pb-3">
                   <span className="text-xs font-bold text-[#1F1F1F]">Truth-Locked Upgrader</span>
-                  <span className="tabular-nums rounded-full border border-[#BCEBC0] bg-[#EAF9EC] px-2.5 py-0.5 text-[11px] font-bold text-[#15803D]">
+                  <span className="tabular-nums shrink-0 whitespace-nowrap rounded-full border border-[#BCEBC0] bg-[#EAF9EC] px-2.5 py-0.5 text-[11px] font-bold text-[#15803D]">
                     +12% ATS Lift
                   </span>
                 </div>
 
                 <div className="mt-4 space-y-3">
-                  <div className="rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-3">
-                    <p className="text-[11px] font-semibold text-[#4D4B4B]">Original Bullet</p>
+                  <div className="rounded-xl bg-[#F7F7F9] p-3">
+                    <p className="text-xs font-semibold text-[#4D4B4B]">Original Bullet</p>
                     <p className="mt-1 text-xs leading-relaxed text-[#4D4B4B]">
                       Worked on backend APIs and improved database queries for core services.
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-[#E4CFFD] bg-[#F5EEFE]/60 p-3">
+                  <div className="rounded-xl border border-[#E4CFFD] bg-[#F5EEFE] p-3">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="inline-flex items-center gap-1 text-[11px] font-bold text-[#5B21B6]">
+                      <p className="inline-flex items-center gap-1 text-xs font-bold text-[#5B21B6]">
                         <Sparkles size={12} />
                         Upgraded Bullet
                       </p>
-                      <span className="text-[10px] font-semibold text-[#15803D]">Zero Hallucination</span>
+                      <span className="text-[11px] font-semibold text-[#15803D]">Zero Hallucination</span>
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#1F1F1F]">
+                    <p className="mt-2 text-xs leading-relaxed text-[#1F1F1F]">
                       Architected Node.js endpoints and indexed PostgreSQL queries, cutting latency by{" "}
                       <span className="inline-flex items-center rounded border border-[#FDE68A] bg-[#FEF3C7] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#92400E]">
                         [add metric]
@@ -135,7 +135,7 @@ export function LandingWorkflowSplits() {
                     </p>
                   </div>
 
-                  <div className="flex items-center justify-between rounded-xl border border-[#E3E3E3] bg-white px-3 py-2.5 text-[11px]">
+                  <div className="flex items-center justify-between border-t border-[#E3E3E3] pt-3 text-xs">
                     <span className="font-semibold text-[#1F1F1F]">Career Intelligence Report</span>
                     <span className="tabular-nums font-bold text-[#7C3AED]">PDF Snapshot</span>
                   </div>
@@ -168,7 +168,7 @@ export function LandingWorkflowSplits() {
                       <WandSparkles size={18} />
                     </span>
                     <h3 className="mt-4 text-base font-bold text-[#1F1F1F]">Truth-Locked Rewrites</h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#4D4B4B]">
+                    <p className="mt-2 text-xs leading-relaxed text-[#4D4B4B]">
                       Explicit metric slots protect interview credibility while strengthening impact verbs.
                     </p>
                   </div>
@@ -180,7 +180,7 @@ export function LandingWorkflowSplits() {
                       <FileCheck2 size={18} />
                     </span>
                     <h3 className="mt-4 text-base font-bold text-[#1F1F1F]">ATS-Clean Exports</h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#4D4B4B]">
+                    <p className="mt-2 text-xs leading-relaxed text-[#4D4B4B]">
                       Download clean single-column PDF and DOCX files verified against parser traps.
                     </p>
                   </div>

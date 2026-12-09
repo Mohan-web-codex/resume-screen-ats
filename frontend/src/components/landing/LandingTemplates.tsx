@@ -97,16 +97,16 @@ export function LandingTemplates() {
                 </div>
 
                 {/* Coded Mini-Resume Wireframe Preview */}
-                <div className="mt-5 rounded-xl bg-white p-4 text-[#1F1F1F] shadow-md">
+                <div className="mt-5 rounded-xl border border-[#1F1F1F]/10 bg-white p-4 text-[#1F1F1F]">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-bold uppercase tracking-wide text-[#1F1F1F]">
+                      <p className="truncate text-xs font-bold tracking-tight text-[#1F1F1F]">
                         {card.candidate}
                       </p>
                       <p className="truncate text-[11px] font-medium text-[#4D4B4B]">{card.role}</p>
                     </div>
                     <span
-                      className={`tabular-nums shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${card.tagClass}`}
+                      className={`tabular-nums shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${card.tagClass}`}
                     >
                       {card.tagText}
                     </span>
@@ -120,9 +120,9 @@ export function LandingTemplates() {
                     <div className="h-1.5 w-4/5 rounded bg-[#F2F2F5]" />
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between border-t border-[#E3E3E3] pt-2.5 text-[10px] font-semibold text-[#15803D]">
+                  <div className="mt-3 flex items-center justify-between border-t border-[#E3E3E3] pt-2.5 text-[11px] font-semibold text-[#15803D]">
                     <span className="inline-flex items-center gap-1">
-                      <CheckCircle2 size={11} />
+                      <CheckCircle2 size={12} />
                       Clean Extractable Text
                     </span>
                     <span className="tabular-nums text-[#4D4B4B]">1 Page</span>

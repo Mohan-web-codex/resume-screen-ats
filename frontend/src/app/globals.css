@@ -173,10 +173,8 @@
 
 .eyebrow {
   color: var(--accent-interactive);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .card {
@@ -454,7 +452,7 @@
   height: 34px;
   flex: 0 0 34px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #ba7df2 0%, #7c3aed 100%);
+  background: var(--accent-interactive);
   color: #ffffff;
 }
 
@@ -495,11 +493,9 @@
 }
 
 .sidebar-section-label {
-  padding: 10px 10px 4px;
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  padding: 12px 10px 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
   color: var(--light-400);
 }
 
@@ -526,11 +522,10 @@
 }
 
 .sidebar-link.active {
-  background: linear-gradient(135deg, rgb(186 125 242 / 20%) 0%, rgb(124 58 237 / 32%) 100%);
-  border-color: rgb(186 125 242 / 42%);
+  background: var(--dark-800);
+  border-color: var(--dark-600);
   color: #ffffff;
   font-weight: 600;
-  box-shadow: 0 4px 14px -6px rgb(186 125 242 / 45%);
 }
 
 .sidebar-link.active svg {
@@ -587,7 +582,7 @@
 .sidebar-privacy-bar > div {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--accent) 0%, var(--success) 100%);
+  background: var(--success);
 }
 
 .sidebar-privacy-link {
@@ -627,8 +622,7 @@
   gap: 12px;
   padding-inline: 20px;
   border-bottom: 1px solid var(--border);
-  background: rgb(255 255 255 / 92%);
-  backdrop-filter: blur(8px);
+  background: #ffffff;
 }
 
 .app-topbar-left {
@@ -867,46 +861,20 @@
   color: inherit;
 }
 
-/* Landing Page (9-Band Dark Atmospheric + Lavender/Green Editorial Architecture) */
+/* Landing Page Dark Atmospheric + Lavender/Green Editorial Architecture */
 .landing-hero {
   position: relative;
   overflow: hidden;
   background-color: #1f1f1f;
   background-image:
-    radial-gradient(ellipse 68% 54% at 62% -4%, rgb(186 125 242 / 28%), transparent 70%),
-    radial-gradient(ellipse 56% 42% at 22% 84%, rgb(55 187 64 / 10%), transparent 72%),
-    linear-gradient(180deg, #1f1f1f 0%, #242129 66%, #1c1f1c 100%);
+    radial-gradient(ellipse 68% 52% at 62% -4%, rgb(186 125 242 / 22%), transparent 70%),
+    linear-gradient(180deg, #1f1f1f 0%, #242129 66%, #1f1f1f 100%);
   color: #ffffff;
 }
 
 .landing-hero.drag-over {
   outline: 2px solid var(--accent);
   outline-offset: -4px;
-}
-
-.landing-shimmer-pill {
-  position: relative;
-  overflow: hidden;
-}
-
-.landing-shimmer-sweep {
-  position: absolute;
-  inset: 0;
-  width: 55%;
-  background: linear-gradient(90deg, transparent 0%, rgb(186 125 242 / 22%) 50%, transparent 100%);
-  transform: translateX(-140%);
-  animation: landing-pill-sweep 4.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-  pointer-events: none;
-}
-
-@keyframes landing-pill-sweep {
-  0% {
-    transform: translateX(-140%);
-  }
-  42%,
-  100% {
-    transform: translateX(260%);
-  }
 }
 
 .landing-card-hover {
@@ -924,13 +892,12 @@
   overflow: hidden;
   background-color: #1f1f1f;
   background-image:
-    radial-gradient(ellipse 52% 58% at 14% 18%, rgb(186 125 242 / 18%), transparent 68%),
-    radial-gradient(ellipse 46% 52% at 88% 82%, rgb(55 187 64 / 10%), transparent 70%),
+    radial-gradient(ellipse 52% 58% at 14% 18%, rgb(186 125 242 / 14%), transparent 68%),
     linear-gradient(180deg, #1f1f1f 0%, #222026 100%);
 }
 
 .landing-prefooter {
-  background: linear-gradient(180deg, #f7f7f9 0%, #f5eefe 28%, #e4cffd 74%, #d3abfa 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #f5eefe 32%, #e4cffd 76%, #d3abfa 100%);
 }
 
 /* Profile Onboarding Wizard */
@@ -1361,10 +1328,8 @@
 .review-group h3 {
   margin: 0 0 4px;
   color: var(--muted);
-  font-size: 0.71rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .review-group p {
@@ -1778,13 +1743,13 @@
   }
 
   .profile-step {
-    min-height: 54px;
+    min-height: 56px;
     flex-direction: column;
     justify-content: center;
     gap: 4px;
-    padding: 6px 3px;
+    padding: 8px 4px;
     text-align: center;
-    font-size: 0.61rem;
+    font-size: 0.6875rem;
   }
 
   .profile-step-number {
