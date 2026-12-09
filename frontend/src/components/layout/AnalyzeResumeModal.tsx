@@ -34,7 +34,17 @@ export function AnalyzeResumeModal({ open, onClose, onAnalyzed }: AnalyzeResumeM
   const [resumes, setResumes] = useState<ResumeSummary[]>([]);
   const [selectedExistingId, setSelectedExistingId] = useState("");
   const [busy, setBusy] = useState<"upload" | "profile" | "">("");
+  const [slowWake, setSlowWake] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!busy) {
+      setSlowWake(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlowWake(true), 6_000);
+    return () => window.clearTimeout(timer);
+  }, [busy]);
 
   useEffect(() => {
     if (!open) return;
@@ -321,6 +331,12 @@ export function AnalyzeResumeModal({ open, onClose, onAnalyzed }: AnalyzeResumeM
             </div>
           </div>
         </div>
+
+        {Boolean(busy) && slowWake && (
+          <p className="mt-3 rounded-xl border border-[#E4CFFD] bg-[#F5EEFE] px-3.5 py-2.5 text-xs font-medium text-[#5B21B6]" role="status">
+            Analyzing document (first request may take ~30s while the server wakes up)…
+          </p>
+        )}
 
         {error && (
           <p className="error-note mt-3" role="alert">

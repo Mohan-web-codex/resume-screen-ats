@@ -19,6 +19,10 @@ const documentUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_DOCUMENT_UPLOAD_BYTES, files: 1 },
   fileFilter: (_request, file, callback) => {
+    if (/\.doc$/iu.test(file.originalname)) {
+      callback(new HttpError(422, "Legacy .doc format detected. Please save or export the file as .docx or .pdf and upload again."));
+      return;
+    }
     if (/\.(?:pdf|docx|png|jpe?g|webp)$/iu.test(file.originalname)) callback(null, true);
     else callback(new HttpError(400, "Supported scan formats are PDF, DOCX, PNG, JPG, JPEG, and WEBP."));
   },

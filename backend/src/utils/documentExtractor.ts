@@ -6,6 +6,7 @@ import { createWorker } from "tesseract.js";
 import { MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_UPLOAD_LABEL } from "../../../shared/uploadLimits.js";
 import type { ExtractionBlock, ParserTrap } from "../../../shared/types/resume.types.js";
 import { extractDocx } from "./docxExtractor.js";
+import { HttpError } from "./http.js";
 import { extractPdf, type ExtractionResult } from "./pdfExtractor.js";
 
 export type SupportedDocumentFormat = "pdf" | "docx" | "png" | "jpeg" | "webp";
@@ -14,14 +15,18 @@ export interface DocumentExtractionResult extends ExtractionResult {
   format: SupportedDocumentFormat;
 }
 
-const maxCacheEntries = 50;
-const ocrIdleMs = 60_000;
+const maxCacheEntries = 25;
+const ocrIdleMs = 25_000;
 const ocrCachePath = path.join(tmpdir(), "resume-screen-ats-tesseract");
 const extractionCache = new Map<string, Promise<DocumentExtractionResult>>();
 type OcrWorker = Awaited<ReturnType<typeof createWorker>>;
 let ocrWorkerPromise: Promise<OcrWorker> | null = null;
 let ocrIdleTimer: NodeJS.Timeout | undefined;
 let ocrQueue: Promise<void> = Promise.resolve();
+
+function isOle2LegacyDoc(buffer: Buffer): boolean {
+  return buffer.length >= 4 && buffer[0] === 0xd0 && buffer[1] === 0xcf && buffer[2] === 0x11 && buffer[3] === 0xe0;
+}
 
 function formatForExtension(fileName: string): SupportedDocumentFormat | null {
   const extension = fileName.toLowerCase().split(".").pop();
@@ -89,13 +94,28 @@ function scheduleOcrCleanup(): void {
   ocrIdleTimer.unref();
 }
 
+async function preprocessImageForOcr(buffer: Buffer): Promise<Buffer> {
+  try {
+    const { default: sharp } = await import("sharp");
+    const metadata = await sharp(buffer).metadata();
+    const pipeline = sharp(buffer);
+    if (metadata.width && metadata.width > 1800) {
+      pipeline.resize({ width: 1800, withoutEnlargement: true });
+    }
+    return await pipeline.grayscale().normalize().png().toBuffer();
+  } catch {
+    return buffer;
+  }
+}
+
 async function recognizeImage(buffer: Buffer): Promise<string> {
   const operation = ocrQueue.then(async () => {
     if (ocrIdleTimer) clearTimeout(ocrIdleTimer);
     ocrIdleTimer = undefined;
+    const preparedBuffer = await preprocessImageForOcr(buffer);
     const worker = await getOcrWorker();
     try {
-      return (await worker.recognize(buffer)).data.text.trim();
+      return (await worker.recognize(preparedBuffer)).data.text.trim();
     } finally {
       scheduleOcrCleanup();
     }
@@ -143,8 +163,12 @@ function imageExtraction(text: string): ExtractionResult {
   };
 }
 
-async function extractUncached(buffer: Buffer, format: SupportedDocumentFormat): Promise<DocumentExtractionResult> {
-  if (format === "pdf") return { ...(await extractPdf(buffer)), format };
+async function extractUncached(
+  buffer: Buffer,
+  format: SupportedDocumentFormat,
+  apiKey?: string,
+): Promise<DocumentExtractionResult> {
+  if (format === "pdf") return { ...(await extractPdf(buffer, { apiKey })), format };
   if (format === "docx") return { ...(await extractDocx(buffer)), format };
   return { ...imageExtraction(await recognizeImage(buffer)), format };
 }
@@ -153,19 +177,24 @@ export async function extractDocument(
   buffer: Buffer,
   fileName: string,
   mimeType = "application/octet-stream",
+  apiKey?: string,
 ): Promise<DocumentExtractionResult> {
   if (buffer.length === 0 || buffer.length > MAX_DOCUMENT_UPLOAD_BYTES) {
-    throw new Error(`Upload a non-empty document no larger than ${MAX_DOCUMENT_UPLOAD_LABEL}.`);
+    throw new HttpError(400, `Upload a non-empty document no larger than ${MAX_DOCUMENT_UPLOAD_LABEL}.`);
+  }
+  if (/\.doc$/iu.test(fileName) || isOle2LegacyDoc(buffer)) {
+    throw new HttpError(422, "Legacy .doc format detected. Please save or export the file as .docx or .pdf and upload again.");
   }
   const format = detectDocumentFormat(buffer, fileName, mimeType);
-  if (!format) throw new Error("The file extension, MIME type, and document signature must match a supported format.");
+  if (!format) throw new HttpError(400, "The file extension, MIME type, and document signature must match a supported format.");
+
   const hash = createHash("sha256").update(buffer).digest("hex");
   let extraction = extractionCache.get(hash);
   if (extraction) {
     extractionCache.delete(hash);
     extractionCache.set(hash, extraction);
   } else {
-    extraction = extractUncached(buffer, format);
+    extraction = extractUncached(buffer, format, apiKey);
     extractionCache.set(hash, extraction);
     while (extractionCache.size > maxCacheEntries) {
       const oldest = extractionCache.keys().next().value;

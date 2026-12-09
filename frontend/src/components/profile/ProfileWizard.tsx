@@ -240,12 +240,22 @@ export function ProfileWizard() {
   const [stepWarnings, setStepWarnings] = useState<MissingItem[]>([]);
   const [pendingKeys, setPendingKeys] = useState<string[]>([]);
   const [busy, setBusy] = useState("");
+  const [slowWake, setSlowWake] = useState(false);
   const [error, setError] = useState("");
   const [skillInput, setSkillInput] = useState("");
   const [roleSuggestions, setRoleSuggestions] = useState<string[]>([]);
   const [showRoleSuggestions, setShowRoleSuggestions] = useState(false);
   const [backgroundTab, setBackgroundTab] = useState<BackgroundTab>("experience");
   const [editingEntry, setEditingEntry] = useState<EditingEntry>(null);
+
+  useEffect(() => {
+    if (!busy) {
+      setSlowWake(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlowWake(true), 6_000);
+    return () => window.clearTimeout(timer);
+  }, [busy]);
 
   useEffect(() => {
     if (career.loaded && career.profile) setDraft(career.profile);
@@ -540,6 +550,12 @@ export function ProfileWizard() {
           {completeness}% complete
         </span>
       </nav>
+
+      {Boolean(busy) && slowWake && (
+        <p className="mb-4 rounded-xl border border-[#E4CFFD] bg-[#F5EEFE] px-4 py-2.5 text-xs font-medium text-[#5B21B6]" role="status">
+          Analyzing document (first request may take ~30s while the server wakes up)…
+        </p>
+      )}
 
       {error && <p className="error-note mb-4" role="alert">{error}</p>}
 

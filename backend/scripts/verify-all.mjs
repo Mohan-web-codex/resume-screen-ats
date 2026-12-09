@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import {
   Document,
+  Header,
   Packer,
   Paragraph,
   Table,
@@ -217,7 +218,11 @@ async function startIsolatedBackend() {
   const childEnv = {
     ...process.env,
     PORT: String(port),
-    FRONTEND_URL: "http://localhost:3001",
+    FRONTEND_URL: "http://localhost:3001,https://resumescreen.example.com",
+    DATABASE_URL: "",
+    NEON_STORAGE_ENDPOINT: "",
+    NEON_STORAGE_ACCESS_KEY_ID: "",
+    NEON_STORAGE_SECRET_ACCESS_KEY: "",
     SUPABASE_URL: "",
     SUPABASE_SERVICE_ROLE_KEY: "",
     GEMINI_API_KEY: "",
@@ -618,7 +623,8 @@ async function runVerification() {
     const result = assertStatus(await api("/health", { headers: { Origin: "http://localhost:3001" } }), 200);
     assert.equal(result.body.status, "ok");
     assert(Number.isFinite(Date.parse(result.body.timestamp)));
-    assert(["local", "supabase"].includes(result.body.databaseMode));
+    assert(["neon", "local", "supabase"].includes(result.body.databaseMode));
+    assert(["neon-s3", "local-fallback", "local", "supabase"].includes(result.body.storageMode));
     assert(["ai", "heuristic"].includes(result.body.executionMode));
     assert.equal(result.response.headers.get("access-control-allow-origin"), "http://localhost:3001");
     assert.equal(result.response.headers.get("x-content-type-options"), "nosniff");
@@ -626,6 +632,11 @@ async function runVerification() {
     return result.body;
   });
   assert(health);
+
+  await check("Multi-origin production CORS header", async () => {
+    const result = assertStatus(await api("/health", { headers: { Origin: "https://resumescreen.example.com" } }), 200);
+    assert.equal(result.response.headers.get("access-control-allow-origin"), "https://resumescreen.example.com");
+  });
 
   await check("CORS preflight and security headers", async () => {
     const response = await fetch(`${apiBase}/health`, {
@@ -975,7 +986,36 @@ async function runVerification() {
   await check("Reject corrupt PDF upload", async () => assertStatus(await api("/resumes/upload", {
     method: "POST",
     body: uploadForm("resume", "corrupt.pdf", "application/pdf", Buffer.from("%PDF-1.4\nnot a valid PDF")),
-  }), 400));
+  }), 422));
+  await check("Reject legacy .doc upload", async () => assertStatus(await api("/resumes/upload", {
+    method: "POST",
+    body: uploadForm("resume", "legacy.doc", "application/msword", Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])),
+  }), 422));
+
+  const headerDocx = await Packer.toBuffer(new Document({
+    sections: [{
+      headers: {
+        default: new Header({
+          children: [new Paragraph("PRIYA N | header.contact@example.com | +91 98765 43210")],
+        }),
+      },
+      children: [
+        new Paragraph("OBJECTIVE"),
+        new Paragraph("Fresher software engineer skilled in TypeScript, Node.js, and PostgreSQL."),
+        new Paragraph("EDUCATION"),
+        new Paragraph("B.Tech Computer Science, Anna University, 2023 - 2027, CGPA: 8.7/10"),
+      ],
+    }],
+  }));
+  await check("Extract DOCX Word header contact and fresher education", async () => {
+    const form = uploadForm("file", "header-fresher.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", headerDocx);
+    form.append("mode", "create");
+    const result = assertStatus(await api("/profile/enrich-from-file", { method: "POST", body: form }), 200);
+    assert.equal(result.body.profile.personal.email, "header.contact@example.com");
+    assert.equal(result.body.profile.personal.phone, "+91 98765 43210");
+    assert.equal(result.body.profile.workingStatus.totalExperienceYears, 0);
+    assert(result.body.profile.education.length >= 1);
+  });
   await check("Missing resume returns 404", async () => assertStatus(await api("/resumes/00000000-0000-4000-8000-000000000000"), 404));
 
   await check("Lightweight resume summaries", async () => {

@@ -24,6 +24,7 @@ const NAV_LINKS = [
 
 export interface LandingHeroProps {
   uploading: boolean;
+  slowWake?: boolean;
   error: string;
   completeness: number;
   hasProfile: boolean;
@@ -37,6 +38,7 @@ export interface LandingHeroProps {
 
 export function LandingHero({
   uploading,
+  slowWake = false,
   error,
   completeness,
   hasProfile,
@@ -218,6 +220,12 @@ export function LandingHero({
             <p className="mt-4 text-xs font-medium text-[#D2D2D2]">
               Saved local profile progress:{" "}
               <strong className="tabular-nums text-[#BA7DF2]">{completeness}% complete</strong> · Ready to resume in your profile wizard.
+            </p>
+          )}
+
+          {uploading && slowWake && (
+            <p className="mt-4 rounded-xl border border-[#404040] bg-[#2C2B2B] px-4 py-2.5 text-xs font-medium text-[#E4CFFD]" role="status">
+              Analyzing document (first request may take ~30s while the server wakes up)…
             </p>
           )}
 

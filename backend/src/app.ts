@@ -2,8 +2,8 @@ import cors from "cors";
 import compression from "compression";
 import express from "express";
 import helmet from "helmet";
-import { env } from "./config/env.js";
-import { databaseMode } from "./config/db.js";
+import { allowedFrontendOrigins } from "./config/env.js";
+import { databaseMode, storageMode } from "./config/db.js";
 import { errorMiddleware } from "./middleware/error.middleware.js";
 import { HttpError } from "./utils/http.js";
 import {
@@ -31,9 +31,10 @@ app.set("trust proxy", isDevelopment ? false : 1);
 app.use(helmet());
 app.use(cors({
   origin: (origin, callback) => {
+    const normalizedOrigin = origin?.replace(/\/+$/u, "");
     const isLocalDevelopmentOrigin = isDevelopment &&
-      /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/u.test(origin ?? "");
-    if (!origin || origin === env.FRONTEND_URL || isLocalDevelopmentOrigin) {
+      /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/u.test(normalizedOrigin ?? "");
+    if (!normalizedOrigin || allowedFrontendOrigins.includes(normalizedOrigin) || isLocalDevelopmentOrigin) {
       callback(null, true);
       return;
     }
@@ -55,6 +56,7 @@ app.get("/api/health", (_request, response) => {
     status: "ok",
     timestamp: new Date().toISOString(),
     databaseMode,
+    storageMode,
     executionMode,
   });
 });

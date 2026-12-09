@@ -111,14 +111,16 @@ export async function ingestResumeBuffer(
   }
   let extraction;
   try {
-    extraction = await extractDocument(buffer, fileName, mimeType);
-  } catch {
+    extraction = await extractDocument(buffer, fileName, mimeType, apiKey);
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
     throw new HttpError(400, "Unable to extract text from the uploaded file.");
   }
+  const deterministicProfile = parseResumeProfile(extraction.rawText);
   const parsedProfileResult = await generateJson(
     `Extract a resume profile from the supplied text. Do not infer missing facts; use null for missing contact values and empty arrays for absent sections. Keep experience bullets and project descriptions faithful to the source. Text:\n${extraction.rawText.slice(0, 18000)}`,
     parsedProfileSchema,
-    () => parseResumeProfile(extraction.rawText),
+    () => deterministicProfile,
     {
       apiKey,
       ...(extraction.format === "png" || extraction.format === "jpeg" || extraction.format === "webp"
@@ -131,7 +133,23 @@ export async function ingestResumeBuffer(
         : {}),
     },
   );
-  const parsedProfile = parsedProfileResult.data;
+  const aiProfile = parsedProfileResult.data;
+  const parsedProfile = {
+    contact: {
+      name: aiProfile.contact.name?.trim() || deterministicProfile.contact.name,
+      email: aiProfile.contact.email?.trim() || deterministicProfile.contact.email,
+      phone: (aiProfile.contact.phone && aiProfile.contact.phone.replace(/\D/gu, "").length >= 10)
+        ? aiProfile.contact.phone
+        : deterministicProfile.contact.phone,
+      location: aiProfile.contact.location?.trim() || deterministicProfile.contact.location,
+      links: aiProfile.contact.links.length ? aiProfile.contact.links : deterministicProfile.contact.links,
+    },
+    summary: aiProfile.summary.trim() || deterministicProfile.summary,
+    skills: normalizeSkillList([...deterministicProfile.skills, ...aiProfile.skills], true),
+    experience: aiProfile.experience.length ? aiProfile.experience : deterministicProfile.experience,
+    projects: aiProfile.projects.length ? aiProfile.projects : deterministicProfile.projects,
+    education: aiProfile.education.length ? aiProfile.education : deterministicProfile.education,
+  };
   const now = new Date().toISOString();
   const parserTraps = extraction.parserTraps.slice();
   if (["png", "jpeg", "webp"].includes(extraction.format)) {

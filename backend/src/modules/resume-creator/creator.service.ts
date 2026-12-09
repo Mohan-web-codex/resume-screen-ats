@@ -181,7 +181,7 @@ export async function scanCreatorImage(file: Express.Multer.File, apiKey?: strin
   let extractedText: string;
   let image: { data: Buffer; mimeType: string } | undefined;
   try {
-    const extraction = await extractDocument(file.buffer, file.originalname, file.mimetype);
+    const extraction = await extractDocument(file.buffer, file.originalname, file.mimetype, apiKey);
     extractedText = extraction.rawText.trim();
     if (extraction.format === "png" || extraction.format === "jpeg" || extraction.format === "webp") {
       image = {
@@ -189,7 +189,8 @@ export async function scanCreatorImage(file: Express.Multer.File, apiKey?: strin
         mimeType: extraction.format === "png" ? "image/png" : extraction.format === "webp" ? "image/webp" : "image/jpeg",
       };
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
     throw new HttpError(400, "Unable to scan this file.");
   }
   const heuristic = heuristicImagePatch(extractedText);

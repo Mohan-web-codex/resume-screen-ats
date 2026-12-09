@@ -1,3 +1,5 @@
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
@@ -22,15 +24,46 @@ export interface CareerProfileVaultRecord {
   updatedAt: string;
 }
 
+export type DatabaseMode = "neon" | "supabase" | "local";
+export type StorageMode = "neon-s3" | "local-fallback" | "supabase" | "local";
+
 const dataDirectory = path.resolve(process.cwd(), ".local-data");
 const databaseFile = path.join(dataDirectory, "database.json");
 const filesDirectory = path.join(dataDirectory, "files");
 const profilesFile = path.join(dataDirectory, "profiles.json");
 let localWriteQueue: Promise<void> = Promise.resolve();
-const useSupabase = Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
+
+const useNeon = Boolean(env.DATABASE_URL);
+const useSupabase = !useNeon && Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
+const useNeonS3 = useNeon && Boolean(
+  env.NEON_STORAGE_ENDPOINT &&
+  env.NEON_STORAGE_BUCKET &&
+  env.NEON_STORAGE_ACCESS_KEY_ID &&
+  env.NEON_STORAGE_SECRET_ACCESS_KEY,
+);
+
+const neonSql: NeonQueryFunction<false, false> | null = useNeon ? neon(env.DATABASE_URL!) : null;
+const neonS3: S3Client | null = useNeonS3
+  ? new S3Client({
+    endpoint: env.NEON_STORAGE_ENDPOINT!,
+    region: env.NEON_STORAGE_REGION,
+    forcePathStyle: true,
+    credentials: {
+      accessKeyId: env.NEON_STORAGE_ACCESS_KEY_ID!,
+      secretAccessKey: env.NEON_STORAGE_SECRET_ACCESS_KEY!,
+    },
+  })
+  : null;
 const supabase: SupabaseClient | null = useSupabase
   ? createClient(env.SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!)
   : null;
+
+export const databaseMode: DatabaseMode = useNeon ? "neon" : useSupabase ? "supabase" : "local";
+export const storageMode: StorageMode = useNeon
+  ? (useNeonS3 ? "neon-s3" : "local-fallback")
+  : useSupabase
+    ? "supabase"
+    : "local";
 
 function emptyDatabase(): LocalDatabase {
   return { resumes: [], role_analyses: [], skill_projects: [], bullet_rewrites: [], interview_sessions: [] };
@@ -38,6 +71,14 @@ function emptyDatabase(): LocalDatabase {
 
 function isCareerProfileTableMissing(error: { code?: string } | null): boolean {
   return error?.code === "42P01" || error?.code === "PGRST205";
+}
+
+function camelToSnake(key: string): string {
+  return key.replace(/[A-Z]/gu, (letter) => `_${letter.toLowerCase()}`);
+}
+
+function snakeToCamel(key: string): string {
+  return key.replace(/_([a-z])/gu, (_match, letter: string) => letter.toUpperCase());
 }
 
 async function readLocalCareerProfiles(): Promise<CareerProfileVaultRecord[]> {
@@ -138,8 +179,8 @@ function fromDatabaseRow(row: Record<string, unknown>): ResumeRecord {
     parserTraps: row.parser_traps as ResumeRecord["parserTraps"],
     parsedProfile: row.parsed_profile as ResumeRecord["parsedProfile"],
     selectedDreamJob: (row.selected_dream_job as string | null) ?? null,
-    createdAt: String(row.created_at),
-    updatedAt: String(row.updated_at),
+    createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
+    updatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : String(row.updated_at),
   };
 }
 
@@ -161,9 +202,70 @@ function toDatabaseRow(resume: ResumeRecord): Record<string, unknown> {
   };
 }
 
-export const databaseMode = useSupabase ? "supabase" : "local";
+async function storeResumeBinary(resume: ResumeRecord, file: Buffer): Promise<void> {
+  if (neonS3) {
+    await neonS3.send(new PutObjectCommand({
+      Bucket: env.NEON_STORAGE_BUCKET,
+      Key: resume.storagePath,
+      Body: file,
+      ContentType: resume.fileType,
+    }));
+    return;
+  }
+  await serializeLocalWrite(async () => {
+    await mkdir(filesDirectory, { recursive: true });
+    await writeFile(path.join(filesDirectory, resume.storagePath), file);
+  });
+}
+
+async function removeResumeBinary(storagePath: string): Promise<void> {
+  if (neonS3) {
+    await neonS3.send(new DeleteObjectCommand({
+      Bucket: env.NEON_STORAGE_BUCKET,
+      Key: storagePath,
+    }));
+    return;
+  }
+  await rm(path.join(filesDirectory, storagePath), { force: true });
+}
 
 export async function saveResume(resume: ResumeRecord, file: Buffer): Promise<void> {
+  if (neonSql) {
+    await storeResumeBinary(resume, file);
+    try {
+      await neonSql.query(
+        `insert into public.resumes (
+          id, file_name, file_type, file_size, page_count, storage_path,
+          raw_text, extracted_pages, parser_traps, parsed_profile, selected_dream_job,
+          created_at, updated_at
+        ) values (
+          $1, $2, $3, $4, $5, $6,
+          $7, $8::jsonb, $9::jsonb, $10::jsonb, $11,
+          $12::timestamptz, $13::timestamptz
+        )`,
+        [
+          resume.id,
+          resume.fileName,
+          resume.fileType,
+          resume.fileSize,
+          resume.pageCount,
+          resume.storagePath,
+          resume.rawText,
+          JSON.stringify(resume.extractedPages),
+          JSON.stringify(resume.parserTraps),
+          JSON.stringify(resume.parsedProfile),
+          resume.selectedDreamJob,
+          resume.createdAt,
+          resume.updatedAt,
+        ],
+      );
+      return;
+    } catch (error) {
+      await removeResumeBinary(resume.storagePath).catch(() => undefined);
+      throw new Error(`Resume record save failed: ${error instanceof Error ? error.message : "Database error"}`);
+    }
+  }
+
   if (supabase) {
     const { error: storageError } = await supabase.storage
       .from(env.SUPABASE_STORAGE_BUCKET)
@@ -193,6 +295,10 @@ export async function saveResume(resume: ResumeRecord, file: Buffer): Promise<vo
 }
 
 export async function listResumes(): Promise<ResumeRecord[]> {
+  if (neonSql) {
+    const rows = await neonSql.query("select * from public.resumes order by created_at desc");
+    return rows.map((row) => fromDatabaseRow(row));
+  }
   if (supabase) {
     const { data, error } = await supabase.from("resumes").select("*").order("created_at", { ascending: false });
     if (error) throw new Error(`Resume list failed: ${error.message}`);
@@ -202,6 +308,10 @@ export async function listResumes(): Promise<ResumeRecord[]> {
 }
 
 export async function getResume(id: string): Promise<ResumeRecord | null> {
+  if (neonSql) {
+    const rows = await neonSql.query("select * from public.resumes where id = $1 limit 1", [id]);
+    return rows[0] ? fromDatabaseRow(rows[0]) : null;
+  }
   if (supabase) {
     const { data, error } = await supabase.from("resumes").select("*").eq("id", id).maybeSingle();
     if (error) throw new Error(`Resume lookup failed: ${error.message}`);
@@ -211,6 +321,17 @@ export async function getResume(id: string): Promise<ResumeRecord | null> {
 }
 
 export async function readResumeFile(resume: ResumeRecord): Promise<Buffer> {
+  if (neonSql) {
+    if (neonS3) {
+      const response = await neonS3.send(new GetObjectCommand({
+        Bucket: env.NEON_STORAGE_BUCKET,
+        Key: resume.storagePath,
+      }));
+      if (!response.Body) throw new Error("Resume file retrieval failed: Empty object body.");
+      return Buffer.from(await response.Body.transformToByteArray());
+    }
+    return readFile(path.join(filesDirectory, resume.storagePath));
+  }
   if (supabase) {
     const { data, error } = await supabase.storage.from(env.SUPABASE_STORAGE_BUCKET).download(resume.storagePath);
     if (error || !data) throw new Error(`Resume file retrieval failed: ${error?.message ?? "No file returned."}`);
@@ -220,6 +341,43 @@ export async function readResumeFile(resume: ResumeRecord): Promise<Buffer> {
 }
 
 export async function updateResume(id: string, updates: Partial<ResumeRecord>): Promise<ResumeRecord | null> {
+  if (neonSql) {
+    const current = await getResume(id);
+    if (!current) return null;
+    const updated = { ...current, ...updates, updatedAt: new Date().toISOString() };
+    const rows = await neonSql.query(
+      `update public.resumes set
+        file_name = $2,
+        file_type = $3,
+        file_size = $4,
+        page_count = $5,
+        storage_path = $6,
+        raw_text = $7,
+        extracted_pages = $8::jsonb,
+        parser_traps = $9::jsonb,
+        parsed_profile = $10::jsonb,
+        selected_dream_job = $11,
+        updated_at = $12::timestamptz
+      where id = $1
+      returning *`,
+      [
+        id,
+        updated.fileName,
+        updated.fileType,
+        updated.fileSize,
+        updated.pageCount,
+        updated.storagePath,
+        updated.rawText,
+        JSON.stringify(updated.extractedPages),
+        JSON.stringify(updated.parserTraps),
+        JSON.stringify(updated.parsedProfile),
+        updated.selectedDreamJob,
+        updated.updatedAt,
+      ],
+    );
+    return rows[0] ? fromDatabaseRow(rows[0]) : null;
+  }
+
   if (supabase) {
     const current = await getResume(id);
     if (!current) return null;
@@ -243,6 +401,13 @@ export async function updateResume(id: string, updates: Partial<ResumeRecord>): 
 }
 
 export async function deleteResume(id: string): Promise<boolean> {
+  if (neonSql) {
+    const rows = await neonSql.query("delete from public.resumes where id = $1 returning storage_path", [id]);
+    if (!rows[0]) return false;
+    await removeResumeBinary(String(rows[0].storage_path)).catch(() => undefined);
+    return true;
+  }
+
   if (supabase) {
     const resume = await getResume(id);
     if (!resume) return false;
@@ -267,11 +432,39 @@ export async function deleteResume(id: string): Promise<boolean> {
   });
 }
 
+const allowedModuleTables = new Set<keyof Omit<LocalDatabase, "resumes">>([
+  "role_analyses",
+  "skill_projects",
+  "bullet_rewrites",
+  "interview_sessions",
+]);
+
+const jsonbColumns = new Set([
+  "result",
+  "skills",
+  "daily_milestones",
+  "deliverables",
+  "rewrites",
+  "questions",
+  "evaluations",
+]);
+
 export async function insertModuleRecord(table: keyof Omit<LocalDatabase, "resumes">, record: { [key: string]: unknown }): Promise<void> {
-  const databaseRecord = Object.fromEntries(Object.entries(record).map(([key, value]) => [
-    key.replace(/[A-Z]/gu, (letter) => `_${letter.toLowerCase()}`),
-    value,
-  ]));
+  if (!allowedModuleTables.has(table)) throw new Error(`Unsupported table: ${table}`);
+  const entries = Object.entries(record).map(([key, value]) => [camelToSnake(key), value] as const);
+
+  if (neonSql) {
+    const columns = entries.map(([column]) => column);
+    const placeholders = entries.map(([column], index) => (jsonbColumns.has(column) ? `$${index + 1}::jsonb` : `$${index + 1}`));
+    const values = entries.map(([column, value]) => (jsonbColumns.has(column) ? JSON.stringify(value) : value));
+    await neonSql.query(
+      `insert into public.${table} (${columns.join(", ")}) values (${placeholders.join(", ")})`,
+      values,
+    );
+    return;
+  }
+
+  const databaseRecord = Object.fromEntries(entries);
   if (supabase) {
     const { error } = await supabase.from(table).insert(databaseRecord);
     if (error) throw new Error(`${table} record save failed: ${error.message}`);
@@ -288,14 +481,24 @@ export async function listModuleRecords(
   table: keyof Omit<LocalDatabase, "resumes">,
   resumeId: string,
 ): Promise<Record<string, unknown>[]> {
+  if (!allowedModuleTables.has(table)) throw new Error(`Unsupported table: ${table}`);
+  if (neonSql) {
+    const rows = await neonSql.query(
+      `select * from public.${table} where resume_id = $1 order by created_at desc`,
+      [resumeId],
+    );
+    return rows.map((row) => Object.fromEntries(
+      Object.entries(row).map(([key, value]) => [
+        snakeToCamel(key),
+        value instanceof Date ? value.toISOString() : value,
+      ]),
+    ));
+  }
   if (supabase) {
     const { data, error } = await supabase.from(table).select("*").eq("resume_id", resumeId).order("created_at", { ascending: false });
     if (error) throw new Error(`${table} records lookup failed: ${error.message}`);
     return (data ?? []).map((row) => Object.fromEntries(
-      Object.entries(row as Record<string, unknown>).map(([key, value]) => [
-        key.replace(/_([a-z])/gu, (_match, letter: string) => letter.toUpperCase()),
-        value,
-      ]),
+      Object.entries(row as Record<string, unknown>).map(([key, value]) => [snakeToCamel(key), value]),
     ));
   }
   return (await readDatabase())[table]
@@ -308,17 +511,32 @@ export async function updateModuleRecord(
   id: string,
   updates: Record<string, unknown>,
 ): Promise<Record<string, unknown> | null> {
+  if (table !== "interview_sessions") throw new Error(`Unsupported update table: ${table}`);
+  const entries = Object.entries(updates).map(([key, value]) => [camelToSnake(key), value] as const);
+  if (neonSql) {
+    if (!entries.length) return null;
+    const setClauses = entries.map(([column], index) =>
+      `${column} = $${index + 2}${jsonbColumns.has(column) ? "::jsonb" : ""}`);
+    const values = entries.map(([column, value]) => (jsonbColumns.has(column) ? JSON.stringify(value) : value));
+    const rows = await neonSql.query(
+      `update public.${table} set ${setClauses.join(", ")} where id = $1 returning *`,
+      [id, ...values],
+    );
+    return rows[0] ? Object.fromEntries(
+      Object.entries(rows[0]).map(([key, value]) => [
+        snakeToCamel(key),
+        value instanceof Date ? value.toISOString() : value,
+      ]),
+    ) : null;
+  }
+
   if (supabase) {
-    const databaseUpdates = Object.fromEntries(Object.entries(updates).map(([key, value]) => [
-      key.replace(/[A-Z]/gu, (letter) => `_${letter.toLowerCase()}`),
-      value,
-    ]));
+    const databaseUpdates = Object.fromEntries(entries);
     const { data, error } = await supabase.from(table).update(databaseUpdates).eq("id", id).select("*").maybeSingle();
     if (error) throw new Error(`${table} record update failed: ${error.message}`);
-    return data ? Object.fromEntries(Object.entries(data as Record<string, unknown>).map(([key, value]) => [
-      key.replace(/_([a-z])/gu, (_match, letter: string) => letter.toUpperCase()),
-      value,
-    ])) : null;
+    return data ? Object.fromEntries(
+      Object.entries(data as Record<string, unknown>).map(([key, value]) => [snakeToCamel(key), value]),
+    ) : null;
   }
   return serializeLocalWrite(async () => {
     const database = await readDatabase();
@@ -331,6 +549,16 @@ export async function updateModuleRecord(
 }
 
 export async function getCareerProfileVaultRecord(id: string): Promise<CareerProfileVaultRecord | null> {
+  if (neonSql) {
+    try {
+      const rows = await neonSql.query("select * from public.career_profiles where id = $1 limit 1", [id]);
+      return rows[0] ? fromCareerProfileRow(rows[0]) : null;
+    } catch (error) {
+      if (!isCareerProfileTableMissing(error as { code?: string })) {
+        throw new Error(`Career profile lookup failed: ${error instanceof Error ? error.message : "Database error"}`);
+      }
+    }
+  }
   if (supabase) {
     const { data, error } = await supabase.from("career_profiles").select("*").eq("id", id).maybeSingle();
     if (!error) return data ? fromCareerProfileRow(data as Record<string, unknown>) : null;
@@ -340,6 +568,32 @@ export async function getCareerProfileVaultRecord(id: string): Promise<CareerPro
 }
 
 export async function saveCareerProfileVaultRecord(record: CareerProfileVaultRecord): Promise<void> {
+  if (neonSql) {
+    try {
+      await neonSql.query(
+        `insert into public.career_profiles (id, pin_hash, profile_json, linked_resume_id, created_at, updated_at)
+         values ($1, $2, $3::jsonb, $4, $5::timestamptz, $6::timestamptz)
+         on conflict (id) do update set
+           pin_hash = excluded.pin_hash,
+           profile_json = excluded.profile_json,
+           linked_resume_id = excluded.linked_resume_id,
+           updated_at = excluded.updated_at`,
+        [
+          record.id,
+          record.pinHash,
+          JSON.stringify(record.profile),
+          record.profile.linkedResumeId,
+          record.createdAt,
+          record.updatedAt,
+        ],
+      );
+      return;
+    } catch (error) {
+      if (!isCareerProfileTableMissing(error as { code?: string })) {
+        throw new Error(`Career profile save failed: ${error instanceof Error ? error.message : "Database error"}`);
+      }
+    }
+  }
   if (supabase) {
     const { error } = await supabase.from("career_profiles").upsert(toCareerProfileRow(record), { onConflict: "id" });
     if (!error) return;
@@ -355,6 +609,16 @@ export async function saveCareerProfileVaultRecord(record: CareerProfileVaultRec
 }
 
 export async function deleteCareerProfileVaultRecord(id: string): Promise<boolean> {
+  if (neonSql) {
+    try {
+      const rows = await neonSql.query("delete from public.career_profiles where id = $1 returning id", [id]);
+      return Boolean(rows[0]);
+    } catch (error) {
+      if (!isCareerProfileTableMissing(error as { code?: string })) {
+        throw new Error(`Career profile deletion failed: ${error instanceof Error ? error.message : "Database error"}`);
+      }
+    }
+  }
   if (supabase) {
     const { data, error } = await supabase.from("career_profiles").delete().eq("id", id).select("id");
     if (!error) return Boolean(data?.length);

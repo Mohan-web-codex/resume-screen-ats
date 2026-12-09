@@ -29,7 +29,8 @@ import { addCreatorResumeId, addOwnedResumeId } from "./settingsStore";
 export interface HealthResponse {
   status: "ok";
   timestamp: string;
-  databaseMode?: "local" | "supabase";
+  databaseMode?: "neon" | "local" | "supabase";
+  storageMode?: "neon-s3" | "local-fallback" | "supabase" | "local";
   executionMode?: "ai" | "heuristic";
 }
 
@@ -48,8 +49,8 @@ function requestHeaders(init?: RequestInit): Headers {
 
 function timeoutForPath(path: string): number {
   return /\/(?:upload|enrich-from-file|from-resume|scan-image|scan-url|match|dream-job|generate|rewrite|start|evaluate|simulate-score|sync-to-resume|save-and-analyze|export)(?:\/|$)/u.test(path)
-    ? 30_000
-    : 15_000;
+    ? 75_000
+    : 25_000;
 }
 
 function safeHttpMessage(message: string, status: number): string {

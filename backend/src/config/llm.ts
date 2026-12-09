@@ -16,6 +16,10 @@ export interface JsonImageInput {
 const defaultAi = env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: env.GEMINI_API_KEY }) : null;
 export const executionMode: "ai" | "heuristic" = defaultAi ? "ai" : "heuristic";
 
+export function hasGeminiAccess(apiKey?: string): boolean {
+  return Boolean(apiKey?.trim() || defaultAi);
+}
+
 export async function generateJson<T>(
   prompt: string,
   schema: ZodType<T>,

@@ -6,22 +6,33 @@ type ResumeSection = "intro" | "summary" | "skills" | "experience" | "projects" 
 const headings = new Map<string, ResumeSection>([
   ["summary", "summary"],
   ["professional summary", "summary"],
+  ["profile summary", "summary"],
+  ["about me", "summary"],
   ["objective", "summary"],
   ["career objective", "summary"],
   ["technical skills", "skills"],
   ["skills", "skills"],
   ["core competencies", "skills"],
   ["technical competencies", "skills"],
+  ["skills & tools", "skills"],
   ["experience", "experience"],
   ["work experience", "experience"],
   ["professional experience", "experience"],
   ["employment", "experience"],
   ["work history", "experience"],
+  ["internships", "experience"],
+  ["internship experience", "experience"],
   ["projects", "projects"],
   ["project experience", "projects"],
   ["personal projects", "projects"],
   ["academic projects", "projects"],
+  ["key projects", "projects"],
+  ["major projects", "projects"],
   ["education", "education"],
+  ["academics", "education"],
+  ["academic background", "education"],
+  ["educational qualification", "education"],
+  ["educational qualifications", "education"],
   ["certifications", "ignored"],
   ["certificates", "ignored"],
   ["achievements", "ignored"],
@@ -32,8 +43,21 @@ const headings = new Map<string, ResumeSection>([
   ["cv", "ignored"],
 ]);
 
+const DATE_RANGE_REGEX = new RegExp(
+  String.raw`(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s*['’]?\d{2,4}|(?:0?[1-9]|1[0-2])\/(?:19|20)?\d{2}|(?:19|20)\d{2})\s*(?:[-–—]|to)\s*(?:present|current|ongoing|now|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s*['’]?\d{2,4}|(?:0?[1-9]|1[0-2])\/(?:19|20)?\d{2}|(?:19|20)\d{2})`,
+  "iu",
+);
+
+function normalizeText(raw: string): string {
+  return raw
+    .replace(/\u00a0/gu, " ")
+    .replace(/[‘’]/gu, "'")
+    .replace(/[“”]/gu, "\"")
+    .replace(/\r\n/gu, "\n");
+}
+
 function cleanLine(line: string): string {
-  return line.replace(/^[\s•●▪*-]+/u, "").trim();
+  return line.replace(/^[\s•●▪◦*-]+/u, "").trim();
 }
 
 function normalizeHeading(line: string): string {
@@ -47,10 +71,11 @@ function normalizeHeading(line: string): string {
 
 function extractPhone(rawText: string): string | null {
   const candidates = Array.from(rawText.matchAll(
-    /(^|[^\d])((?:\+\d{1,3}[\s.-]?)?(?:\(?\d{2,5}\)?[\s.-]?)?\d{3,5}(?:[\s.-]\d{3,5}){1,2})(?!\d)/gmu,
+    /(^|[^\d+])((?:\+\d{1,3}[\s.-]?)?(?:\(?\d{2,5}\)?[\s.-]?)?\d{3,5}(?:[\s.-]?\d{3,5}){1,2})(?!\d)/gmu,
   ), (match) => match[2].trim());
   return candidates
     .filter((candidate) => {
+      if (/^(?:19|20)\d{2}\s*[-–—]\s*(?:19|20)\d{2}$/u.test(candidate)) return false;
       const digits = candidate.replace(/\D/gu, "").length;
       return digits >= 10 && digits <= 15;
     })
@@ -58,11 +83,13 @@ function extractPhone(rawText: string): string | null {
 }
 
 function isBullet(line: string): boolean {
-  return /^[\s•●▪*-]/u.test(line);
+  return /^[\s•●▪◦*-]/u.test(line);
 }
 
 function looksLikeExperienceHeading(line: string): boolean {
-  return /\b(?:at|@)\b|\b(?:19|20)\d{2}\b|[|]/iu.test(line) ||
+  return /\b(?:at|@)\b|[|]/iu.test(line) ||
+    DATE_RANGE_REGEX.test(line) ||
+    /\b(?:19|20)\d{2}\b/iu.test(line) ||
     (line.split(/\s+/u).length <= 6 && !/[.!?]/u.test(line));
 }
 
@@ -76,11 +103,14 @@ function parseExperience(lines: string[]): ParsedProfile["experience"] {
       current.bullets.push(line);
       continue;
     }
-    const [title, organization = ""] = line.split(/\s+(?:at|@)\s+/iu, 2);
+    const dateMatch = line.match(DATE_RANGE_REGEX) ?? line.match(/\b(?:19|20)\d{2}(?:\s*[-–—]\s*(?:present|current|ongoing|now|(?:19|20)\d{2}))?\b/iu);
+    const dates = dateMatch?.[0]?.trim() ?? "";
+    const withoutDates = dates ? line.replace(dates, "").replace(/[|,;–—-]+$/u, "").trim() : line;
+    const [titlePart, orgPart = ""] = withoutDates.split(/\s+(?:at|@|\|)\s+/iu, 2);
     entries.push({
-      title,
-      organization,
-      dates: line.match(/\b(?:19|20)\d{2}(?:\s*[-–]\s*(?:present|(?:19|20)\d{2}))?\b/iu)?.[0] ?? "",
+      title: (titlePart || line).trim(),
+      organization: orgPart.trim(),
+      dates,
       bullets: [],
     });
   }
@@ -103,10 +133,43 @@ function parseProjects(lines: string[]): ParsedProfile["projects"] {
 }
 
 function isEducationLine(line: string): boolean {
-  return /\b(?:associate|bachelor|master|doctorate|ph\.?\s?d|degree|diploma|university|college|institute|gpa|cgpa|graduat(?:e|ed|ion)|b\.?\s?(?:a|s|sc|tech|eng|com)|m\.?\s?(?:a|s|sc|tech|eng|com)|mba|bca|mca)\b/iu.test(line);
+  return /\b(?:associate|bachelor|master|doctorate|ph\.?\s?d|degree|diploma|university|college|institute|school|gpa|cgpa|percentage|graduat(?:e|ed|ion)|b\.?\s?(?:a|e|s|sc|tech|eng|com)|m\.?\s?(?:a|e|s|sc|tech|eng|com)|mba|bca|mca)\b/iu.test(line);
 }
 
-export function parseResumeProfile(rawText: string): ParsedProfile {
+function parseEducation(lines: string[]): ParsedProfile["education"] {
+  const entries: ParsedProfile["education"] = [];
+  for (const rawLine of lines) {
+    const line = cleanLine(rawLine);
+    if (!line || !isEducationLine(line)) continue;
+    const dateMatch = line.match(DATE_RANGE_REGEX) ?? line.match(/\b(?:19|20)\d{2}\b/u);
+    const dates = dateMatch?.[0]?.trim() ?? "";
+    const scoreMatch = line.match(/\b(?:cgpa|gpa)\s*[:\-]?\s*\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?|\b\d{2}(?:\.\d+)?%/iu);
+    const degreeMatch = line.match(/\b(?:b\.?\s?(?:tech|e|sc|a|com|s)|m\.?\s?(?:tech|e|sc|a|s)|bca|mca|mba|ph\.?\s?d|bachelor(?:'s)?(?:\s+of\s+[a-z\s]+)?|master(?:'s)?(?:\s+of\s+[a-z\s]+)?|diploma)\b/iu);
+    const qualification = [degreeMatch?.[0]?.trim(), scoreMatch?.[0]?.trim()].filter(Boolean).join(" · ");
+    const institution = line
+      .replace(dates, "")
+      .replace(/[|,;–—-]+$/u, "")
+      .trim() || line;
+    entries.push({
+      institution,
+      qualification,
+      dates,
+    });
+  }
+  return entries;
+}
+
+function cleanCandidateName(firstLine: string | null): string | null {
+  if (!firstLine) return null;
+  const pipeSplit = firstLine.split(/\s*[|•]\s*/u)[0] ?? firstLine;
+  const cleaned = pipeSplit
+    .replace(/(?:[\s|,:–—-]+(?:PROFILE|SUMMARY|RESUME|CV))+\s*$/iu, "")
+    .trim();
+  return cleaned || null;
+}
+
+export function parseResumeProfile(rawInput: string): ParsedProfile {
+  const rawText = normalizeText(rawInput);
   const lines = rawText.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean);
   const email = rawText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/iu)?.[0] ?? null;
   const phone = extractPhone(rawText);
@@ -116,7 +179,7 @@ export function parseResumeProfile(rawText: string): ParsedProfile {
     const digits = line.replace(/\D/gu, "").length;
     return line.length > 1 && digits < 8 && !headings.has(normalizeHeading(line));
   }) ?? null;
-  const name = firstLine?.replace(/(?:[\s|,:–—-]+(?:PROFILE|SUMMARY|RESUME|CV))+\s*$/iu, "").trim() || null;
+  const name = cleanCandidateName(firstLine);
   const sections: Record<ResumeSection, string[]> = {
     intro: [],
     summary: [],
@@ -150,7 +213,10 @@ export function parseResumeProfile(rawText: string): ParsedProfile {
     .map(cleanLine)
     .join(" ")
     .slice(0, 700);
-  const location = lines.find((line) => /,\s*[A-Z]{2}\b/u.test(line) || /\b(remote|hybrid)\b/iu.test(line)) ?? null;
+  const location = lines.find((line) =>
+    /,\s*(?:[A-Z]{2}|India|USA|US|UK|Canada|Singapore|Germany|Australia)\b/iu.test(line) ||
+    /\b(?:remote|hybrid|bengaluru|bangalore|chennai|hyderabad|mumbai|pune|delhi|noida|gurgaon)\b/iu.test(line),
+  ) ?? null;
 
   return {
     contact: { name, email, phone, location, links },
@@ -158,8 +224,6 @@ export function parseResumeProfile(rawText: string): ParsedProfile {
     skills,
     experience: parseExperience(sections.experience),
     projects: parseProjects(sections.projects),
-    education: sections.education
-      .filter(isEducationLine)
-      .map((line) => ({ institution: cleanLine(line), qualification: "", dates: "" })),
+    education: parseEducation(sections.education),
   };
 }

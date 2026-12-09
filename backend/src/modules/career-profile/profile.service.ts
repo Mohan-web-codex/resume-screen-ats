@@ -136,15 +136,52 @@ function parseDateOfBirth(text: string): string {
   return Number.isNaN(parsed.getTime()) ? "" : parsed.toISOString().slice(0, 10);
 }
 
-function parseExperienceYears(experience: UserCareerProfile["experience"], text: string): number | null {
+function parseExperienceYears(
+  experience: UserCareerProfile["experience"],
+  text: string,
+  educationCount = 0,
+): number | null {
   const explicit = labeledValue(text, "total experience|years of experience|experience");
   const explicitYears = explicit.match(/\b(\d+(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)\b/iu);
   if (explicitYears) return Math.min(80, Number(explicitYears[1]));
   const startYears = experience.map((item) => item.startDate.match(/\b(?:19|20)\d{2}\b/u)?.[0])
     .filter((year): year is string => Boolean(year))
     .map(Number);
-  if (!startYears.length) return null;
-  return Math.max(0, Math.min(80, new Date().getFullYear() - Math.min(...startYears)));
+  if (startYears.length) {
+    return Math.max(0, Math.min(80, new Date().getFullYear() - Math.min(...startYears)));
+  }
+  if (experience.length === 0 && (educationCount > 0 || /\b(?:fresher|student|graduate)\b/iu.test(text))) {
+    return 0;
+  }
+  return null;
+}
+
+function parseStartAndEndDate(dates: string): { startDate: string; endDate: string; current: boolean } {
+  const current = /\b(?:present|current|ongoing|now)\b/iu.test(dates);
+  const matches = Array.from(
+    dates.matchAll(/\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s*['’]?\d{2,4}|\b(?:0?[1-9]|1[0-2])\/(?:19|20)?\d{2}|\b(?:19|20)\d{2}\b/giu),
+    (match) => match[0].trim(),
+  );
+  return {
+    startDate: matches[0] ?? "",
+    endDate: current ? "" : (matches.length > 1 ? matches[matches.length - 1] : ""),
+    current,
+  };
+}
+
+function extractEducationScore(line: string): string {
+  const match = line.match(/\b(?:cgpa|gpa)\s*[:\-]?\s*(\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?)|\b(\d{2}(?:\.\d+)?%)/iu);
+  if (!match) return "";
+  return match[1] ? `${match[1]}` : (match[2] ?? "");
+}
+
+function extractHeadlineFromFirstLine(line: string | undefined): string {
+  if (!line || !line.includes("|")) return "";
+  const parts = line.split(/\s*\|\s*/u).map((part) => part.trim()).filter(Boolean);
+  if (parts.length < 2) return "";
+  const candidate = parts[1];
+  if (candidate.includes("@") || /\d{5,}/u.test(candidate)) return "";
+  return candidate.slice(0, 120);
 }
 
 function createHeuristicExtraction(resume: Pick<ResumeRecord, "rawText" | "parsedProfile">): ExtractedResumeProfile {
@@ -152,27 +189,33 @@ function createHeuristicExtraction(resume: Pick<ResumeRecord, "rawText" | "parse
   const parsed = resume.parsedProfile;
   const lines = source.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean);
   const email = parsed.contact.email ?? source.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/iu)?.[0] ?? "";
-  const phone = parsed.contact.phone ?? source.match(/(?:\+\d{1,3}[\s.-]?)?(?:\(?\d{2,5}\)?[\s.-]?)?\d{3,5}(?:[\s.-]\d{3,5}){1,2}/u)?.[0] ?? "";
-  const experience = parsed.experience.map((item) => ({
-    id: newId(),
-    role: item.title,
-    organization: item.organization,
-    location: "",
-    startDate: item.dates.match(/\b(?:19|20)\d{2}\b/u)?.[0] ?? "",
-    endDate: /present|current|now/iu.test(item.dates) ? "" : item.dates.match(/\b(?:19|20)\d{2}\b/gu)?.at(-1) ?? "",
-    current: /present|current|now/iu.test(item.dates),
-    bullets: item.bullets,
-  }));
-  const education = parsed.education.map((item) => ({
-    id: newId(),
-    degree: item.qualification,
-    institution: item.institution,
-    location: "",
-    startDate: "",
-    endDate: item.dates.match(/\b(?:19|20)\d{2}\b/gu)?.at(-1) ?? "",
-    score: "",
-    coursework: [],
-  }));
+  const phone = parsed.contact.phone ?? "";
+  const experience = parsed.experience.map((item) => {
+    const parsedDates = parseStartAndEndDate(item.dates);
+    return {
+      id: newId(),
+      role: item.title,
+      organization: item.organization,
+      location: "",
+      startDate: parsedDates.startDate,
+      endDate: parsedDates.endDate,
+      current: parsedDates.current,
+      bullets: item.bullets,
+    };
+  });
+  const education = parsed.education.map((item) => {
+    const parsedDates = parseStartAndEndDate(item.dates);
+    return {
+      id: newId(),
+      degree: item.qualification,
+      institution: item.institution,
+      location: "",
+      startDate: parsedDates.startDate,
+      endDate: parsedDates.endDate || (item.dates.match(/\b(?:19|20)\d{2}\b/gu)?.at(-1) ?? ""),
+      score: extractEducationScore(`${item.qualification} ${item.institution}`),
+      coursework: [],
+    };
+  });
   const projects = parsed.projects.map((item) => ({
     id: newId(),
     name: item.name,
@@ -200,7 +243,7 @@ function createHeuristicExtraction(resume: Pick<ResumeRecord, "rawText" | "parse
   const extracted: ExtractedResumeProfile = {
     personal: {
       fullName: parsed.contact.name ?? lines[0] ?? "",
-      headline: currentExperience?.role ?? "",
+      headline: currentExperience?.role || extractHeadlineFromFirstLine(lines[0]),
       dateOfBirth: birthDate,
       age: calculateAge(birthDate),
       email,
@@ -215,7 +258,7 @@ function createHeuristicExtraction(resume: Pick<ResumeRecord, "rawText" | "parse
       status,
       currentRole: currentExperience?.role ?? "",
       currentOrganization: currentExperience?.organization ?? "",
-      totalExperienceYears: parseExperienceYears(experience, source),
+      totalExperienceYears: parseExperienceYears(experience, source, education.length),
     },
     summary: parsed.summary,
     skills: Array.from(new Set([...parsed.skills, ...extractCanonicalSkills(source)])),
@@ -237,12 +280,21 @@ function createHeuristicExtraction(resume: Pick<ResumeRecord, "rawText" | "parse
   return extractedResumeProfileSchema.parse(extracted);
 }
 
-function mergeExtraction(base: ExtractedResumeProfile, candidate: ExtractedResumeProfile): ExtractedResumeProfile {
+function mergeExtraction(
+  base: ExtractedResumeProfile,
+  candidate: ExtractedResumeProfile,
+  rawText = "",
+): ExtractedResumeProfile {
   const preferText = (current: string | undefined, previous: string | undefined) => current?.trim() ? current : previous;
   const personal = { ...base.personal, ...candidate.personal };
-  for (const key of ["fullName", "headline", "dateOfBirth", "gender", "email", "phone", "location", "nationality", "workAuthorization", "portfolioUrl"] as const) {
+  for (const key of ["fullName", "headline", "dateOfBirth", "gender", "location", "nationality", "workAuthorization", "portfolioUrl"] as const) {
     personal[key] = preferText(personal[key], base.personal?.[key]) ?? "";
   }
+  const candidateEmail = candidate.personal?.email?.trim() ?? "";
+  personal.email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(candidateEmail) ? candidateEmail : (base.personal?.email ?? "");
+  const candidatePhone = candidate.personal?.phone?.trim() ?? "";
+  personal.phone = candidatePhone.replace(/\D/gu, "").length >= 10 ? candidatePhone : (base.personal?.phone ?? "");
+
   if (!personal.languages?.length) personal.languages = base.personal?.languages ?? [];
   if (personal.age == null) personal.age = base.personal?.age ?? null;
   const workingStatus = { ...base.workingStatus, ...candidate.workingStatus };
@@ -254,13 +306,29 @@ function mergeExtraction(base: ExtractedResumeProfile, candidate: ExtractedResum
   if (!workingStatus.workMode) workingStatus.workMode = base.workingStatus?.workMode ?? "";
   const arrayOrBase = <T>(candidateValues: T[] | undefined, baseValues: T[] | undefined) =>
     candidateValues?.length ? candidateValues : baseValues ?? [];
+
+  const loweredSource = rawText.toLowerCase();
+  const baseSkills = base.skills ?? [];
+  const verifiedCandidateSkills = (candidate.skills ?? []).filter((skill) => {
+    const trimmed = skill.trim();
+    if (!trimmed) return false;
+    if (!loweredSource) return true;
+    return loweredSource.includes(trimmed.toLowerCase()) ||
+      baseSkills.some((b) => b.toLowerCase() === trimmed.toLowerCase());
+  });
+  const dedupedSkills = Array.from(
+    new Map(
+      [...baseSkills, ...verifiedCandidateSkills].map((skill) => [skill.trim().toLowerCase(), skill.trim()]),
+    ).values(),
+  );
+
   return extractedResumeProfileSchema.parse({
     ...base,
     ...candidate,
     personal,
     workingStatus,
     summary: preferText(candidate.summary, base.summary) ?? "",
-    skills: arrayOrBase(candidate.skills, base.skills),
+    skills: dedupedSkills,
     experience: arrayOrBase(candidate.experience, base.experience),
     projects: arrayOrBase(candidate.projects, base.projects),
     education: arrayOrBase(candidate.education, base.education),
@@ -414,7 +482,7 @@ async function extractProfile(
     { apiKey, image },
   );
   return {
-    extracted: mergeExtraction(heuristic, generated.data),
+    extracted: mergeExtraction(heuristic, generated.data, rawText),
     executionMode: generated.executionMode,
   };
 }
@@ -427,8 +495,9 @@ export async function enrichProfileFromFile(
 ): Promise<ProfileEvaluationResult> {
   let extraction;
   try {
-    extraction = await extractDocument(file.buffer, file.originalname, file.mimetype);
-  } catch {
+    extraction = await extractDocument(file.buffer, file.originalname, file.mimetype, apiKey);
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
     throw new HttpError(400, "Unable to extract profile details from the uploaded file.");
   }
   const parsedProfile = parseResumeProfile(extraction.rawText);

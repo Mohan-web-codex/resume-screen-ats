@@ -8,10 +8,13 @@
     "build": "tsc",
     "start": "node dist/backend/src/server.js",
     "typecheck": "tsc --noEmit",
-    "verify": "node scripts/verify-all.mjs"
+    "verify": "node scripts/verify-all.mjs",
+    "db:migrate:neon": "node scripts/migrate-neon.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1187.0",
     "@google/genai": "^1.0.0",
+    "@neondatabase/serverless": "^1.2.2",
     "@supabase/supabase-js": "^2.0.0",
     "cheerio": "^1.2.0",
     "compression": "^1.8.2",

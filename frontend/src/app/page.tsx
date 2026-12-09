@@ -36,6 +36,7 @@ export default function CareerIntelligenceLandingPage() {
   const [matches, setMatches] = useState<RoleMatchResponse | null>(null);
   const [dreamJob, setDreamJob] = useState<DreamJobResponse | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [slowWake, setSlowWake] = useState(false);
   const [error, setError] = useState("");
 
   const ownedResumes = useMemo(
@@ -60,6 +61,15 @@ export default function CareerIntelligenceLandingPage() {
       active = false;
     };
   }, [settings.ownedResumeIds]);
+
+  useEffect(() => {
+    if (!uploading) {
+      setSlowWake(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlowWake(true), 6_000);
+    return () => window.clearTimeout(timer);
+  }, [uploading]);
 
   useEffect(() => {
     const openPicker = () => autoFillFromLanding();
@@ -174,6 +184,7 @@ export default function CareerIntelligenceLandingPage() {
           onFileDrop={(file) => void uploadFile(file)}
           onTriggerUpload={autoFillFromLanding}
           readinessScore={previewScore}
+          slowWake={slowWake}
           targetRole={previewRole}
           uploading={uploading}
         />
