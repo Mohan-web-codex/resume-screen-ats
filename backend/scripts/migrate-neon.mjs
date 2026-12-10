@@ -7,6 +7,10 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDir = path.resolve(__dirname, "../supabase/migrations");
 
+/**
+ * Strips comments and Supabase-only RLS/storage statements so the shared SQL
+ * migrations execute cleanly on standard Neon Postgres.
+ */
 export function sanitizeSqlForNeon(sqlText) {
   const withoutComments = sqlText
     .replace(/--[^\r\n]*/gu, "")

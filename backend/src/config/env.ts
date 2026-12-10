@@ -1,6 +1,10 @@
 import "dotenv/config";
 import { z } from "zod";
 
+/**
+ * Parses a comma-separated `FRONTEND_URL` list into normalized HTTP/HTTPS origin strings
+ * (without trailing slashes) for multi-domain production CORS matching.
+ */
 function parseFrontendOrigins(raw: string): string[] {
   const parts = raw
     .split(",")
