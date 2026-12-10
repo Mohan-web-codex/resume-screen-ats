@@ -47,6 +47,10 @@ function requestHeaders(init?: RequestInit): Headers {
   return headers;
 }
 
+/**
+ * Uses a 75s budget for heavy upload/OCR/AI endpoints and 25s for lightweight reads
+ * so Render Free cold starts can wake cleanly without premature abort errors.
+ */
 function timeoutForPath(path: string): number {
   return /\/(?:upload|enrich-from-file|from-resume|scan-image|scan-url|match|dream-job|generate|rewrite|start|evaluate|simulate-score|sync-to-resume|save-and-analyze|export)(?:\/|$)/u.test(path)
     ? 75_000
