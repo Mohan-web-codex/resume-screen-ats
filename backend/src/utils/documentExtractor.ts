@@ -94,6 +94,10 @@ function scheduleOcrCleanup(): void {
   ocrIdleTimer.unref();
 }
 
+/**
+ * Downscales oversized images (>1800px wide) and normalizes grayscale contrast
+ * before Tesseract OCR to keep peak memory bounded on 512 MB Render instances.
+ */
 async function preprocessImageForOcr(buffer: Buffer): Promise<Buffer> {
   try {
     const { default: sharp } = await import("sharp");

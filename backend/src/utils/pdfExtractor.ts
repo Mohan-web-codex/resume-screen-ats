@@ -18,6 +18,10 @@ const sparseTextSchema = z.object({
   text: z.string(),
 });
 
+/**
+ * Detects scanned, image-only, or glyph-corrupted PDF text that warrants
+ * multimodal Gemini extraction when an API key is available.
+ */
 export function isSparseOrCorruptedText(text: string): boolean {
   const trimmed = text.trim();
   if (!trimmed) return true;

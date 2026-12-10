@@ -90,6 +90,10 @@ function readZipEntries(buffer: Buffer, predicate: (name: string) => boolean): M
   return entries;
 }
 
+/**
+ * Extracts Word header, footer, and `<w:txbxContent>` textbox lines directly from
+ * the `.docx` ZIP archive because `mammoth.extractRawText()` omits those regions.
+ */
 function extractXmlSupplementalLines(file: Buffer): {
   headerLines: string[];
   textboxLines: string[];
