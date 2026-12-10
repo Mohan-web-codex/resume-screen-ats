@@ -4,7 +4,7 @@
 
 ResumeScreen is a local-first career intelligence workspace for reviewing resumes, understanding role fit, improving recruiter readability, and building a stronger career profile—without requiring an account.
 
-[![Next.js](https://img.shields.io/badge/Next.js-App_Router-black?logo=next.js)](https://nextjs.org/) [![Express](https://img.shields.io/badge/Express-5-339933?logo=express&logoColor=white)](https://expressjs.com/) [![Supabase](https://img.shields.io/badge/Supabase-Postgres_Storage-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com/) [![CI](https://github.com/Mohan-web-codex/resume-screen-ats/actions/workflows/ci.yml/badge.svg)](https://github.com/Mohan-web-codex/resume-screen-ats/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Next.js](https://img.shields.io/badge/Next.js-App_Router-black?logo=next.js)](https://nextjs.org/) [![Express](https://img.shields.io/badge/Express-5-339933?logo=express&logoColor=white)](https://expressjs.com/) [![Neon](https://img.shields.io/badge/Neon-Postgres_%26_Storage-00E599?logo=postgresql&logoColor=black)](https://neon.tech/) [![Supabase](https://img.shields.io/badge/Supabase-Fallback-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com/) [![CI](https://github.com/Mohan-web-codex/resume-screen-ats/actions/workflows/ci.yml/badge.svg)](https://github.com/Mohan-web-codex/resume-screen-ats/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 Live demo: coming soon — hosting is intentionally deferred.
 
@@ -43,7 +43,7 @@ backend/supabase/migrations/  Durable schema and storage setup
 docs/           API contracts, deployment notes, screenshots
 ```
 
-The API uses `routes → controllers → services`. Supabase is used when configured; local JSON/binary storage supports development and isolated verification. See [API contracts](docs/API_CONTRACTS.md) and [deployment](docs/DEPLOYMENT.md).
+The API uses `routes → controllers → services`. Persistence selects **Neon Postgres** (`DATABASE_URL` + optional S3-compatible **Neon Object Storage**) first, **Supabase** second, and local JSON/binary storage (`backend/.local-data/`) for offline development and isolated verification. Frontend deploys standalone on **Vercel**, and the Express API deploys on **Render** (`render.yaml`). See [API contracts](docs/API_CONTRACTS.md) and [deployment](docs/DEPLOYMENT.md).
 
 Security defaults:
 
@@ -72,7 +72,7 @@ npm test
 npm run verify:all
 ```
 
-`verify:all` typechecks both workspaces, builds the frontend, and runs 75 isolated backend API checks.
+`verify:all` typechecks both workspaces, builds the frontend, and runs 78 isolated backend API checks.
 
 ## Routes
 
