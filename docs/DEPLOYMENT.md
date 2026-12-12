@@ -58,3 +58,4 @@ An optional Gemini BYOK key entered in Workspace Settings stays in that browser 
 - Open the Vercel site and test PDF, DOCX, and image uploads (note: Render Free cold starts may take ~30s on the first request).
 - Run `npm run verify:all` locally before release. It forces isolated local/heuristic mode and cleans up all generated test data.
 
+- **OCR memory guard:** Image uploads are pre-downscaled (`<= 1800px` wide) and queued sequentially (`25s` worker TTL) to stay within Render's 512 MB RAM tier.
