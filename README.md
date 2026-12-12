@@ -49,7 +49,7 @@ Security defaults:
 
 - Server credentials stay in `backend/.env`; the browser only receives the public API origin.
 - Production CORS is origin-allowlisted; Helmet headers, compression, and tiered rate limits are enabled.
-- Uploads are size- and type-limited; private portfolio targets are blocked before fetch.
+- Uploads are size- and type-limited (4 MB max across PDF, DOCX, PNG, JPG, and WEBP); private portfolio targets are blocked before fetch.
 - Profile PIN data stays browser-held and is protected with SHA-256; no account or OAuth is required.
 
 ## Quickstart
