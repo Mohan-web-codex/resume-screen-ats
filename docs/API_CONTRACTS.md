@@ -383,3 +383,8 @@ Optional `x-profile-pin-hash`; a matching digest is required for a locked profil
 ## TypeScript contracts
 
 Shared declarations are exported from `shared/types/index.ts`; creator-specific schemas are in `shared/types/creator.types.ts`, and resume/module payloads are in `shared/types/resume.types.ts` and `shared/types/module.types.ts`.
+
+## Health & Upload Error Codes
+
+- `GET /api/health`: returns `{ status: "ok", timestamp, databaseMode, storageMode, executionMode }`.
+- `422 Unprocessable Entity`: returned on password-protected/corrupt PDFs and legacy `.doc` (OLE2) uploads with actionable export guidance.
