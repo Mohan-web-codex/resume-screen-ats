@@ -105,3 +105,5 @@ Hosting is intentionally left for the project owner to configure later.
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+- Verified Neon Postgres, Render API, and Vercel frontend deployment.
