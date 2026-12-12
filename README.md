@@ -100,6 +100,7 @@ Hosting is intentionally left for the project owner to configure later.
 - [Contributing guide](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 - [API contracts](docs/API_CONTRACTS.md)
+- [Architecture overview](docs/ARCHITECTURE.md)
 - [Deployment guide](docs/DEPLOYMENT.md)
 
 ## License
