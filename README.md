@@ -110,3 +110,5 @@ MIT. See [LICENSE](LICENSE).
 - Verified Neon Postgres, Render API, and Vercel frontend deployment.
 
 - Zero-account local-first workflow with optional SHA-256 PIN lock.
+
+- Two-column PDFs preserve Column 1 before Column 2 reading order.
