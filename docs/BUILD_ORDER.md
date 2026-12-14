@@ -13,3 +13,5 @@ Phase 1 backend modules and the Smart Resume Creator are implemented. The sequen
 9. **Career profile (`career-profile`)** - multi-format resume autofill and profile merging, missing-field evaluation, ATS resume sync, and optional PIN-protected local/server vault.
 
 Shared API contracts live in `docs/API_CONTRACTS.md`. Run `npm run verify:all` from the repository root to typecheck both workspaces, build the frontend, and run backend end-to-end certification.
+
+- Phase 5 runs 78 isolated backend API checks via verify:all.
