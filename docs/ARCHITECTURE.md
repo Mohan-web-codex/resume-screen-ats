@@ -6,3 +6,5 @@
 - **Persistence Priority:** Neon Postgres (`DATABASE_URL`) + S3-compatible Neon Object Storage (`neon-s3`) or local binary fallback (`local-fallback`) → Supabase (`supabase`) → local `.local-data/` (`local`).
 
 - Frontend uses standalone @/lib/uploadLimits (4 MB) for Vercel builds.
+
+- Legacy .doc (OLE2) and encrypted PDFs return HTTP 422 guidance.
