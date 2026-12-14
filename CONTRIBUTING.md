@@ -32,3 +32,5 @@ Also review `git status` and confirm local environment files, generated data, an
 Use a short imperative subject, such as `fix: reject malformed profile uploads` or `docs: clarify local setup`.
 
 - Run npm run verify:all before opening a pull request.
+
+- Keep frontend and backend typechecks passing with zero warnings.
