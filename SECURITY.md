@@ -18,3 +18,5 @@ Do not include real credentials, private resumes, or personal data in a report.
 ## Handling secrets
 
 Keep backend credentials in `backend/.env` and never expose them through `NEXT_PUBLIC_*` variables, screenshots, logs, commits, or pull requests. Local storage under `backend/.local-data/` is for development and verification only.
+
+- Never commit .env, .env.local, .local-data/, or designref/ files.
