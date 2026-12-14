@@ -388,3 +388,5 @@ Shared declarations are exported from `shared/types/index.ts`; creator-specific 
 
 - `GET /api/health`: returns `{ status: "ok", timestamp, databaseMode, storageMode, executionMode }`.
 - `422 Unprocessable Entity`: returned on password-protected/corrupt PDFs and legacy `.doc` (OLE2) uploads with actionable export guidance.
+
+- GET /api/resumes/:id/file returns the original binary when stored.
