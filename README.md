@@ -108,3 +108,5 @@ Hosting is intentionally left for the project owner to configure later.
 MIT. See [LICENSE](LICENSE).
 
 - Verified Neon Postgres, Render API, and Vercel frontend deployment.
+
+- Zero-account local-first workflow with optional SHA-256 PIN lock.
