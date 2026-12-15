@@ -7,6 +7,7 @@ import { calculateAtsScore, calculateShortlistProbability } from "../../utils/at
 import { HttpError } from "../../utils/http.js";
 import { parseResumeProfile } from "../../utils/profileParser.js";
 import { extractDocument } from "../../utils/documentExtractor.js";
+import { assertValidResumeDocument } from "../../utils/resumeVerifier.js";
 import { requiredSkillsForCustomRole, resolveRole, roleCatalog } from "../../utils/roleCatalog.js";
 import { normalizeSkillList } from "../../utils/skillTaxonomy.js";
 
@@ -116,6 +117,17 @@ export async function ingestResumeBuffer(
     if (error instanceof HttpError) throw error;
     throw new HttpError(400, "Unable to extract text from the uploaded file.");
   }
+  const imageInput = extraction.format === "png" || extraction.format === "jpeg" || extraction.format === "webp"
+    ? {
+      data: buffer,
+      mimeType: extraction.format === "png" ? "image/png" : extraction.format === "webp" ? "image/webp" : "image/jpeg",
+    }
+    : undefined;
+  await assertValidResumeDocument(extraction.rawText, {
+    pageCount: extraction.pageCount,
+    apiKey,
+    image: imageInput,
+  });
   const deterministicProfile = parseResumeProfile(extraction.rawText);
   const parsedProfileResult = await generateJson(
     `Extract a resume profile from the supplied text. Do not infer missing facts; use null for missing contact values and empty arrays for absent sections. Keep experience bullets and project descriptions faithful to the source. Text:\n${extraction.rawText.slice(0, 18000)}`,

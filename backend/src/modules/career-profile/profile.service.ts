@@ -19,6 +19,7 @@ import { calculateAtsScore } from "../../utils/atsScoring.js";
 import { extractDocument } from "../../utils/documentExtractor.js";
 import { HttpError, ProfileLockedError } from "../../utils/http.js";
 import { parseResumeProfile } from "../../utils/profileParser.js";
+import { assertValidResumeDocument } from "../../utils/resumeVerifier.js";
 import { extractCanonicalSkills } from "../../utils/skillTaxonomy.js";
 import { getResumeOrThrow } from "../resumes/resumes.service.js";
 import { saveAndAnalyzeDraft } from "../resume-creator/creator.service.js";
@@ -500,13 +501,18 @@ export async function enrichProfileFromFile(
     if (error instanceof HttpError) throw error;
     throw new HttpError(400, "Unable to extract profile details from the uploaded file.");
   }
-  const parsedProfile = parseResumeProfile(extraction.rawText);
   const image = extraction.format === "png" || extraction.format === "jpeg" || extraction.format === "webp"
     ? {
       data: file.buffer,
       mimeType: extraction.format === "png" ? "image/png" : extraction.format === "webp" ? "image/webp" : "image/jpeg",
     }
     : undefined;
+  await assertValidResumeDocument(extraction.rawText, {
+    pageCount: extraction.pageCount,
+    apiKey,
+    image,
+  });
+  const parsedProfile = parseResumeProfile(extraction.rawText);
   const { extracted, executionMode } = await extractProfile(extraction.rawText, parsedProfile, apiKey, image);
   const sourceProfile = profileFromExtraction(extracted, mode === "merge" ? existingProfile?.id ?? newId() : newId(), mode === "merge" ? existingProfile?.linkedResumeId ?? null : null);
   const profile = mode === "merge" ? mergeExistingProfile(sourceProfile, existingProfile) : sourceProfile;
