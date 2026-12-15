@@ -40,6 +40,7 @@ import {
   scanCreatorUrl,
 } from "@/lib/apiClient";
 import { sanitizeResumeText } from "@/lib/textSanitizer";
+import { BuilderSkeleton } from "@/components/ui/SkeletonLoaders";
 import { resolveActiveResumeId } from "@/lib/navigation";
 import { useCareerProfile } from "@/lib/profileStore";
 import { updateAppSettings, useAppSettings } from "@/lib/settingsStore";
@@ -1165,7 +1166,7 @@ function ResumeCreatorStudio() {
           role="tab"
           type="button"
         >
-          Edit Sections
+          Edit Stage (1–5)
         </button>
         <button
           aria-selected={mobilePane === "preview"}
@@ -1174,7 +1175,7 @@ function ResumeCreatorStudio() {
           role="tab"
           type="button"
         >
-          Live Preview
+          Live ATS Preview
         </button>
         <button
           aria-selected={mobilePane === "style"}
@@ -1924,13 +1925,23 @@ function ResumeCreatorStudio() {
           </section>
         </aside>
       </div>
+
+      {/* Mobile Floating Preview / Edit Toggle */}
+      <button
+        className="fixed bottom-5 right-5 z-30 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#0A66C2] px-4 py-2.5 text-xs font-semibold text-white shadow-lg transition-transform active:scale-95 lg:hidden"
+        onClick={() => setMobilePane((prev) => (prev === "preview" ? "edit" : "preview"))}
+        type="button"
+      >
+        <FileText size={14} />
+        <span>{mobilePane === "preview" ? "Back to Edit Stage" : "Live ATS Preview"}</span>
+      </button>
     </main>
   );
 }
 
 export default function ResumeCreatorPage() {
   return (
-    <Suspense fallback={<main className="page-shell"><p className="text-xs text-[#4B5563]">Loading 5-stage Resume Builder…</p></main>}>
+    <Suspense fallback={<main className="page-shell"><BuilderSkeleton /></main>}>
       <ResumeCreatorStudio />
     </Suspense>
   );
