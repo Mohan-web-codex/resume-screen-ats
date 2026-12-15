@@ -190,9 +190,9 @@ export function AnalyzeResumeModal({ open, onClose, onAnalyzed }: AnalyzeResumeM
         </div>
 
         {/* Option A: Existing Profile / Saved Resume */}
-        <div className="mt-4 rounded-xl border border-[#E4CFFD] bg-[#F5EEFE] p-4">
+        <div className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#EFF6FF] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#5B21B6]">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#004182]">
               <UserCheck size={15} />
               <span>Option A · Use Existing Profile or Saved Resume</span>
             </div>
@@ -209,7 +209,7 @@ export function AnalyzeResumeModal({ open, onClose, onAnalyzed }: AnalyzeResumeM
             </button>
           </div>
           {resumes.length > 0 && (
-            <div className="mt-2.5 flex items-center gap-2 border-t border-[#E4CFFD] pt-2.5">
+            <div className="mt-2.5 flex items-center gap-2 border-t border-[#E2E8F0] pt-2.5">
               <select
                 aria-label="Select a saved resume"
                 className="field min-w-0 flex-1 bg-white py-1.5 text-xs"
@@ -254,10 +254,10 @@ export function AnalyzeResumeModal({ open, onClose, onAnalyzed }: AnalyzeResumeM
           <div
             className={`upload-dropzone flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-5 py-7 text-center transition-colors ${
               selectedFile
-                ? "border-[#37BB40] bg-[#EAF9EC]"
+                ? "border-[#37BB40] bg-[#ECFDF5]"
                 : dragOver
-                  ? "drag-over border-[#7C3AED] bg-[#F5EEFE]"
-                  : "border-[#D2D2D2] bg-[#F7F7F9] hover:border-[#BA7DF2]"
+                  ? "drag-over border-[#0A66C2] bg-[#EFF6FF]"
+                  : "border-[#D2D2D2] bg-[#F7F7F9] hover:border-[#0A66C2]"
             }`}
             onClick={() => !busy && pickerRef.current?.click()}
             onDragEnter={(event) => {
@@ -284,7 +284,7 @@ export function AnalyzeResumeModal({ open, onClose, onAnalyzed }: AnalyzeResumeM
                   <CheckCircle2 size={22} />
                 </span>
                 <p className="mt-3 text-sm font-bold text-[#1F1F1F]">File Selected</p>
-                <p className="mt-1 max-w-full truncate text-xs font-medium text-[#15803D]">
+                <p className="mt-1 max-w-full truncate text-xs font-medium text-[#065F46]">
                   {selectedFile.name} · {formatBytes(selectedFile.size)}
                 </p>
                 <span className="mt-2 text-xs font-semibold text-[#4D4B4B] underline">
@@ -293,7 +293,7 @@ export function AnalyzeResumeModal({ open, onClose, onAnalyzed }: AnalyzeResumeM
               </>
             ) : (
               <>
-                <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#F5EEFE] text-[#7C3AED]">
+                <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#EFF6FF] text-[#0A66C2]">
                   <FileUp size={22} />
                 </span>
                 <p className="mt-3 text-sm font-semibold text-[#1F1F1F]">
@@ -309,10 +309,10 @@ export function AnalyzeResumeModal({ open, onClose, onAnalyzed }: AnalyzeResumeM
 
         {/* What We'll Analyze */}
         <div className="mt-4 rounded-xl bg-[#F7F7F9] p-4">
-          <p className="text-xs font-bold text-[#5B21B6]">What We&apos;ll Analyze</p>
+          <p className="text-xs font-bold text-[#004182]">What We&apos;ll Analyze</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div className="flex items-start gap-2">
-              <FileCheck2 className="mt-0.5 shrink-0 text-[#7C3AED]" size={15} />
+              <FileCheck2 className="mt-0.5 shrink-0 text-[#0A66C2]" size={15} />
               <div>
                 <p className="text-xs font-semibold text-[#1F1F1F]">ATS Compatibility</p>
                 <p className="mt-1 text-xs leading-4 text-[#4D4B4B]">
@@ -333,7 +333,7 @@ export function AnalyzeResumeModal({ open, onClose, onAnalyzed }: AnalyzeResumeM
         </div>
 
         {Boolean(busy) && slowWake && (
-          <p className="mt-3 rounded-xl border border-[#E4CFFD] bg-[#F5EEFE] px-3.5 py-2.5 text-xs font-medium text-[#5B21B6]" role="status">
+          <p className="mt-3 rounded-xl border border-[#E2E8F0] bg-[#EFF6FF] px-3.5 py-2.5 text-xs font-medium text-[#004182]" role="status">
             Analyzing document (first request may take ~30s while the server wakes up)…
           </p>
         )}

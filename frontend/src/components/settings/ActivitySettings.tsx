@@ -308,8 +308,8 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
                 <button
                   className={`min-h-9 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                     filter === kind
-                      ? "border-[#7C3AED] bg-[#7C3AED] text-white"
-                      : "border-[#E3E3E3] bg-white text-[#4D4B4B] hover:border-[#BA7DF2]"
+                      ? "border-[#0A66C2] bg-[#0A66C2] text-white"
+                      : "border-[#E3E3E3] bg-white text-[#4D4B4B] hover:border-[#0A66C2]"
                   }`}
                   key={kind}
                   onClick={() => setFilter(kind)}
@@ -349,7 +349,7 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
                           ? "bg-[#FEF2F2] text-[#991B1B]"
                           : isImage
                             ? "bg-[#FEF3C7] text-[#92400E]"
-                            : "bg-[#F5EEFE] text-[#7C3AED]"
+                            : "bg-[#EFF6FF] text-[#0A66C2]"
                       }`}
                     >
                       {isImage ? <FileImage size={20} /> : <FileText size={20} />}
@@ -390,7 +390,7 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
               })}
             {!loading && !visible.length && (
               <div className="card p-8 text-center">
-                <FileText className="mx-auto text-[#7C3AED]" size={24} />
+                <FileText className="mx-auto text-[#0A66C2]" size={24} />
                 <p className="mt-2 text-sm font-semibold text-[#1F1F1F]">
                   {owned.length ? "No resumes match this filter." : "No resumes are saved to this browser yet."}
                 </p>
@@ -430,7 +430,7 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
           <h2 className="text-base font-bold text-[#1F1F1F]">AI &amp; Backend Engine</h2>
           <div
             className={`mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold ${
-              health ? "bg-[#EAF9EC] text-[#15803D]" : "bg-[#FEF2F2] text-[#991B1B]"
+              health ? "bg-[#ECFDF5] text-[#065F46]" : "bg-[#FEF2F2] text-[#991B1B]"
             }`}
           >
             {health ? <CheckCircle2 size={15} /> : <CircleX size={15} />}
@@ -507,8 +507,8 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
                   aria-pressed={settings.experienceLevel === level}
                   className={`min-h-9 rounded-lg border text-xs font-semibold transition-colors ${
                     settings.experienceLevel === level
-                      ? "border-[#7C3AED] bg-[#7C3AED] text-white"
-                      : "border-[#E3E3E3] bg-[#F7F7F9] text-[#4D4B4B] hover:border-[#BA7DF2]"
+                      ? "border-[#0A66C2] bg-[#0A66C2] text-white"
+                      : "border-[#E3E3E3] bg-[#F7F7F9] text-[#4D4B4B] hover:border-[#0A66C2]"
                   }`}
                   key={level}
                   onClick={() => updateAppSettings({ experienceLevel: level })}
@@ -524,14 +524,14 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
             Target ATS Threshold
             <span className="flex items-center gap-3">
               <input
-                className="flex-1 accent-[#7C3AED]"
+                className="flex-1 accent-[#0A66C2]"
                 max={100}
                 min={0}
                 onChange={(event) => updateAppSettings({ targetAtsScore: Number(event.target.value) })}
                 type="range"
                 value={settings.targetAtsScore}
               />
-              <b className="tabular-nums text-sm text-[#7C3AED]">{settings.targetAtsScore}%</b>
+              <b className="tabular-nums text-sm text-[#0A66C2]">{settings.targetAtsScore}%</b>
             </span>
           </label>
         </section>
@@ -547,7 +547,7 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
                     aria-pressed={settings.preferredExportFormat === format}
                     className={`min-h-9 rounded-lg border text-xs font-bold transition-colors ${
                       settings.preferredExportFormat === format
-                        ? "border-[#7C3AED] bg-[#7C3AED] text-white"
+                        ? "border-[#0A66C2] bg-[#0A66C2] text-white"
                         : "border-[#E3E3E3] bg-[#F7F7F9] text-[#4D4B4B]"
                     }`}
                     key={format}
@@ -568,7 +568,7 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
                     aria-pressed={settings.preferredPageSize === size}
                     className={`min-h-9 rounded-lg border text-xs font-bold transition-colors ${
                       settings.preferredPageSize === size
-                        ? "border-[#7C3AED] bg-[#7C3AED] text-white"
+                        ? "border-[#0A66C2] bg-[#0A66C2] text-white"
                         : "border-[#E3E3E3] bg-[#F7F7F9] text-[#4D4B4B]"
                     }`}
                     key={size}
@@ -585,7 +585,7 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
           <label className="mt-4 flex cursor-pointer items-start gap-2.5">
             <input
               checked={settings.showDeveloperJson}
-              className="mt-0.5 accent-[#7C3AED]"
+              className="mt-0.5 accent-[#0A66C2]"
               onChange={(event) => updateAppSettings({ showDeveloperJson: event.target.checked })}
               type="checkbox"
             />

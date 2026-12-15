@@ -350,7 +350,7 @@ export default function ActiveHomeDashboardPage() {
           {stages.map((stage, index) => (
             <div
               className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 ${
-                stage.done ? "border-[#BCEBC0] bg-[#EAF9EC]" : "border-[#E3E3E3] bg-[#F7F7F9]"
+                stage.done ? "border-[#A7F3D0] bg-[#ECFDF5]" : "border-[#E3E3E3] bg-[#F7F7F9]"
               }`}
               key={stage.label}
             >
@@ -361,7 +361,7 @@ export default function ActiveHomeDashboardPage() {
               >
                 {stage.done ? "✓" : index + 1}
               </span>
-              <span className={`text-[11px] leading-tight font-semibold ${stage.done ? "text-[#15803D]" : "text-[#4D4B4B]"}`}>
+              <span className={`text-[11px] leading-tight font-semibold ${stage.done ? "text-[#065F46]" : "text-[#4D4B4B]"}`}>
                 {stage.label}
               </span>
             </div>
@@ -380,9 +380,17 @@ export default function ActiveHomeDashboardPage() {
               <>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#7C3AED] text-base font-bold text-white ring-2 ring-[#BA7DF2]/40">
-                      {initials}
-                    </span>
+                    {career.profile.personal.photoUrl ? (
+                      <img
+                        alt={career.profile.personal.fullName || "Profile photo"}
+                        className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-[#0A66C2]/40"
+                        src={career.profile.personal.photoUrl}
+                      />
+                    ) : (
+                      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#0A66C2] text-base font-bold text-white ring-2 ring-[#0A66C2]/40">
+                        {initials}
+                      </span>
+                    )}
                     <div className="min-w-0">
                       <h2 className="truncate text-base font-bold text-white">
                         {career.profile.personal.fullName || "Career Profile"}
@@ -393,7 +401,7 @@ export default function ActiveHomeDashboardPage() {
                     </div>
                   </div>
                   <Link
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#404040] bg-[#2C2B2B] px-2.5 py-1.5 text-xs font-semibold text-white hover:border-[#BA7DF2]"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#404040] bg-[#2C2B2B] px-2.5 py-1.5 text-xs font-semibold text-white hover:border-[#0A66C2]"
                     href="/profile"
                   >
                     <PencilLine size={12} />
@@ -404,13 +412,13 @@ export default function ActiveHomeDashboardPage() {
                 <div className="mt-4 grid gap-1.5 text-xs text-[#D2D2D2]">
                   {career.profile.personal.location && (
                     <p className="flex items-center gap-2 truncate">
-                      <MapPin className="shrink-0 text-[#BA7DF2]" size={13} />
+                      <MapPin className="shrink-0 text-[#0A66C2]" size={13} />
                       <span className="truncate">{career.profile.personal.location}</span>
                     </p>
                   )}
                   {career.profile.personal.email && (
                     <p className="flex items-center gap-2 truncate">
-                      <Mail className="shrink-0 text-[#BA7DF2]" size={13} />
+                      <Mail className="shrink-0 text-[#0A66C2]" size={13} />
                       <span className="truncate">{career.profile.personal.email}</span>
                     </p>
                   )}
@@ -448,7 +456,7 @@ export default function ActiveHomeDashboardPage() {
           <section className="card p-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-[#1F1F1F]">Career Readiness Checklist</h2>
-              <span className="tabular-nums text-xs font-bold text-[#7C3AED]">
+              <span className="tabular-nums text-xs font-bold text-[#0A66C2]">
                 {checklistItems.filter((item) => item.done).length}/{checklistItems.length}
               </span>
             </div>
@@ -519,12 +527,12 @@ export default function ActiveHomeDashboardPage() {
                     const meetsTarget = (scoreVal ?? 0) >= settings.targetAtsScore;
                     return (
                       <article
-                        className="flex flex-col gap-3 rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-4 transition-colors hover:border-[#BA7DF2]"
+                        className="flex flex-col gap-3 rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-4 transition-colors hover:border-[#0A66C2]"
                         key={item.id}
                       >
                         <div className="flex items-center justify-between gap-3 min-w-0">
                           <div className="flex items-center gap-3 min-w-0 flex-1">
-                            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#F5EEFE] text-[#7C3AED]">
+                            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#EFF6FF] text-[#0A66C2]">
                               <FileText size={19} />
                             </span>
                             <div className="min-w-0 flex-1">
@@ -616,7 +624,7 @@ export default function ActiveHomeDashboardPage() {
             {activeTab === "drafts" && (
               <div className="mt-4 grid gap-3">
                 {creatorDraft && (creatorDraft.personal.fullName || creatorDraft.summary || creatorDraft.experience.length > 0) ? (
-                  <article className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E4CFFD] bg-[#F5EEFE] p-4">
+                  <article className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#EFF6FF] p-4">
                     <div className="min-w-0 flex-1">
                       <span className="pill pill-green mb-1.5">Local Autosave Draft</span>
                       <p className="truncate text-sm font-bold text-[#1F1F1F]">
@@ -714,7 +722,7 @@ export default function ActiveHomeDashboardPage() {
 
             <div className="mt-4 rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-4 text-[#1F1F1F]">
               <p className="text-sm font-bold text-[#1F1F1F]">{previewName}</p>
-              <p className="mt-0.5 text-xs font-semibold text-[#7C3AED]">{previewHeadline}</p>
+              <p className="mt-0.5 text-xs font-semibold text-[#0A66C2]">{previewHeadline}</p>
               <div className="mt-3 border-t border-[#E3E3E3] pt-3">
                 <p className="text-xs font-bold text-[#4D4B4B]">Summary</p>
                 <p className="mt-1 line-clamp-3 text-xs leading-5 text-[#4D4B4B]">{previewSummary}</p>
@@ -735,7 +743,7 @@ export default function ActiveHomeDashboardPage() {
                   <p className="text-xs font-bold text-[#4D4B4B]">Skills</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {previewSkills.slice(0, 6).map((skill) => (
-                      <span className="rounded bg-[#F5EEFE] px-2 py-0.5 text-[11px] font-semibold text-[#5B21B6]" key={skill}>
+                      <span className="rounded bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-semibold text-[#004182]" key={skill}>
                         {skill}
                       </span>
                     ))}
@@ -764,7 +772,7 @@ export default function ActiveHomeDashboardPage() {
           <section className="card p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="eyebrow">Target Role Fit</span>
-              <Target className="text-[#7C3AED]" size={16} />
+              <Target className="text-[#0A66C2]" size={16} />
             </div>
             <h2 className="mt-1 text-base font-bold text-[#1F1F1F]">
               {dreamJob?.targetRole || career.profile?.workingStatus.targetDreamRole || roles?.roles[0]?.roleTitle || "Choose a target role"}
