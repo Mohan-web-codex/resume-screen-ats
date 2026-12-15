@@ -77,6 +77,7 @@ export default function ScanPage() {
                 <ul className="mt-3 space-y-2">
                   {result.spotlightZones
                     .filter((zone) => zone.type === "anchor")
+                    .slice(0, 4)
                     .map((zone, index) => (
                       <li
                         className="rounded-xl border border-[#E2E8F0] bg-[#EFF6FF] p-3 text-xs text-[#1F1F1F]"
@@ -94,19 +95,41 @@ export default function ScanPage() {
             <section className="card p-5">
               <h2 className="text-sm font-bold text-[#1F1F1F]">Wall-of-text warnings</h2>
               {result.denseParagraphs.length ? (
-                <ul className="mt-3 space-y-2">
-                  {result.denseParagraphs.map((paragraph, index) => (
-                    <li
-                      className="rounded-xl border border-[#FDE68A] bg-[#FEF3C7] p-3"
-                      key={`${paragraph.page}-${index}`}
-                    >
-                      <p className="text-xs font-bold text-[#92400E]">
-                        Page {paragraph.page} · {paragraph.wordCount} words · about {paragraph.lineCount} lines
-                      </p>
-                      <p className="mt-1 text-xs text-[#92400E]">{paragraph.text}</p>
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <ul className="mt-3 space-y-2">
+                    {result.denseParagraphs.slice(0, 3).map((paragraph, index) => (
+                      <li
+                        className="rounded-xl border border-[#FDE68A] bg-[#FEF3C7] p-3"
+                        key={`${paragraph.page}-${index}`}
+                      >
+                        <p className="text-xs font-bold text-[#92400E]">
+                          Page {paragraph.page} · {paragraph.wordCount} words · about {paragraph.lineCount} lines
+                        </p>
+                        <p className="mt-1 line-clamp-2 text-xs text-[#92400E]">{paragraph.text}</p>
+                      </li>
+                    ))}
+                  </ul>
+                  {result.denseParagraphs.length > 3 && (
+                    <details className="mt-3">
+                      <summary className="cursor-pointer text-xs font-semibold text-[#0A66C2]">
+                        Show {result.denseParagraphs.length - 3} more warnings
+                      </summary>
+                      <ul className="mt-2 space-y-2">
+                        {result.denseParagraphs.slice(3).map((paragraph, index) => (
+                          <li
+                            className="rounded-xl border border-[#FDE68A] bg-[#FEF3C7] p-3"
+                            key={`${paragraph.page}-extra-${index}`}
+                          >
+                            <p className="text-xs font-bold text-[#92400E]">
+                              Page {paragraph.page} · {paragraph.wordCount} words
+                            </p>
+                            <p className="mt-1 text-xs text-[#92400E]">{paragraph.text}</p>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </>
               ) : (
                 <p className="mt-3 text-xs font-semibold text-[#065F46]">No dense paragraphs detected.</p>
               )}
