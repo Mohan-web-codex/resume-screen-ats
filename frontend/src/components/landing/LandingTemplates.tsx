@@ -8,74 +8,74 @@ const TEMPLATE_STYLES = [
   {
     name: "Executive Clean",
     meta: "0 Parser Traps · High-Clarity Hierarchy",
-    surfaceClass: "bg-[#37BB40] text-[#142616]",
-    metaClass: "text-[#142616]/85",
+    surfaceClass: "bg-[#FFFFFF] text-[#111827] border border-[#E2E8F0]",
+    metaClass: "text-[#4B5563]",
     candidate: "Jordan Blake",
     role: "Staff Backend Engineer",
-    accentBar: "bg-[#15803D]",
+    accentBar: "bg-[#057642]",
     tagText: "ATS 96/100",
-    tagClass: "bg-[#EAF9EC] text-[#15803D]",
+    tagClass: "bg-[#ECFDF5] text-[#065F46]",
   },
   {
     name: "Tech-Friendly ATS",
     meta: "Canonical Skills · Stack Grouped",
-    surfaceClass: "bg-[#7C3AED] text-white",
-    metaClass: "text-white/85",
+    surfaceClass: "bg-[#FFFFFF] text-[#111827] border border-[#E2E8F0]",
+    metaClass: "text-[#4B5563]",
     candidate: "Priya Nair",
     role: "Full-Stack Platform Engineer",
-    accentBar: "bg-[#7C3AED]",
+    accentBar: "bg-[#0A66C2]",
     tagText: "Single-Column",
-    tagClass: "bg-[#F5EEFE] text-[#5B21B6]",
+    tagClass: "bg-[#EFF6FF] text-[#004182]",
   },
   {
     name: "Solid Project Impact",
     meta: "Truth-Locked Bullets · Project Proof",
-    surfaceClass: "bg-[#393939] text-white border border-[#4D4B4B]",
-    metaClass: "text-[#D2D2D2]",
+    surfaceClass: "bg-[#FFFFFF] text-[#111827] border border-[#E2E8F0]",
+    metaClass: "text-[#4B5563]",
     candidate: "Devon Morales",
     role: "Machine Learning Engineer",
-    accentBar: "bg-[#1F1F1F]",
+    accentBar: "bg-[#111827]",
     tagText: "PDF & DOCX",
-    tagClass: "bg-[#F2F2F5] text-[#1F1F1F]",
+    tagClass: "bg-[#F1F5F9] text-[#111827]",
   },
   {
     name: "Minimalist Focus",
     meta: "6-Second F-Pattern Anchor",
-    surfaceClass: "bg-[#BA7DF2] text-[#1F1F1F]",
-    metaClass: "text-[#1F1F1F]/80",
+    surfaceClass: "bg-[#FFFFFF] text-[#111827] border border-[#E2E8F0]",
+    metaClass: "text-[#4B5563]",
     candidate: "Hannah Lin",
     role: "Product Infrastructure Lead",
-    accentBar: "bg-[#BA7DF2]",
+    accentBar: "bg-[#0A66C2]",
     tagText: "Recruiter-Tested",
-    tagClass: "bg-[#F5EEFE] text-[#5B21B6]",
+    tagClass: "bg-[#EFF6FF] text-[#004182]",
   },
 ];
 
 export function LandingTemplates() {
   return (
-    <section className="landing-dark-band py-16 text-white lg:py-24" id="templates">
-      <div className="mx-auto grid w-[min(1240px,calc(100%-32px))] items-center gap-10 sm:w-[min(1240px,calc(100%-48px))] lg:grid-cols-[0.82fr_1.18fr] lg:gap-12">
+    <section className="landing-dark-band py-16 lg:py-20" id="templates">
+      <div className="mx-auto grid w-[min(1200px,calc(100%-32px))] items-center gap-10 sm:w-[min(1200px,calc(100%-48px))] lg:grid-cols-[0.82fr_1.18fr] lg:gap-12">
         {/* Left Copy */}
         <div className="min-w-0">
           <KineticHeading
             as="h2"
-            className="text-[clamp(1.9rem,3.6vw,2.85rem)] font-bold leading-[1.12] tracking-[-0.03em]"
+            className="text-[clamp(1.85rem,3.4vw,2.65rem)] font-bold leading-[1.15] tracking-[-0.03em]"
             mode="inView"
             segments={[
-              { text: "Build your Standout Resume", className: "text-white" },
-              { text: "with a Recruiter-Tested Layout.", className: "text-[#A9A9A9]" },
+              { text: "Build an ATS-clean resume", className: "text-[#111827]" },
+              { text: "with recruiter-tested hierarchy.", className: "text-[#4B5563]" },
             ]}
           />
 
           <ScrollReveal delay={0.08}>
-            <p className="mt-4 max-w-[46ch] text-sm leading-relaxed text-[#D2D2D2] sm:text-base">
-              Avoid brittle multi-column tables and floating textboxes that scramble applicant tracking parsers. Compose clean single-column hierarchy and export ready-to-submit PDF or DOCX files.
+            <p className="mt-4 max-w-[46ch] text-sm leading-relaxed text-[#4B5563] sm:text-base">
+              Avoid brittle multi-column tables and floating textboxes that scramble applicant tracking parsers. Compose clean single-column hierarchy in our 5-stage builder and export ready-to-submit PDF or DOCX files.
             </p>
 
             <div className="mt-7">
               <Link
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-bold text-[#1F1F1F] transition-colors duration-150 hover:bg-[#F5EEFE]"
-                href="/profile"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#0A66C2] px-6 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#004182]"
+                href="/resume-creator"
               >
                 Open Resume Builder
                 <ArrowRight size={15} />
@@ -120,7 +120,7 @@ export function LandingTemplates() {
                     <div className="h-1.5 w-4/5 rounded bg-[#F2F2F5]" />
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between border-t border-[#E3E3E3] pt-2.5 text-[11px] font-semibold text-[#15803D]">
+                  <div className="mt-3 flex items-center justify-between border-t border-[#E3E3E3] pt-2.5 text-[11px] font-semibold text-[#065F46]">
                     <span className="inline-flex items-center gap-1">
                       <CheckCircle2 size={12} />
                       Clean Extractable Text

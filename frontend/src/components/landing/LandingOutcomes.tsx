@@ -51,7 +51,7 @@ export function LandingOutcomesAndFooter({
         </section>
 
         {/* Clean Structured Footer */}
-        <footer className="mx-auto w-[min(1240px,calc(100%-32px))] rounded-[28px] border border-[#E4CFFD] bg-white px-6 py-8 shadow-sm sm:w-[min(1240px,calc(100%-48px))] sm:px-10 sm:py-10">
+        <footer className="mx-auto w-[min(1240px,calc(100%-32px))] rounded-[28px] border border-[#E2E8F0] bg-white px-6 py-8 shadow-sm sm:w-[min(1240px,calc(100%-48px))] sm:px-10 sm:py-10">
           <div className="grid gap-10 lg:grid-cols-12">
             <div className="lg:col-span-5">
               <Link
@@ -66,7 +66,7 @@ export function LandingOutcomesAndFooter({
               <p className="mt-3 max-w-xs text-sm leading-relaxed text-[#4D4B4B]">
                 Local-first ATS resume screening, role probability benchmarking, and truth-locked resume creation.
               </p>
-              <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#BCEBC0] bg-[#EAF9EC] px-3 py-1.5 text-xs font-semibold text-[#15803D]">
+              <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1.5 text-xs font-semibold text-[#065F46]">
                 <ShieldCheck size={14} />
                 <span>Browser-Local Privacy · Zero OAuth</span>
               </div>
@@ -75,43 +75,43 @@ export function LandingOutcomesAndFooter({
             <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:col-span-7">
               <div className="grid content-start gap-2.5">
                 <h3 className="text-sm font-bold text-[#1F1F1F]">Workflow</h3>
-                <Link className="text-xs font-medium text-[#4D4B4B] transition-colors hover:text-[#7C3AED]" href="/profile">
+                <Link className="text-xs font-medium text-[#4D4B4B] transition-colors hover:text-[#0A66C2]" href="/profile">
                   Create Career Profile
                 </Link>
                 <button
-                  className="text-left text-xs font-medium text-[#4D4B4B] transition-colors hover:text-[#7C3AED]"
+                  className="text-left text-xs font-medium text-[#4D4B4B] transition-colors hover:text-[#0A66C2]"
                   onClick={onTriggerUpload}
                   type="button"
                 >
                   Auto-Fill from Resume
                 </button>
-                <a className="text-xs font-medium text-[#4D4B4B] transition-colors hover:text-[#7C3AED]" href="#workflow">
+                <a className="text-xs font-medium text-[#4D4B4B] transition-colors hover:text-[#0A66C2]" href="#workflow">
                   5-Step Profile Flow
                 </a>
               </div>
 
               <div className="grid content-start gap-2.5">
                 <h3 className="text-sm font-bold text-[#1F1F1F]">Capabilities</h3>
-                <a className="text-xs font-medium text-[#4D4B4B] transition-colors hover:text-[#7C3AED]" href="#features">
+                <a className="text-xs font-medium text-[#4D4B4B] transition-colors hover:text-[#0A66C2]" href="#features">
                   ATS Parser X-Ray
                 </a>
-                <a className="text-xs font-medium text-[#4D4B4B] transition-colors hover:text-[#7C3AED]" href="#templates">
+                <a className="text-xs font-medium text-[#4D4B4B] transition-colors hover:text-[#0A66C2]" href="#templates">
                   Template Layouts
                 </a>
-                <a className="text-xs font-medium text-[#4D4B4B] transition-colors hover:text-[#7C3AED]" href="#rewriter-spotlight">
+                <a className="text-xs font-medium text-[#4D4B4B] transition-colors hover:text-[#0A66C2]" href="#rewriter-spotlight">
                   Truth-Locked Rewrites
                 </a>
               </div>
 
               <div className="grid content-start gap-2.5">
                 <h3 className="text-sm font-bold text-[#1F1F1F]">Project</h3>
-                <a className="text-xs font-medium text-[#4D4B4B] transition-colors hover:text-[#7C3AED]" href="#top">
+                <a className="text-xs font-medium text-[#4D4B4B] transition-colors hover:text-[#0A66C2]" href="#top">
                   Overview &amp; Privacy
                 </a>
-                <a className="text-xs font-medium text-[#4D4B4B] transition-colors hover:text-[#7C3AED]" href="#features">
+                <a className="text-xs font-medium text-[#4D4B4B] transition-colors hover:text-[#0A66C2]" href="#features">
                   PDF, DOCX &amp; Image OCR
                 </a>
-                <Link className="text-xs font-medium text-[#4D4B4B] transition-colors hover:text-[#7C3AED]" href="/profile">
+                <Link className="text-xs font-medium text-[#4D4B4B] transition-colors hover:text-[#0A66C2]" href="/profile">
                   Start Free Audit
                 </Link>
               </div>

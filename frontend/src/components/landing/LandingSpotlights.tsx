@@ -16,9 +16,9 @@ export function LandingSpotlightBand() {
       <div className="mx-auto grid w-[min(1240px,calc(100%-32px))] items-center gap-10 sm:w-[min(1240px,calc(100%-48px))] lg:grid-cols-[0.94fr_1.06fr] lg:gap-14">
         {/* Left Lavender Visual Showcase Card */}
         <ScrollReveal>
-          <div className="relative overflow-hidden rounded-[28px] border border-[#E4CFFD] bg-[#F5EEFE] p-6 sm:p-8">
+          <div className="relative overflow-hidden rounded-[28px] border border-[#E2E8F0] bg-[#EFF6FF] p-6 sm:p-8">
             {/* Coded Product X-Ray Visual */}
-            <div className="rounded-2xl border border-[#E4CFFD] bg-white p-5">
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
               <div className="flex items-center justify-between gap-3 border-b border-[#E3E3E3] pb-4">
                 <div className="flex items-center gap-3 min-w-0">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#1F1F1F] text-xs font-bold text-white">
@@ -29,7 +29,7 @@ export function LandingSpotlightBand() {
                     <p className="truncate text-xs text-[#4D4B4B]">Canonical Skills &amp; Section Order</p>
                   </div>
                 </div>
-                <span className="tabular-nums shrink-0 rounded-full border border-[#BCEBC0] bg-[#EAF9EC] px-2.5 py-1 text-xs font-bold text-[#15803D]">
+                <span className="tabular-nums shrink-0 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-1 text-xs font-bold text-[#065F46]">
                   94 / 100
                 </span>
               </div>
@@ -37,7 +37,7 @@ export function LandingSpotlightBand() {
               <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
                 <div className="rounded-xl bg-[#F7F7F9] p-3">
                   <p className="text-xs font-semibold text-[#4D4B4B]">Layout Fidelity</p>
-                  <p className="mt-1 flex items-center gap-1.5 font-bold text-[#15803D]">
+                  <p className="mt-1 flex items-center gap-1.5 font-bold text-[#065F46]">
                     <CheckCircle2 size={14} />
                     Single-Column
                   </p>
@@ -45,7 +45,7 @@ export function LandingSpotlightBand() {
                 <div className="rounded-xl bg-[#F7F7F9] p-3">
                   <p className="text-xs font-semibold text-[#4D4B4B]">Hidden Traps</p>
                   <p className="mt-1 flex items-center gap-1.5 font-bold text-[#1F1F1F]">
-                    <ShieldAlert className="text-[#7C3AED]" size={14} />
+                    <ShieldAlert className="text-[#0A66C2]" size={14} />
                     0 Tables Found
                   </p>
                 </div>
@@ -60,7 +60,7 @@ export function LandingSpotlightBand() {
                   key={pillText}
                 >
                   <div className="flex items-center gap-2.5 rounded-full border border-[#393939] bg-[#1F1F1F] px-4 py-2.5 text-xs font-semibold text-white">
-                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#2C2B2B] text-[#BA7DF2]">
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#2C2B2B] text-[#0A66C2]">
                       <Sparkles size={12} />
                     </span>
                     <span className="leading-snug">{pillText}</span>
@@ -102,7 +102,7 @@ export function LandingSpotlightBand() {
           <StaggerGroup className="mt-8 grid gap-4 sm:grid-cols-2" itemCount={2}>
             <StaggerItem>
               <div className="landing-card-hover h-full rounded-2xl border border-[#E3E3E3] bg-[#F7F7F9] p-5">
-                <span className="grid h-10 w-10 place-items-center rounded-xl border border-[#BCEBC0] bg-[#37BB40] text-[#142616]">
+                <span className="grid h-10 w-10 place-items-center rounded-xl border border-[#A7F3D0] bg-[#37BB40] text-[#142616]">
                   <ScanEye size={19} />
                 </span>
                 <h3 className="mt-4 text-base font-bold text-[#1F1F1F]">Smarter ATS Audit</h3>
@@ -114,7 +114,7 @@ export function LandingSpotlightBand() {
 
             <StaggerItem>
               <div className="landing-card-hover h-full rounded-2xl border border-[#E3E3E3] bg-[#F7F7F9] p-5">
-                <span className="grid h-10 w-10 place-items-center rounded-xl border border-[#BCEBC0] bg-[#37BB40] text-[#142616]">
+                <span className="grid h-10 w-10 place-items-center rounded-xl border border-[#A7F3D0] bg-[#37BB40] text-[#142616]">
                   <FileEdit size={19} />
                 </span>
                 <h3 className="mt-4 text-base font-bold text-[#1F1F1F]">Faster Creation</h3>

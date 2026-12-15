@@ -23,15 +23,15 @@ const CAPABILITIES = [
     title: "Smart Resume Creator",
     description: "Compose structured experience and export ATS-clean PDF & DOCX files.",
     icon: FileEdit,
-    badgeClass: "bg-[#EAF9EC] text-[#15803D] border border-[#BCEBC0]",
+    badgeClass: "bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]",
     colSpan: "lg:col-span-3",
     action: "profile" as const,
   },
   {
     title: "Multi-Format Upload",
-    description: "Ingest PDF, DOCX, & PNG/JPG/WEBP OCR up to 4 MB in seconds.",
+    description: "Ingest PDF, DOCX, & PNG/JPG/WEBP OCR up to 4 MB with strict resume verification.",
     icon: FileUp,
-    badgeClass: "bg-[#F5EEFE] text-[#7C3AED] border border-[#E4CFFD]",
+    badgeClass: "bg-[#EFF6FF] text-[#004182] border border-[#BFDBFE]",
     colSpan: "lg:col-span-3",
     action: "upload" as const,
   },
@@ -39,7 +39,7 @@ const CAPABILITIES = [
     title: "ATS Parser X-Ray",
     description: "Catch hidden tables, textboxes, and multi-column layout traps.",
     icon: ScanEye,
-    badgeClass: "bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]",
+    badgeClass: "bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]",
     colSpan: "lg:col-span-3",
     action: "profile" as const,
   },
@@ -47,7 +47,7 @@ const CAPABILITIES = [
     title: "Role & Dream Job Matcher",
     description: "Benchmark shortlist odds and pinpoint core skill gaps by role.",
     icon: Target,
-    badgeClass: "bg-[#F5EEFE] text-[#5B21B6] border border-[#E4CFFD]",
+    badgeClass: "bg-[#EFF6FF] text-[#004182] border border-[#BFDBFE]",
     colSpan: "lg:col-span-3",
     action: "profile" as const,
   },
@@ -55,7 +55,7 @@ const CAPABILITIES = [
     title: "Truth-Locked Bullet Upgrader",
     description: "Strengthen bullet clarity with zero invented metrics or claims.",
     icon: WandSparkles,
-    badgeClass: "bg-[#EAF9EC] text-[#15803D] border border-[#BCEBC0]",
+    badgeClass: "bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]",
     colSpan: "lg:col-span-4",
     action: "profile" as const,
   },
@@ -63,7 +63,7 @@ const CAPABILITIES = [
     title: "Resume Intelligence Report",
     description: "Get executive readiness scoring, rubric breakdowns, and a 3–7 day roadmap.",
     icon: BarChart3,
-    badgeClass: "bg-[#F2F2F5] text-[#1F1F1F] border border-[#D2D2D2]",
+    badgeClass: "bg-[#F1F5F9] text-[#111827] border border-[#CBD5E1]",
     colSpan: "lg:col-span-4",
     action: "profile" as const,
   },
@@ -71,7 +71,7 @@ const CAPABILITIES = [
     title: "Stress-Test Mock Interview",
     description: "Defend 6 claim-targeted questions drawn straight from your resume.",
     icon: MessageSquareText,
-    badgeClass: "bg-[#F5EEFE] text-[#7C3AED] border border-[#E4CFFD]",
+    badgeClass: "bg-[#EFF6FF] text-[#004182] border border-[#BFDBFE]",
     colSpan: "sm:col-span-2 lg:col-span-4",
     action: "profile" as const,
   },
@@ -122,10 +122,10 @@ export function LandingCapabilities({
 
             {/* Interactive Pill Launcher Bar */}
             <form
-              className="mx-auto mt-8 flex max-w-[600px] items-center gap-2 rounded-full border border-[#D2D2D2] bg-white p-2 pl-4 transition-colors duration-150 focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-[#7C3AED]/15"
+              className="mx-auto mt-8 flex max-w-[600px] items-center gap-2 rounded-full border border-[#D2D2D2] bg-white p-2 pl-4 transition-colors duration-150 focus-within:border-[#0A66C2] focus-within:ring-2 focus-within:ring-[#0A66C2]/15"
               onSubmit={handleLauncherSubmit}
             >
-              <Sparkles aria-hidden="true" className="shrink-0 text-[#7C3AED]" size={17} />
+              <Sparkles aria-hidden="true" className="shrink-0 text-[#0A66C2]" size={17} />
               <input
                 aria-label="Enter your target dream role"
                 className="min-h-10 min-w-0 flex-1 bg-transparent text-base text-[#1F1F1F] placeholder:text-[#6B6B6B] focus:outline-none sm:text-sm"
@@ -136,7 +136,7 @@ export function LandingCapabilities({
               />
               <button
                 aria-label="Upload existing resume file"
-                className="hidden min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-[#E3E3E3] bg-[#F7F7F9] px-4 py-1.5 text-xs font-semibold text-[#1F1F1F] transition-colors duration-150 hover:border-[#BA7DF2] hover:bg-[#F5EEFE] sm:inline-flex"
+                className="hidden min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-[#E3E3E3] bg-[#F7F7F9] px-4 py-1.5 text-xs font-semibold text-[#1F1F1F] transition-colors duration-150 hover:border-[#0A66C2] hover:bg-[#EFF6FF] sm:inline-flex"
                 onClick={onTriggerUpload}
                 type="button"
               >
@@ -145,7 +145,7 @@ export function LandingCapabilities({
               </button>
               <button
                 aria-label="Start Career Profile with target role"
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#7C3AED] text-white transition-colors duration-150 hover:bg-[#6D28D9]"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0A66C2] text-white transition-colors duration-150 hover:bg-[#004182]"
                 type="submit"
               >
                 <ArrowRight size={17} />
@@ -179,7 +179,7 @@ export function LandingCapabilities({
               <StaggerItem className={item.colSpan} key={item.title}>
                 {item.action === "upload" ? (
                   <button
-                    className="landing-card-hover flex h-full w-full flex-col justify-between rounded-2xl border border-[#E3E3E3] bg-white p-5 text-left hover:border-[#BA7DF2]"
+                    className="landing-card-hover flex h-full w-full flex-col justify-between rounded-2xl border border-[#E3E3E3] bg-white p-5 text-left hover:border-[#0A66C2]"
                     onClick={onTriggerUpload}
                     type="button"
                   >
@@ -187,7 +187,7 @@ export function LandingCapabilities({
                   </button>
                 ) : (
                   <Link
-                    className="landing-card-hover flex h-full flex-col justify-between rounded-2xl border border-[#E3E3E3] bg-white p-5 hover:border-[#BA7DF2]"
+                    className="landing-card-hover flex h-full flex-col justify-between rounded-2xl border border-[#E3E3E3] bg-white p-5 hover:border-[#0A66C2]"
                     href="/profile"
                   >
                     {cardBody}

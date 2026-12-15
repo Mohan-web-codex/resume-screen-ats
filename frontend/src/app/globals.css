@@ -3,64 +3,64 @@
 @theme {
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
-  --color-accent: #ba7df2;
-  --color-accent-interactive: #7c3aed;
-  --color-accent-hover: #6d28d9;
-  --color-accent-soft: #f5eefe;
-  --color-accent-border: #e4cffd;
-  --color-success: #37bb40;
-  --color-success-soft: #eaf9ec;
-  --color-success-border: #bcebc0;
-  --color-dark-900: #1f1f1f;
-  --color-dark-800: #2c2b2b;
-  --color-dark-700: #393939;
-  --color-dark-600: #404040;
-  --color-dark-500: #4d4b4b;
-  --color-light-400: #979797;
-  --color-light-300: #a9a9a9;
-  --color-light-200: #d2d2d2;
-  --color-light-100: #e3e3e3;
+  --color-accent: #0a66c2;
+  --color-accent-interactive: #0a66c2;
+  --color-accent-hover: #004182;
+  --color-accent-soft: #eff6ff;
+  --color-accent-border: #bfdbfe;
+  --color-success: #057642;
+  --color-success-soft: #ecfdf5;
+  --color-success-border: #a7f3d0;
+  --color-dark-900: #111827;
+  --color-dark-800: #1f2937;
+  --color-dark-700: #334155;
+  --color-dark-600: #475569;
+  --color-dark-500: #64748b;
+  --color-light-400: #94a3b8;
+  --color-light-300: #cbd5e1;
+  --color-light-200: #e2e8f0;
+  --color-light-100: #f1f5f9;
 }
 
 :root {
   color-scheme: light;
-  --bg-canvas: #f7f7f9;
+  --bg-canvas: #f3f2ef;
   --bg-card: #ffffff;
-  --bg-subtle: #f2f2f5;
-  --dark-900: #1f1f1f;
-  --dark-800: #2c2b2b;
-  --dark-700: #393939;
-  --dark-600: #404040;
-  --dark-500: #4d4b4b;
-  --light-400: #979797;
-  --light-300: #a9a9a9;
-  --light-200: #d2d2d2;
-  --light-100: #e3e3e3;
-  --ink: #1f1f1f;
-  --muted: #4d4b4b;
-  --muted-soft: #757575;
-  --border: #e3e3e3;
-  --border-input: #d2d2d2;
-  --accent: #ba7df2;
-  --accent-soft: #f5eefe;
-  --accent-border: #e4cffd;
-  --accent-interactive: #7c3aed;
-  --accent-hover: #6d28d9;
-  --accent-ink: #5b21b6;
-  --success: #37bb40;
-  --success-soft: #eaf9ec;
-  --success-border: #bcebc0;
-  --success-ink: #15803d;
-  --warning: #d97706;
-  --warning-soft: #fef3c7;
+  --bg-subtle: #f8fafc;
+  --dark-900: #111827;
+  --dark-800: #1f2937;
+  --dark-700: #334155;
+  --dark-600: #475569;
+  --dark-500: #64748b;
+  --light-400: #94a3b8;
+  --light-300: #cbd5e1;
+  --light-200: #e2e8f0;
+  --light-100: #f1f5f9;
+  --ink: #111827;
+  --muted: #4b5563;
+  --muted-soft: #6b7280;
+  --border: #e2e8f0;
+  --border-input: #cbd5e1;
+  --accent: #0a66c2;
+  --accent-soft: #eff6ff;
+  --accent-border: #bfdbfe;
+  --accent-interactive: #0a66c2;
+  --accent-hover: #004182;
+  --accent-ink: #004182;
+  --success: #057642;
+  --success-soft: #ecfdf5;
+  --success-border: #a7f3d0;
+  --success-ink: #065f46;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
   --warning-border: #fde68a;
   --warning-ink: #92400e;
   --danger: #dc2626;
   --danger-soft: #fef2f2;
   --danger-border: #fecaca;
   --danger-ink: #991b1b;
-  --shadow-card: 0 1px 2px rgb(31 31 31 / 4%), 0 8px 24px -16px rgb(31 31 31 / 8%);
-  --shadow-float: 0 12px 32px -12px rgb(31 31 31 / 16%);
+  --shadow-card: 0 1px 2px rgb(17 24 39 / 4%), 0 6px 18px -12px rgb(17 24 39 / 8%);
+  --shadow-float: 0 10px 28px -12px rgb(17 24 39 / 14%);
   background: var(--bg-canvas);
   color: var(--ink);
   font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
@@ -861,43 +861,44 @@
   color: inherit;
 }
 
-/* Landing Page Dark Atmospheric + Lavender/Green Editorial Architecture */
+/* Landing Page LinkedIn-Inspired Light Editorial Architecture */
 .landing-hero {
   position: relative;
   overflow: hidden;
-  background-color: #1f1f1f;
-  background-image:
-    radial-gradient(ellipse 68% 52% at 62% -4%, rgb(186 125 242 / 22%), transparent 70%),
-    linear-gradient(180deg, #1f1f1f 0%, #242129 66%, #1f1f1f 100%);
-  color: #ffffff;
+  background-color: #ffffff;
+  border-bottom: 1px solid var(--border);
+  color: var(--ink);
 }
 
 .landing-hero.drag-over {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-interactive);
   outline-offset: -4px;
+  background-color: var(--accent-soft);
 }
 
 .landing-card-hover {
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 180ms ease;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease, box-shadow 160ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .landing-card-hover:hover {
     transform: translateY(-2px);
+    box-shadow: var(--shadow-float);
   }
 }
 
 .landing-dark-band {
   position: relative;
   overflow: hidden;
-  background-color: #1f1f1f;
-  background-image:
-    radial-gradient(ellipse 52% 58% at 14% 18%, rgb(186 125 242 / 14%), transparent 68%),
-    linear-gradient(180deg, #1f1f1f 0%, #222026 100%);
+  background-color: #f8fafc;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  color: var(--ink);
 }
 
 .landing-prefooter {
-  background: linear-gradient(180deg, #ffffff 0%, #f5eefe 32%, #e4cffd 76%, #d3abfa 100%);
+  background-color: #f3f2ef;
+  border-top: 1px solid var(--border);
 }
 
 /* Profile Onboarding Wizard */

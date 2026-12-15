@@ -7,18 +7,16 @@ import {
   CheckCircle2,
   FileCheck2,
   FileUp,
+  Layers,
   LoaderCircle,
   Menu,
-  ScanEye,
   ShieldCheck,
-  Sparkles,
   X,
 } from "lucide-react";
-import { KineticHeading } from "./LandingMotion";
 
 const NAV_LINKS = [
-  { href: "#features", label: "Features" },
-  { href: "#templates", label: "Templates" },
+  { href: "#features", label: "Capabilities" },
+  { href: "#templates", label: "ATS Layouts" },
   { href: "#workflow", label: "Workflow" },
 ];
 
@@ -80,10 +78,10 @@ export function LandingHero({
       onDragOver={(event) => event.preventDefault()}
       onDrop={handleDrop}
     >
-      {/* Top Overlay Navigation Bar */}
-      <header className="relative z-20 mx-auto flex h-[76px] w-[min(1240px,calc(100%-32px))] items-center justify-between gap-4 sm:w-[min(1240px,calc(100%-48px))]">
+      {/* Clean Editorial Navigation Bar */}
+      <header className="relative z-20 mx-auto flex h-[72px] w-[min(1200px,calc(100%-32px))] items-center justify-between gap-4 border-b border-[#E2E8F0] sm:w-[min(1200px,calc(100%-48px))]">
         <Link
-          className="inline-flex min-h-11 items-center gap-2.5 text-lg font-bold tracking-tight text-white"
+          className="inline-flex min-h-11 items-center gap-2.5 text-lg font-bold tracking-tight text-[#111827]"
           href="/"
         >
           <span className="sidebar-brand-mark">
@@ -92,10 +90,10 @@ export function LandingHero({
           <span>ResumeScreen</span>
         </Link>
 
-        <nav aria-label="Landing navigation" className="hidden items-center gap-7 lg:flex">
+        <nav aria-label="Landing navigation" className="hidden items-center gap-8 lg:flex">
           {NAV_LINKS.map((item) => (
             <a
-              className="inline-flex min-h-10 items-center text-sm font-medium text-[#D2D2D2] transition-colors duration-150 hover:text-white"
+              className="inline-flex min-h-10 items-center text-sm font-medium text-[#4B5563] transition-colors duration-150 hover:text-[#111827]"
               href={item.href}
               key={item.href}
             >
@@ -104,18 +102,26 @@ export function LandingHero({
           ))}
         </nav>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-3">
+          {hasProfile && (
+            <Link
+              className="hidden min-h-10 items-center px-3 text-sm font-semibold text-[#4B5563] transition-colors hover:text-[#0A66C2] sm:inline-flex"
+              href="/dashboard"
+            >
+              Dashboard
+            </Link>
+          )}
           <Link
-            className="hidden min-h-10 items-center justify-center rounded-full bg-[#7C3AED] px-5 py-2 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#6D28D9] sm:inline-flex"
+            className="hidden min-h-10 items-center justify-center rounded-full bg-[#0A66C2] px-5 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#004182] sm:inline-flex"
             href="/profile"
           >
-            Create Profile
+            {hasProfile ? "Edit Profile" : "Get Started"}
           </Link>
           <button
             aria-controls="landing-mobile-drawer"
             aria-expanded={mobileMenuOpen}
             aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#404040] bg-[#2C2B2B] text-white transition-colors duration-150 hover:border-[#BA7DF2] lg:hidden"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#111827] transition-colors duration-150 hover:bg-[#F8FAFC] lg:hidden"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             type="button"
           >
@@ -124,16 +130,16 @@ export function LandingHero({
         </div>
       </header>
 
-      {/* Responsive Mobile Navigation Drawer (< 1024px) */}
+      {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div
-          className="relative z-20 mx-auto mb-4 w-[min(1240px,calc(100%-32px))] rounded-2xl border border-[#393939] bg-[#2C2B2B] p-4 shadow-xl lg:hidden"
+          className="relative z-20 mx-auto my-3 w-[min(1200px,calc(100%-32px))] rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-lg lg:hidden"
           id="landing-mobile-drawer"
         >
           <nav aria-label="Mobile landing navigation" className="grid gap-1">
             {NAV_LINKS.map((item) => (
               <a
-                className="flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-[#E3E3E3] transition-colors duration-150 hover:bg-[#393939] hover:text-white"
+                className="flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-[#111827] hover:bg-[#F1F5F9]"
                 href={item.href}
                 key={item.href}
                 onClick={() => setMobileMenuOpen(false)}
@@ -142,255 +148,169 @@ export function LandingHero({
               </a>
             ))}
           </nav>
-          <div className="mt-3 grid gap-2 border-t border-[#393939] pt-3">
+          <div className="mt-3 grid gap-2 border-t border-[#E2E8F0] pt-3">
             <Link
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#7C3AED] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#6D28D9]"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#0A66C2] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#004182]"
               href="/profile"
               onClick={() => setMobileMenuOpen(false)}
             >
-              Create Profile
+              {hasProfile ? "Continue to Profile" : "Start Quick Profile"}
               <ArrowRight size={15} />
             </Link>
-            <button
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#4D4B4B] bg-[#1F1F1F] px-5 py-2.5 text-sm font-semibold text-white hover:border-[#BA7DF2]"
-              disabled={uploading}
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onTriggerUpload();
-              }}
-              type="button"
-            >
-              <FileUp size={15} />
-              {uploading ? "Parsing Resume…" : "Auto-Fill from Resume"}
-            </button>
+            {hasProfile && (
+              <Link
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#CBD5E1] bg-white px-5 py-2.5 text-sm font-semibold text-[#111827] hover:bg-[#F8FAFC]"
+                href="/dashboard"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Open Dashboard
+              </Link>
+            )}
           </div>
         </div>
       )}
 
-      {/* Band 1: Full-Bleed Dark Atmospheric Hero Grid */}
-      <div className="relative z-10 mx-auto grid w-[min(1240px,calc(100%-32px))] items-center gap-10 pb-20 pt-6 sm:w-[min(1240px,calc(100%-48px))] lg:grid-cols-[1.03fr_0.97fr] lg:gap-12 lg:pb-28 lg:pt-10">
-        {/* Left Column */}
+      {/* Hero Split Content */}
+      <div className="mx-auto grid w-[min(1200px,calc(100%-32px))] items-center gap-10 py-12 sm:w-[min(1200px,calc(100%-48px))] lg:grid-cols-[1.08fr_0.92fr] lg:gap-12 lg:py-16">
         <div className="min-w-0">
-          <KineticHeading
-            as="h1"
-            className="max-w-[14ch] text-[clamp(2.25rem,4.6vw,3.75rem)] font-bold leading-[1.05] tracking-[-0.035em] text-white"
-            mode="mount"
-            text="Build & Audit Resumes Using Smart AI"
-          />
-
-          <p className="mt-5 max-w-[50ch] text-base leading-relaxed text-[#D2D2D2]">
-            Structure your career profile in five guided steps, extract PDF, DOCX, or image resumes via OCR, catch hidden ATS parser traps, and rehearse claim-grounded interview answers locally.
-          </p>
-
-          <div className="mt-6 flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#393939] bg-[#2C2B2B] px-3.5 py-1.5 text-xs font-semibold text-[#F7F7F9]">
-              <ScanEye className="text-[#BA7DF2]" size={14} />
-              Instant ATS Score
-            </span>
-            <span className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#393939] bg-[#2C2B2B] px-3.5 py-1.5 text-xs font-semibold text-[#F7F7F9]">
-              <FileCheck2 className="text-[#37BB40]" size={14} />
-              Multi-Format OCR
-            </span>
-            <span className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#393939] bg-[#2C2B2B] px-3.5 py-1.5 text-xs font-semibold text-[#F7F7F9]">
-              <ShieldCheck className="text-[#BA7DF2]" size={14} />
-              100% Local Privacy
-            </span>
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#004182]">
+            <ShieldCheck size={14} />
+            <span>Verified Resume Parsing & ATS Intelligence</span>
           </div>
 
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <h1 className="mt-4 text-[clamp(2rem,4vw,3.1rem)] font-bold leading-[1.12] tracking-[-0.03em] text-[#111827]">
+            Screen your resume, verify every section, and build an ATS-ready profile.
+          </h1>
+
+          <p className="mt-4 max-w-[54ch] text-base leading-relaxed text-[#4B5563]">
+            Upload your existing resume for strict line-by-line verification and instant profile auto-fill, or start a clean 5-stage resume build with live ATS scoring and claim-based interview prep.
+          </p>
+
+          {/* Primary & Secondary Actions */}
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Link
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-7 py-3 text-sm font-bold text-[#1F1F1F] transition-colors duration-150 hover:bg-[#F5EEFE]"
-              href="/profile"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#0A66C2] px-7 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#004182]"
+              href={hasProfile ? "/dashboard" : "/profile"}
             >
-              Create Profile
+              {hasProfile ? "Go to Dashboard" : "Start Quick Profile"}
               <ArrowRight size={16} />
             </Link>
+
             <button
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#4D4B4B] bg-[#2C2B2B] px-6 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:border-[#BA7DF2] hover:bg-[#393939] disabled:opacity-60"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#CBD5E1] bg-white px-6 py-3 text-sm font-semibold text-[#111827] transition-colors duration-150 hover:border-[#0A66C2] hover:bg-[#F8FAFC] disabled:opacity-60"
               disabled={uploading}
               onClick={onTriggerUpload}
               type="button"
             >
               {uploading ? <LoaderCircle className="animate-spin" size={16} /> : <FileUp size={16} />}
-              {uploading ? "Parsing Resume…" : "Auto-Fill from Resume"}
+              {uploading ? "Verifying Resume…" : "Auto-Fill from Resume"}
             </button>
           </div>
 
           {hasProfile && (
-            <p className="mt-4 text-xs font-medium text-[#D2D2D2]">
-              Saved local profile progress:{" "}
-              <strong className="tabular-nums text-[#BA7DF2]">{completeness}% complete</strong> · Ready to resume in your profile wizard.
+            <p className="mt-3 text-xs font-medium text-[#4B5563]">
+              Profile {completeness}% complete ·{" "}
+              <Link className="font-semibold text-[#0A66C2] hover:underline" href="/resume-creator">
+                Open 5-Stage Resume Creator
+              </Link>
             </p>
           )}
 
-          {uploading && slowWake && (
-            <p className="mt-4 rounded-xl border border-[#404040] bg-[#2C2B2B] px-4 py-2.5 text-xs font-medium text-[#E4CFFD]" role="status">
-              Analyzing document (first request may take ~30s while the server wakes up)…
+          {slowWake && (
+            <p className="mt-3 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-xs font-medium text-[#92400E]">
+              Warming up the backend parser and verification service. This can take a few seconds on first request.
             </p>
           )}
 
           {error && (
-            <p
-              className="mt-4 rounded-xl border border-red-400/40 bg-red-950/60 px-4 py-2.5 text-xs font-medium text-red-100"
-              role="alert"
-            >
+            <p className="mt-3 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#991B1B]" role="alert">
               {error}
             </p>
           )}
+
+          <div className="mt-8 grid gap-2.5 border-t border-[#E2E8F0] pt-6 sm:grid-cols-3">
+            <div className="flex items-center gap-2 text-xs font-medium text-[#4B5563]">
+              <CheckCircle2 className="shrink-0 text-[#057642]" size={15} />
+              <span>Line-by-line resume check</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs font-medium text-[#4B5563]">
+              <CheckCircle2 className="shrink-0 text-[#057642]" size={15} />
+              <span>5-stage live ATS preview</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs font-medium text-[#4B5563]">
+              <CheckCircle2 className="shrink-0 text-[#057642]" size={15} />
+              <span>PDF, DOCX & OCR support</span>
+            </div>
+          </div>
         </div>
 
-        {/* Right Column: Floating Product Card Stack */}
-        <div
-          aria-label="ResumeScreen interactive workspace preview"
-          className="relative min-w-0 rounded-[24px] border border-[#393939] bg-[#2C2B2B] p-4 sm:p-5"
-        >
-          {/* Top Showcase Card */}
-          <div className="relative overflow-hidden rounded-2xl border border-[#E4CFFD] bg-[#F5EEFE] p-5 text-[#1F1F1F]">
-            <div className="grid items-center gap-4 sm:grid-cols-[1.15fr_0.85fr]">
+        {/* Right Live Product Preview Card */}
+        <div className="min-w-0">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5 shadow-sm sm:p-6">
+            <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
               <div className="min-w-0">
-                <p className="text-base font-bold leading-snug tracking-tight text-[#1F1F1F] sm:text-lg">
-                  Audit Your Resume in Seconds
+                <p className="text-xs font-medium text-[#6B7280]">
+                  {hasLiveResume ? "Active Verified Resume" : "Sample ATS Readiness Snapshot"}
                 </p>
-                <p className="mt-2 text-xs leading-relaxed text-[#4D4B4B]">
-                  Upload PDF, DOCX, or image scans to expose parser traps and skill gaps immediately.
+                <p className="mt-0.5 truncate text-sm font-bold text-[#111827]">
+                  {activeFileName || targetRole}
                 </p>
-                <Link
-                  className="mt-4 inline-flex min-h-10 items-center justify-center rounded-full bg-[#1F1F1F] px-5 py-2 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#393939]"
-                  href="/profile"
-                >
-                  Start Profile
-                </Link>
               </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-1 text-xs font-semibold text-[#065F46]">
+                <ShieldCheck size={13} />
+                Verified
+              </span>
+            </div>
 
-              {/* Crisp Angled Dark Resume Document Preview */}
-              <div
-                aria-hidden="true"
-                className="hidden rounded-xl border border-[#393939] bg-[#1F1F1F] p-4 text-white sm:block sm:rotate-[3deg]"
-              >
-                <div className="flex items-center justify-between gap-2 border-b border-[#393939] pb-2">
-                  <div>
-                    <p className="text-xs font-bold tracking-tight text-white">Alex Rivera</p>
-                    <p className="text-[11px] text-[#BA7DF2]">Backend Engineer</p>
+            <div className="mt-5 grid grid-cols-2 gap-4">
+              <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
+                <p className="text-xs font-medium text-[#6B7280]">ATS Readiness</p>
+                <p className="tabular-nums mt-1 text-3xl font-bold text-[#111827]">{readinessScore}%</p>
+                <p className="mt-1 text-xs font-medium text-[#057642]">Single-column clean</p>
+              </div>
+              <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
+                <p className="text-xs font-medium text-[#6B7280]">Target Role Fit</p>
+                <p className="mt-1 truncate text-sm font-bold text-[#111827]">{targetRole}</p>
+                <p className="mt-2 text-xs text-[#4B5563]">0 layout parser traps</p>
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-[#E2E8F0] bg-white p-4">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#111827]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Layers size={14} className="text-[#0A66C2]" />
+                  <span>Verification Gate Checks</span>
+                </span>
+                <span className="text-[#057642]">Passed</span>
+              </div>
+              <div className="mt-3 grid gap-2">
+                {[
+                  "Contact & profile links verified",
+                  "Experience & skills sections indexed",
+                  "Non-resume & noise filter passed",
+                ].map((label) => (
+                  <div className="flex items-center gap-2 text-xs text-[#4B5563]" key={label}>
+                    <CheckCircle2 className="shrink-0 text-[#057642]" size={14} />
+                    <span>{label}</span>
                   </div>
-                  <span className="tabular-nums rounded-full bg-[#37BB40]/20 px-2 py-0.5 text-[11px] font-bold text-[#37BB40]">
-                    92 ATS
-                  </span>
-                </div>
-                <div className="mt-3 space-y-1.5">
-                  <div className="h-1.5 w-4/5 rounded-full bg-[#4D4B4B]" />
-                  <div className="h-1.5 w-full rounded-full bg-[#393939]" />
-                  <div className="h-1.5 w-3/4 rounded-full bg-[#393939]" />
-                </div>
-                <div className="mt-3 flex flex-wrap gap-1">
-                  <span className="rounded bg-[#2C2B2B] px-1.5 py-0.5 text-[11px] font-medium text-[#E4CFFD]">
-                    Node.js
-                  </span>
-                  <span className="rounded bg-[#2C2B2B] px-1.5 py-0.5 text-[11px] font-medium text-[#E4CFFD]">
-                    PostgreSQL
-                  </span>
-                  <span className="rounded bg-[#2C2B2B] px-1.5 py-0.5 text-[11px] font-medium text-[#BCEBC0]">
-                    Docker
-                  </span>
-                </div>
+                ))}
               </div>
             </div>
-          </div>
 
-          {/* Middle My Workspace Row */}
-          <div className="mt-4">
-            <div className="mb-2 flex items-center justify-between px-1">
-              <span className="text-xs font-semibold text-[#E3E3E3]">My Workspace</span>
-              <span className="text-[11px] font-medium text-[#A9A9A9]">
-                {hasLiveResume ? "Live Browser Profile" : "ATS Readiness"}
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between gap-4 rounded-2xl bg-white p-4 text-[#1F1F1F]">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-[#1F1F1F]">
-                  {activeFileName || "Backend Engineer Resume"}
-                </p>
-                <p className="mt-0.5 truncate text-xs text-[#4D4B4B]">
-                  Target: {targetRole}
-                </p>
-
-                <div className="mt-3 flex items-center justify-between gap-2 text-xs font-semibold">
-                  <span className="text-[#4D4B4B]">Parser Readiness</span>
-                  <span className="tabular-nums font-bold text-[#15803D]">
-                    {readinessScore}% ATS Ready
-                  </span>
-                </div>
-                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#E3E3E3]">
-                  <div
-                    className="h-full rounded-full bg-[#37BB40]"
-                    style={{ width: `${Math.max(12, Math.min(100, readinessScore))}%` }}
-                  />
-                </div>
-              </div>
-
-              {/* Mini Single-Column Resume Thumbnail */}
-              <div
-                aria-hidden="true"
-                className="hidden w-20 shrink-0 rounded-lg border border-[#E3E3E3] bg-[#F7F7F9] p-2 sm:block"
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-dashed border-[#CBD5E1] bg-white px-4 py-3 text-xs text-[#4B5563]">
+              <span>Drop a PDF, DOCX, or resume image anywhere here to verify & auto-fill.</span>
+              <button
+                className="shrink-0 font-semibold text-[#0A66C2] hover:underline"
+                disabled={uploading}
+                onClick={onTriggerUpload}
+                type="button"
               >
-                <div className="h-2 w-10 rounded-full bg-[#1F1F1F]" />
-                <div className="mt-1 h-1.5 w-12 rounded-full bg-[#BA7DF2]" />
-                <div className="my-2 border-t border-[#E3E3E3]" />
-                <div className="space-y-1">
-                  <div className="h-1 w-full rounded bg-[#D2D2D2]" />
-                  <div className="h-1 w-5/6 rounded bg-[#D2D2D2]" />
-                  <div className="h-1 w-4/6 rounded bg-[#D2D2D2]" />
-                </div>
-                <div className="mt-2 flex items-center gap-1 text-[9px] font-bold text-[#15803D]">
-                  <CheckCircle2 size={10} />
-                  <span>Clean</span>
-                </div>
-              </div>
+                Browse
+              </button>
             </div>
-          </div>
-
-          {/* Bottom Floating AI Engine Bar */}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#393939] bg-[#1F1F1F] px-4 py-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#BA7DF2]/20 text-[#BA7DF2]">
-                <Sparkles size={16} />
-              </span>
-              <span className="truncate text-xs font-semibold text-white">
-                Smart AI + Heuristic Fallback
-              </span>
-            </div>
-            <Link
-              className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-full bg-white px-4 py-1.5 text-xs font-bold text-[#1F1F1F] transition-colors duration-150 hover:bg-[#F5EEFE]"
-              href="/profile"
-            >
-              Try Now
-            </Link>
           </div>
         </div>
       </div>
-
-      {/* Crisp Minimalist Layered Dark-Emerald / Charcoal Horizon Silhouette */}
-      <svg
-        aria-hidden="true"
-        className="pointer-events-none block h-14 w-full sm:h-20 lg:h-24"
-        preserveAspectRatio="none"
-        viewBox="0 0 1440 120"
-      >
-        <path
-          d="M0 78 C240 28 420 96 720 62 C1020 28 1200 84 1440 44 L1440 120 L0 120 Z"
-          fill="#223024"
-          opacity="0.7"
-        />
-        <path
-          d="M0 94 C310 52 540 106 860 72 C1120 44 1280 88 1440 66 L1440 120 L0 120 Z"
-          fill="#2B422E"
-          opacity="0.85"
-        />
-        <path
-          d="M0 106 C360 80 680 112 1040 88 C1220 76 1350 94 1440 90 L1440 120 L0 120 Z"
-          fill="#FFFFFF"
-        />
-      </svg>
     </section>
   );
 }
