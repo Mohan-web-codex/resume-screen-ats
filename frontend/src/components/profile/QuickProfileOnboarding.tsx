@@ -4,61 +4,38 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import type { UserCareerProfile, WorkingStatusType } from "@resume-screening/shared/types";
 import {
+  AlertCircle,
+  ArrowLeft,
   ArrowRight,
   Camera,
   CheckCircle2,
-  FileEdit,
   FileUp,
-  GraduationCap,
-  Briefcase,
   LoaderCircle,
   Lock,
-  ShieldCheck,
-  Sparkles,
   UserRound,
+  X,
 } from "lucide-react";
 import {
   enrichProfileFromFile,
   safeErrorMessage,
   saveProfileVault,
 } from "@/lib/apiClient";
-import { profileCompleteness } from "@/lib/profileCompleteness";
 import { getStoredProfilePinHash, useCareerProfile } from "@/lib/profileStore";
 import { MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_UPLOAD_LABEL } from "@/lib/uploadLimits";
 import { useToast } from "@/components/layout/ToastProvider";
 
 type OnboardingStatusChoice = "student" | "working_professional" | "recent_graduate" | "freelancer";
+type EntryMode = "autofill" | "manual";
 
 const STATUS_OPTIONS: Array<{
   id: OnboardingStatusChoice;
   label: string;
-  helper: string;
   mappedStatus: WorkingStatusType;
 }> = [
-  {
-    id: "student",
-    label: "Student",
-    helper: "Currently pursuing a degree or internship",
-    mappedStatus: "student_fresher",
-  },
-  {
-    id: "working_professional",
-    label: "Working Professional",
-    helper: "Employed full-time or part-time",
-    mappedStatus: "employed_fulltime",
-  },
-  {
-    id: "recent_graduate",
-    label: "Recent Graduate",
-    helper: "Graduated and actively interviewing",
-    mappedStatus: "actively_looking",
-  },
-  {
-    id: "freelancer",
-    label: "Freelancer / Career Switcher",
-    helper: "Independent consulting or transitioning roles",
-    mappedStatus: "freelance",
-  },
+  { id: "student", label: "Student", mappedStatus: "student_fresher" },
+  { id: "working_professional", label: "Working Professional", mappedStatus: "employed_fulltime" },
+  { id: "recent_graduate", label: "Recent Graduate", mappedStatus: "actively_looking" },
+  { id: "freelancer", label: "Freelancer / Career Switcher", mappedStatus: "freelance" },
 ];
 
 function createEmptyProfile(): UserCareerProfile {
@@ -164,6 +141,9 @@ export function QuickProfileOnboarding() {
   const resumeInputRef = useRef<HTMLInputElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
+  const [entryMode, setEntryMode] = useState<EntryMode>("manual");
+  const [step, setStep] = useState<1 | 2>(1);
+
   const [draft, setDraft] = useState<UserCareerProfile>(createEmptyProfile);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -174,9 +154,8 @@ export function QuickProfileOnboarding() {
 
   const [dragOver, setDragOver] = useState(false);
   const [verifying, setVerifying] = useState(false);
-  const [verifiedSummary, setVerifiedSummary] = useState<string>("");
-  const [uploadError, setUploadError] = useState("");
-  const [formError, setFormError] = useState("");
+  const [verifiedSummary, setVerifiedSummary] = useState("");
+  const [inlineError, setInlineError] = useState("");
   const [savingTarget, setSavingTarget] = useState<"dashboard" | "creator" | null>(null);
   const [unlockPin, setUnlockPin] = useState("");
   const [unlockError, setUnlockError] = useState("");
@@ -241,20 +220,18 @@ export function QuickProfileOnboarding() {
     };
   }, [age, degreeField, draft, firstName, graduationYearField, institutionField, isStudent, lastName, statusChoice]);
 
-  const completeness = useMemo(() => profileCompleteness(liveProfile), [liveProfile]);
-
   async function handleResumeFile(file: File | undefined) {
     if (!file) return;
     if (!/\.(?:pdf|docx|doc|png|jpe?g|webp)$/iu.test(file.name)) {
-      setUploadError("Please choose a PDF, DOCX, PNG, JPG, JPEG, or WEBP file.");
+      setInlineError("Please choose a PDF, DOCX, PNG, JPG, JPEG, or WEBP file.");
       return;
     }
     if (file.size === 0 || file.size > MAX_DOCUMENT_UPLOAD_BYTES) {
-      setUploadError(`File must be non-empty and under ${MAX_DOCUMENT_UPLOAD_LABEL}.`);
+      setInlineError(`File must be non-empty and under ${MAX_DOCUMENT_UPLOAD_LABEL}.`);
       return;
     }
     setVerifying(true);
-    setUploadError("");
+    setInlineError("");
     setVerifiedSummary("");
     try {
       const result = await enrichProfileFromFile(file, "create");
@@ -267,14 +244,12 @@ export function QuickProfileOnboarding() {
       setDegreeField(p.education[0]?.degree ?? "");
       setInstitutionField(p.education[0]?.institution ?? "");
       setGraduationYearField(p.education[0]?.endDate ?? "");
-      setVerifiedSummary(
-        `Verified "${file.name}" as a genuine resume and auto-filled ${result.extractedFields.length} profile fields.`,
-      );
+      setVerifiedSummary(`Verified "${file.name}" and auto-filled ${result.extractedFields.length} fields.`);
+      setEntryMode("manual");
+      setStep(1);
       toast("Resume verified and profile auto-filled.", "success");
     } catch (cause) {
-      const msg = safeErrorMessage(cause, "Could not verify this file as a resume.");
-      setUploadError(msg);
-      toast(msg, "error");
+      setInlineError(safeErrorMessage(cause, "Could not verify this file as a resume."));
     } finally {
       setVerifying(false);
     }
@@ -297,7 +272,7 @@ export function QuickProfileOnboarding() {
     event.target.value = "";
     if (!file) return;
     if (!/^image\/(?:png|jpeg|jpg|webp)$/iu.test(file.type)) {
-      toast("Select a PNG, JPG, or WEBP photo.", "error");
+      setInlineError("Select a PNG, JPG, or WEBP photo.");
       return;
     }
     try {
@@ -306,36 +281,40 @@ export function QuickProfileOnboarding() {
         ...prev,
         personal: { ...prev.personal, photoUrl: dataUrl },
       }));
-      toast("Profile photo updated.", "success");
     } catch (cause) {
-      toast(safeErrorMessage(cause, "Could not load photo."), "error");
+      setInlineError(safeErrorMessage(cause, "Could not load photo."));
     }
   }
 
-  async function handlePersistAndNavigate(target: "dashboard" | "creator") {
-    setFormError("");
+  function handleNextStep() {
+    setInlineError("");
     if (!firstName.trim()) {
-      setFormError("Please enter your first name to continue.");
+      setInlineError("Please enter your first name to continue.");
       return;
     }
     if (!draft.personal.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(draft.personal.email.trim())) {
-      setFormError("Please enter a valid email address.");
+      setInlineError("Please enter a valid email address.");
       return;
     }
+    setStep(2);
+  }
 
+  async function handlePersistAndNavigate(target: "dashboard" | "creator") {
+    setInlineError("");
+    if (!firstName.trim() || !draft.personal.email.trim()) {
+      setStep(1);
+      setInlineError("Please complete your name and email before saving.");
+      return;
+    }
     setSavingTarget(target);
     try {
       career.saveProfile(liveProfile, true);
       const pinHash = getStoredProfilePinHash() ?? undefined;
-      await saveProfileVault(liveProfile, pinHash).catch(() => {
-        // Local storage is already updated; vault sync is best-effort if backend is offline.
-      });
+      await saveProfileVault(liveProfile, pinHash).catch(() => undefined);
       toast("Profile saved.", "success");
       router.push(target === "creator" ? "/resume-creator" : "/dashboard");
     } catch (cause) {
-      const msg = safeErrorMessage(cause, "Could not save your profile.");
-      setFormError(msg);
-      toast(msg, "error");
+      setInlineError(safeErrorMessage(cause, "Could not save your profile."));
     } finally {
       setSavingTarget(null);
     }
@@ -355,20 +334,26 @@ export function QuickProfileOnboarding() {
 
   if (career.loaded && career.profile && career.isLocked) {
     return (
-      <div className="mx-auto w-[min(480px,calc(100%-32px))] py-16">
-        <form className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-sm" onSubmit={handleUnlock}>
+      <div
+        className="flex min-h-[calc(100vh-72px)] items-center justify-center px-4 py-12"
+        style={{
+          background:
+            "radial-gradient(ellipse 70% 60% at 50% 0%, rgba(10, 102, 194, 0.10), transparent 70%), linear-gradient(180deg, #F8FAFC 0%, #EEF4FB 100%)",
+        }}
+      >
+        <form className="glass-surface w-full max-w-[420px] rounded-2xl p-6" onSubmit={handleUnlock}>
           <div className="flex items-center gap-3">
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#EFF6FF] text-[#0A66C2]">
               <Lock size={18} />
             </span>
             <div>
               <h1 className="text-lg font-bold text-[#111827]">Unlock Your Profile</h1>
-              <p className="text-xs text-[#4B5563]">Enter your 4–6 digit PIN to edit your saved profile.</p>
+              <p className="text-xs text-[#4B5563]">Enter your 4–6 digit PIN to continue.</p>
             </div>
           </div>
           <input
             autoFocus
-            className="mt-5 w-full rounded-xl border border-[#CBD5E1] px-4 py-3 text-sm tracking-widest text-[#111827]"
+            className="mt-5 w-full rounded-xl border border-[#CBD5E1] bg-white px-4 py-3 text-sm tracking-widest text-[#111827]"
             inputMode="numeric"
             maxLength={6}
             onChange={(e) => setUnlockPin(e.target.value)}
@@ -389,473 +374,510 @@ export function QuickProfileOnboarding() {
   }
 
   return (
-    <div className="mx-auto w-[min(1040px,calc(100%-32px))] py-8 pb-16 sm:py-10">
-      {/* Header + Goal-Gradient Progress */}
-      <div className="mb-8 flex flex-col gap-4 border-b border-[#E2E8F0] pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#111827] sm:text-3xl">
-            Quick Profile Setup
+    <div
+      className="flex min-h-[calc(100vh-72px)] items-center justify-center px-4 py-10 sm:py-14"
+      style={{
+        background:
+          "radial-gradient(ellipse 75% 55% at 50% 0%, rgba(10, 102, 194, 0.09), transparent 70%), linear-gradient(180deg, #F8FAFC 0%, #EEF4FB 100%)",
+      }}
+    >
+      <div className="glass-surface w-full max-w-[540px] rounded-2xl p-6 sm:p-8">
+        {/* Card Header */}
+        <div className="text-center">
+          <h1 className="text-xl font-bold tracking-tight text-[#111827] sm:text-2xl">
+            Set up your career profile
           </h1>
-          <p className="mt-1.5 max-w-[60ch] text-sm text-[#4B5563]">
-            Auto-fill from a verified resume in seconds, or complete the compact single-page profile below to unlock your workspace.
+          <p className="mt-1 text-xs text-[#4B5563] sm:text-sm">
+            Auto-fill from a verified resume or complete two quick steps.
           </p>
         </div>
-        <div className="flex items-center gap-3 rounded-xl border border-[#E2E8F0] bg-white px-4 py-2.5">
-          <div className="min-w-[120px]">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#111827]">
-              <span>Completeness</span>
-              <span className="tabular-nums text-[#0A66C2]">{completeness}%</span>
-            </div>
-            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
-              <div
-                className="h-full rounded-full bg-[#0A66C2] transition-all duration-300"
-                style={{ width: `${Math.max(8, completeness)}%` }}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
 
-      <div className="grid gap-6 lg:grid-cols-[0.88fr_1.12fr] lg:items-start">
-        {/* Path A: Verified Resume Auto-Fill */}
-        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-sm">
-          <div className="flex items-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-lg bg-[#EFF6FF] text-[#0A66C2]">
-              <Sparkles size={18} />
-            </span>
-            <div>
-              <h2 className="text-base font-bold text-[#111827]">Path A — Auto-Fill from Resume</h2>
-              <p className="text-xs text-[#4B5563]">PDF, DOCX, or clear resume image (PNG, JPG, WEBP)</p>
-            </div>
-          </div>
-
-          <input
-            accept=".pdf,.docx,.doc,.png,.jpg,.jpeg,.webp"
-            className="sr-only"
-            onChange={handleResumeInputChange}
-            ref={resumeInputRef}
-            type="file"
-          />
-
-          <div
-            className={`mt-5 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-colors ${
-              dragOver
-                ? "border-[#0A66C2] bg-[#EFF6FF]"
-                : "border-[#CBD5E1] bg-[#F8FAFC] hover:border-[#0A66C2]"
+        {/* Top Segmented Action Bar */}
+        <div
+          aria-label="Profile entry method"
+          className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-[#E2E8F0] bg-[#F1F5F9] p-1"
+          role="tablist"
+        >
+          <button
+            aria-selected={entryMode === "autofill"}
+            className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-all ${
+              entryMode === "autofill"
+                ? "bg-white text-[#0A66C2] shadow-sm"
+                : "text-[#4B5563] hover:text-[#111827]"
             }`}
-            onClick={() => resumeInputRef.current?.click()}
-            onDragEnter={(e) => {
-              if (Array.from(e.dataTransfer.types).includes("Files")) setDragOver(true);
-            }}
-            onDragLeave={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false);
-            }}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={handleDrop}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                resumeInputRef.current?.click();
-              }
-            }}
+            onClick={() => setEntryMode("autofill")}
+            role="tab"
+            type="button"
           >
-            {verifying ? (
-              <LoaderCircle className="animate-spin text-[#0A66C2]" size={28} />
-            ) : (
-              <FileUp className="text-[#0A66C2]" size={28} />
-            )}
-            <p className="mt-3 text-sm font-semibold text-[#111827]">
-              {verifying ? "Verifying resume authenticity…" : "Drop your resume here or click to browse"}
-            </p>
-            <p className="mt-1 text-xs text-[#6B7280]">
-              Up to {MAX_DOCUMENT_UPLOAD_LABEL} · Verified line-by-line before populating
-            </p>
-          </div>
+            <FileUp size={14} />
+            <span>Upload Resume &amp; Auto-Fill</span>
+          </button>
+          <button
+            aria-selected={entryMode === "manual"}
+            className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-all ${
+              entryMode === "manual"
+                ? "bg-white text-[#111827] shadow-sm"
+                : "text-[#4B5563] hover:text-[#111827]"
+            }`}
+            onClick={() => setEntryMode("manual")}
+            role="tab"
+            type="button"
+          >
+            <span>Manual Fill</span>
+          </button>
+        </div>
 
-          {verifiedSummary && (
-            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3 text-xs font-medium text-[#065F46]">
-              <CheckCircle2 className="mt-0.5 shrink-0" size={16} />
-              <span>{verifiedSummary}</span>
-            </div>
-          )}
+        <input
+          accept=".pdf,.docx,.doc,.png,.jpg,.jpeg,.webp"
+          className="sr-only"
+          onChange={handleResumeInputChange}
+          ref={resumeInputRef}
+          type="file"
+        />
 
-          {uploadError && (
-            <div className="mt-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs font-medium text-[#991B1B]" role="alert">
-              {uploadError}
+        {/* Compact Dismissible Inline Error Banner */}
+        {inlineError && (
+          <div
+            className="mt-4 flex items-start justify-between gap-2.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-medium text-[#991B1B]"
+            role="alert"
+          >
+            <div className="flex items-start gap-2">
+              <AlertCircle className="mt-0.5 shrink-0" size={14} />
+              <span>{inlineError}</span>
             </div>
-          )}
-
-          <div className="mt-5 space-y-2 border-t border-[#E2E8F0] pt-4 text-xs text-[#4B5563]">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="shrink-0 text-[#057642]" size={15} />
-              <span>Non-resume files (invoices, certificates, code, screenshots) are blocked automatically.</span>
-            </div>
-            <p className="text-[#6B7280]">
-              No resume handy? Skip this step and fill Path B, or build from scratch in the 5-Stage Resume Creator.
-            </p>
-          </div>
-        </section>
-
-        {/* Path B: Compact Single-Page Manual Profile Setup */}
-        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-sm">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-bold text-[#111827]">Path B — Compact Profile Details</h2>
-              <p className="text-xs text-[#4B5563]">Essential details used across ATS screening and the Resume Creator</p>
-            </div>
-          </div>
-
-          {/* Cluster 1: Photo + Identity */}
-          <div className="mt-5 flex flex-col gap-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:flex-row sm:items-center">
-            <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full border border-[#CBD5E1] bg-white">
-              {draft.personal.photoUrl ? (
-                <img
-                  alt="Profile preview"
-                  className="h-full w-full object-cover"
-                  src={draft.personal.photoUrl}
-                />
-              ) : (
-                <div className="grid h-full w-full place-items-center text-[#94A3B8]">
-                  <UserRound size={26} />
-                </div>
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-[#111827]">Profile Photo</p>
-              <p className="text-xs text-[#6B7280]">Optional circular headshot shown on your dashboard & creator header.</p>
-              <input
-                accept="image/png,image/jpeg,image/webp"
-                className="sr-only"
-                onChange={handlePhotoChange}
-                ref={photoInputRef}
-                type="file"
-              />
-              <div className="mt-2 flex items-center gap-3">
-                <button
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#111827] hover:border-[#0A66C2]"
-                  onClick={() => photoInputRef.current?.click()}
-                  type="button"
-                >
-                  <Camera size={14} />
-                  <span>{draft.personal.photoUrl ? "Change Photo" : "Upload Photo"}</span>
-                </button>
-                {draft.personal.photoUrl && (
-                  <button
-                    className="text-xs font-medium text-[#6B7280] hover:text-[#DC2626]"
-                    onClick={() => setDraft((prev) => ({ ...prev, personal: { ...prev.personal, photoUrl: "" } }))}
-                    type="button"
-                  >
-                    Remove
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-first-name">
-                First Name <span className="text-[#DC2626]">*</span>
-              </label>
-              <input
-                className="mt-1.5 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#111827]"
-                id="onboard-first-name"
-                onChange={(e) => setFirstName(e.target.value)}
-                placeholder="e.g. Aarav"
-                value={firstName}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-last-name">
-                Last Name
-              </label>
-              <input
-                className="mt-1.5 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#111827]"
-                id="onboard-last-name"
-                onChange={(e) => setLastName(e.target.value)}
-                placeholder="e.g. Sharma"
-                value={lastName}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-email">
-                Email ID <span className="text-[#DC2626]">*</span>
-              </label>
-              <input
-                className="mt-1.5 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#111827]"
-                id="onboard-email"
-                onChange={(e) => setDraft((prev) => ({ ...prev, personal: { ...prev.personal, email: e.target.value } }))}
-                placeholder="aarav@example.com"
-                type="email"
-                value={draft.personal.email}
-              />
-            </div>
-            <div>
-              <div className="flex items-center justify-between">
-                <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-dob">
-                  Date of Birth
-                </label>
-                {age !== null && (
-                  <span className="tabular-nums rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-semibold text-[#004182]">
-                    Age: {age} yrs
-                  </span>
-                )}
-              </div>
-              <input
-                className="mt-1.5 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#111827]"
-                id="onboard-dob"
-                max={new Date().toISOString().slice(0, 10)}
-                onChange={(e) => setDraft((prev) => ({ ...prev, personal: { ...prev.personal, dateOfBirth: e.target.value } }))}
-                type="date"
-                value={draft.personal.dateOfBirth}
-              />
-            </div>
-          </div>
-
-          {/* Cluster 2: Current Status Selector */}
-          <div className="mt-6 border-t border-[#E2E8F0] pt-5">
-            <label className="block text-xs font-semibold text-[#111827]">
-              Current Status
-            </label>
-            <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
-              {STATUS_OPTIONS.map((option) => {
-                const selected = statusChoice === option.id;
-                return (
-                  <button
-                    className={`flex flex-col items-start rounded-xl border p-3 text-left transition-colors ${
-                      selected
-                        ? "border-[#0A66C2] bg-[#EFF6FF]"
-                        : "border-[#E2E8F0] bg-white hover:border-[#CBD5E1]"
-                    }`}
-                    key={option.id}
-                    onClick={() => setStatusChoice(option.id)}
-                    type="button"
-                  >
-                    <span className={`text-xs font-bold ${selected ? "text-[#004182]" : "text-[#111827]"}`}>
-                      {option.label}
-                    </span>
-                    <span className="mt-0.5 text-[11px] text-[#6B7280]">{option.helper}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Cluster 3: Conditional Progressive Fields */}
-          <div className="mt-6 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#111827]">
-              {isStudent ? <GraduationCap className="text-[#0A66C2]" size={16} /> : <Briefcase className="text-[#0A66C2]" size={16} />}
-              <span>{isStudent ? "Academic & Target Details" : "Education & Career Details"}</span>
-            </div>
-
-            {isStudent ? (
-              <div className="mt-3 grid gap-3.5 sm:grid-cols-2">
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-degree">
-                    Degree / Program Pursuing
-                  </label>
-                  <input
-                    className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#111827]"
-                    id="onboard-degree"
-                    onChange={(e) => setDegreeField(e.target.value)}
-                    placeholder="e.g. B.Tech in Computer Science"
-                    value={degreeField}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-institution">
-                    Institution / University
-                  </label>
-                  <input
-                    className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#111827]"
-                    id="onboard-institution"
-                    onChange={(e) => setInstitutionField(e.target.value)}
-                    placeholder="e.g. NIT Surathkal"
-                    value={institutionField}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-grad-year">
-                    Expected Graduation Year
-                  </label>
-                  <input
-                    className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#111827]"
-                    id="onboard-grad-year"
-                    onChange={(e) => setGraduationYearField(e.target.value)}
-                    placeholder="e.g. 2027"
-                    value={graduationYearField}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-target-role">
-                    Target Role
-                  </label>
-                  <input
-                    className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#111827]"
-                    id="onboard-target-role"
-                    onChange={(e) => setDraft((prev) => ({
-                      ...prev,
-                      workingStatus: { ...prev.workingStatus, targetDreamRole: e.target.value },
-                    }))}
-                    placeholder="e.g. Software Engineer Intern"
-                    value={draft.workingStatus.targetDreamRole}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-city">
-                    City / Location
-                  </label>
-                  <input
-                    className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#111827]"
-                    id="onboard-city"
-                    onChange={(e) => setDraft((prev) => ({
-                      ...prev,
-                      personal: { ...prev.personal, location: e.target.value },
-                    }))}
-                    placeholder="e.g. Bengaluru, India"
-                    value={draft.personal.location}
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="mt-3 grid gap-3.5 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-highest-degree">
-                    Highest Degree Completed
-                  </label>
-                  <input
-                    className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#111827]"
-                    id="onboard-highest-degree"
-                    onChange={(e) => setDegreeField(e.target.value)}
-                    placeholder="e.g. B.E. Information Technology"
-                    value={degreeField}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-grad-field">
-                    Graduation Year / Institution
-                  </label>
-                  <input
-                    className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#111827]"
-                    id="onboard-grad-field"
-                    onChange={(e) => setGraduationYearField(e.target.value)}
-                    placeholder="e.g. 2022"
-                    value={graduationYearField}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-current-role">
-                    Current / Recent Role
-                  </label>
-                  <input
-                    className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#111827]"
-                    id="onboard-current-role"
-                    onChange={(e) => setDraft((prev) => ({
-                      ...prev,
-                      workingStatus: { ...prev.workingStatus, currentRole: e.target.value },
-                    }))}
-                    placeholder="e.g. Backend Engineer"
-                    value={draft.workingStatus.currentRole}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-yoe">
-                    Years of Experience
-                  </label>
-                  <input
-                    className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#111827]"
-                    id="onboard-yoe"
-                    min={0}
-                    max={60}
-                    onChange={(e) => setDraft((prev) => ({
-                      ...prev,
-                      workingStatus: {
-                        ...prev.workingStatus,
-                        totalExperienceYears: e.target.value === "" ? null : Number(e.target.value),
-                      },
-                    }))}
-                    placeholder="e.g. 3"
-                    type="number"
-                    value={draft.workingStatus.totalExperienceYears ?? ""}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-pro-location">
-                    Current Location
-                  </label>
-                  <input
-                    className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#111827]"
-                    id="onboard-pro-location"
-                    onChange={(e) => setDraft((prev) => ({
-                      ...prev,
-                      personal: { ...prev.personal, location: e.target.value },
-                    }))}
-                    placeholder="e.g. Austin, TX"
-                    value={draft.personal.location}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-linkedin">
-                    LinkedIn / Portfolio URL
-                  </label>
-                  <input
-                    className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#111827]"
-                    id="onboard-linkedin"
-                    onChange={(e) => setDraft((prev) => ({
-                      ...prev,
-                      personal: { ...prev.personal, portfolioUrl: e.target.value },
-                    }))}
-                    placeholder="https://linkedin.com/in/..."
-                    value={draft.personal.portfolioUrl}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
-          {formError && (
-            <p className="mt-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-medium text-[#991B1B]" role="alert">
-              {formError}
-            </p>
-          )}
-
-          {/* Anchored Primary & Secondary Actions */}
-          <div className="mt-6 flex flex-col gap-3 border-t border-[#E2E8F0] pt-5 sm:flex-row sm:items-center sm:justify-between">
             <button
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#0A66C2] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#004182] disabled:opacity-60"
-              disabled={savingTarget !== null}
-              onClick={() => void handlePersistAndNavigate("dashboard")}
+              aria-label="Dismiss message"
+              className="shrink-0 rounded p-0.5 text-[#991B1B] hover:bg-[#FEE2E2]"
+              onClick={() => setInlineError("")}
               type="button"
             >
-              {savingTarget === "dashboard" ? <LoaderCircle className="animate-spin" size={16} /> : null}
-              <span>Save & Go to Dashboard</span>
-              <ArrowRight size={16} />
+              <X size={14} />
             </button>
+          </div>
+        )}
 
-            <div className="flex flex-wrap items-center gap-2">
+        {verifiedSummary && (
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2.5 text-xs font-medium text-[#065F46]">
+            <CheckCircle2 className="mt-0.5 shrink-0" size={14} />
+            <span>{verifiedSummary}</span>
+          </div>
+        )}
+
+        {/* Auto-Fill Upload Panel */}
+        {entryMode === "autofill" ? (
+          <div className="mt-5">
+            <div
+              className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-5 py-8 text-center transition-colors ${
+                dragOver
+                  ? "border-[#0A66C2] bg-[#EFF6FF]"
+                  : "border-[#CBD5E1] bg-[#F8FAFC] hover:border-[#0A66C2]"
+              }`}
+              onClick={() => resumeInputRef.current?.click()}
+              onDragEnter={(e) => {
+                if (Array.from(e.dataTransfer.types).includes("Files")) setDragOver(true);
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false);
+              }}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={handleDrop}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  resumeInputRef.current?.click();
+                }
+              }}
+            >
+              {verifying ? (
+                <LoaderCircle className="animate-spin text-[#0A66C2]" size={28} />
+              ) : (
+                <FileUp className="text-[#0A66C2]" size={28} />
+              )}
+              <p className="mt-3 text-sm font-semibold text-[#111827]">
+                {verifying ? "Verifying resume authenticity…" : "Drop your resume or click to browse"}
+              </p>
+              <p className="mt-1 text-xs text-[#6B7280]">
+                PDF, DOCX, PNG, JPG, or WEBP up to {MAX_DOCUMENT_UPLOAD_LABEL}
+              </p>
+            </div>
+            <div className="mt-4 flex items-center justify-between text-xs text-[#6B7280]">
+              <span>Non-resume documents are blocked automatically.</span>
               <button
-                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-[#CBD5E1] bg-white px-4 py-2 text-xs font-semibold text-[#111827] hover:border-[#0A66C2]"
-                disabled={verifying}
-                onClick={() => resumeInputRef.current?.click()}
+                className="font-semibold text-[#0A66C2] hover:underline"
+                onClick={() => setEntryMode("manual")}
                 type="button"
               >
-                <FileUp size={14} />
-                <span>Upload Resume</span>
-              </button>
-              <button
-                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-[#CBD5E1] bg-white px-4 py-2 text-xs font-semibold text-[#111827] hover:border-[#0A66C2]"
-                disabled={savingTarget !== null}
-                onClick={() => void handlePersistAndNavigate("creator")}
-                type="button"
-              >
-                <FileEdit size={14} />
-                <span>Build in Resume Creator</span>
+                Fill manually instead
               </button>
             </div>
           </div>
-        </section>
+        ) : (
+          /* Manual Fill: Clean 2-Step Flow */
+          <div className="mt-5">
+            {/* Compact Step Indicator */}
+            <div className="mb-5 flex items-center justify-between border-b border-[#E2E8F0] pb-3 text-xs">
+              <span className="font-semibold text-[#111827]">
+                Step {step} of 2 — {step === 1 ? "Identity & Status" : "Academic & Career Context"}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <span className={`h-1.5 w-6 rounded-full ${step === 1 ? "bg-[#0A66C2]" : "bg-[#057642]"}`} />
+                <span className={`h-1.5 w-6 rounded-full ${step === 2 ? "bg-[#0A66C2]" : "bg-[#E2E8F0]"}`} />
+              </div>
+            </div>
+
+            {step === 1 ? (
+              <div className="grid gap-4">
+                {/* Circular Photo Upload */}
+                <div className="flex items-center gap-4">
+                  <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border border-[#CBD5E1] bg-[#F8FAFC]">
+                    {draft.personal.photoUrl ? (
+                      <img alt="Profile preview" className="h-full w-full object-cover" src={draft.personal.photoUrl} />
+                    ) : (
+                      <div className="grid h-full w-full place-items-center text-[#94A3B8]">
+                        <UserRound size={22} />
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <input
+                      accept="image/png,image/jpeg,image/webp"
+                      className="sr-only"
+                      onChange={handlePhotoChange}
+                      ref={photoInputRef}
+                      type="file"
+                    />
+                    <div className="flex items-center gap-3">
+                      <button
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#111827] hover:border-[#0A66C2]"
+                        onClick={() => photoInputRef.current?.click()}
+                        type="button"
+                      >
+                        <Camera size={13} />
+                        <span>{draft.personal.photoUrl ? "Change Photo" : "Add Photo"}</span>
+                      </button>
+                      {draft.personal.photoUrl && (
+                        <button
+                          className="text-xs font-medium text-[#6B7280] hover:text-[#DC2626]"
+                          onClick={() => setDraft((prev) => ({ ...prev, personal: { ...prev.personal, photoUrl: "" } }))}
+                          type="button"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[11px] text-[#6B7280]">Optional circular avatar for your workspace.</p>
+                  </div>
+                </div>
+
+                {/* First & Last Name */}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-first-name">
+                      First Name <span className="text-[#DC2626]">*</span>
+                    </label>
+                    <input
+                      className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#111827]"
+                      id="onboard-first-name"
+                      onChange={(e) => setFirstName(e.target.value)}
+                      placeholder="Aarav"
+                      value={firstName}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-last-name">
+                      Last Name
+                    </label>
+                    <input
+                      className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#111827]"
+                      id="onboard-last-name"
+                      onChange={(e) => setLastName(e.target.value)}
+                      placeholder="Sharma"
+                      value={lastName}
+                    />
+                  </div>
+                </div>
+
+                {/* Email & DOB */}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-email">
+                      Email ID <span className="text-[#DC2626]">*</span>
+                    </label>
+                    <input
+                      className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#111827]"
+                      id="onboard-email"
+                      onChange={(e) => setDraft((prev) => ({ ...prev, personal: { ...prev.personal, email: e.target.value } }))}
+                      placeholder="aarav@example.com"
+                      type="email"
+                      value={draft.personal.email}
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-dob">
+                        Date of Birth
+                      </label>
+                      {age !== null && (
+                        <span className="tabular-nums text-[11px] font-semibold text-[#0A66C2]">
+                          Age {age}
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#111827]"
+                      id="onboard-dob"
+                      max={new Date().toISOString().slice(0, 10)}
+                      onChange={(e) => setDraft((prev) => ({ ...prev, personal: { ...prev.personal, dateOfBirth: e.target.value } }))}
+                      type="date"
+                      value={draft.personal.dateOfBirth}
+                    />
+                  </div>
+                </div>
+
+                {/* Current Status */}
+                <div>
+                  <label className="block text-xs font-semibold text-[#111827]">Current Status</label>
+                  <div className="mt-1.5 grid grid-cols-2 gap-2">
+                    {STATUS_OPTIONS.map((option) => {
+                      const selected = statusChoice === option.id;
+                      return (
+                        <button
+                          className={`rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
+                            selected
+                              ? "border-[#0A66C2] bg-[#EFF6FF] text-[#004182]"
+                              : "border-[#E2E8F0] bg-white text-[#111827] hover:border-[#CBD5E1]"
+                          }`}
+                          key={option.id}
+                          onClick={() => setStatusChoice(option.id)}
+                          type="button"
+                        >
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <button
+                  className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#0A66C2] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#004182]"
+                  onClick={handleNextStep}
+                  type="button"
+                >
+                  <span>Next</span>
+                  <ArrowRight size={16} />
+                </button>
+              </div>
+            ) : (
+              /* Step 2: Conditional Academic & Career Context */
+              <div className="grid gap-4">
+                {isStudent ? (
+                  <div className="grid gap-3.5 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-degree">
+                        Degree / Program Pursuing
+                      </label>
+                      <input
+                        className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#111827]"
+                        id="onboard-degree"
+                        onChange={(e) => setDegreeField(e.target.value)}
+                        placeholder="e.g. B.Tech in Computer Science"
+                        value={degreeField}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-institution">
+                        Institution / University
+                      </label>
+                      <input
+                        className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#111827]"
+                        id="onboard-institution"
+                        onChange={(e) => setInstitutionField(e.target.value)}
+                        placeholder="e.g. NIT Surathkal"
+                        value={institutionField}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-grad-year">
+                        Expected Graduation Year
+                      </label>
+                      <input
+                        className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#111827]"
+                        id="onboard-grad-year"
+                        onChange={(e) => setGraduationYearField(e.target.value)}
+                        placeholder="e.g. 2027"
+                        value={graduationYearField}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-target-role">
+                        Target Role
+                      </label>
+                      <input
+                        className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#111827]"
+                        id="onboard-target-role"
+                        onChange={(e) => setDraft((prev) => ({
+                          ...prev,
+                          workingStatus: { ...prev.workingStatus, targetDreamRole: e.target.value },
+                        }))}
+                        placeholder="e.g. Software Engineer Intern"
+                        value={draft.workingStatus.targetDreamRole}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-city">
+                        City
+                      </label>
+                      <input
+                        className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#111827]"
+                        id="onboard-city"
+                        onChange={(e) => setDraft((prev) => ({
+                          ...prev,
+                          personal: { ...prev.personal, location: e.target.value },
+                        }))}
+                        placeholder="e.g. Bengaluru"
+                        value={draft.personal.location}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid gap-3.5 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-highest-degree">
+                        Highest Degree Completed
+                      </label>
+                      <input
+                        className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#111827]"
+                        id="onboard-highest-degree"
+                        onChange={(e) => setDegreeField(e.target.value)}
+                        placeholder="e.g. B.E. Information Technology"
+                        value={degreeField}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-grad-field">
+                        Graduation Year / Field
+                      </label>
+                      <input
+                        className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#111827]"
+                        id="onboard-grad-field"
+                        onChange={(e) => setGraduationYearField(e.target.value)}
+                        placeholder="e.g. 2022"
+                        value={graduationYearField}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-current-role">
+                        Current Role
+                      </label>
+                      <input
+                        className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#111827]"
+                        id="onboard-current-role"
+                        onChange={(e) => setDraft((prev) => ({
+                          ...prev,
+                          workingStatus: { ...prev.workingStatus, currentRole: e.target.value },
+                        }))}
+                        placeholder="e.g. Backend Engineer"
+                        value={draft.workingStatus.currentRole}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-yoe">
+                        Years of Experience
+                      </label>
+                      <input
+                        className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#111827]"
+                        id="onboard-yoe"
+                        max={60}
+                        min={0}
+                        onChange={(e) => setDraft((prev) => ({
+                          ...prev,
+                          workingStatus: {
+                            ...prev.workingStatus,
+                            totalExperienceYears: e.target.value === "" ? null : Number(e.target.value),
+                          },
+                        }))}
+                        placeholder="e.g. 3"
+                        type="number"
+                        value={draft.workingStatus.totalExperienceYears ?? ""}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-pro-location">
+                        Current Location
+                      </label>
+                      <input
+                        className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#111827]"
+                        id="onboard-pro-location"
+                        onChange={(e) => setDraft((prev) => ({
+                          ...prev,
+                          personal: { ...prev.personal, location: e.target.value },
+                        }))}
+                        placeholder="e.g. Austin, TX"
+                        value={draft.personal.location}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#111827]" htmlFor="onboard-linkedin">
+                        Portfolio / LinkedIn URL
+                      </label>
+                      <input
+                        className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#111827]"
+                        id="onboard-linkedin"
+                        onChange={(e) => setDraft((prev) => ({
+                          ...prev,
+                          personal: { ...prev.personal, portfolioUrl: e.target.value },
+                        }))}
+                        placeholder="https://linkedin.com/in/..."
+                        value={draft.personal.portfolioUrl}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="mt-2 flex items-center gap-3">
+                  <button
+                    className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[#CBD5E1] bg-white px-5 py-2.5 text-sm font-semibold text-[#111827] hover:bg-[#F8FAFC]"
+                    onClick={() => setStep(1)}
+                    type="button"
+                  >
+                    <ArrowLeft size={15} />
+                    <span>Back</span>
+                  </button>
+                  <button
+                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#0A66C2] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#004182] disabled:opacity-60"
+                    disabled={savingTarget !== null}
+                    onClick={() => void handlePersistAndNavigate("dashboard")}
+                    type="button"
+                  >
+                    {savingTarget === "dashboard" && <LoaderCircle className="animate-spin" size={16} />}
+                    <span>Save &amp; Go to Dashboard</span>
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-4 pt-1 text-xs text-[#6B7280]">
+                  <button
+                    className="font-semibold text-[#0A66C2] hover:underline"
+                    onClick={() => setEntryMode("autofill")}
+                    type="button"
+                  >
+                    Upload Resume
+                  </button>
+                  <span>·</span>
+                  <button
+                    className="font-semibold text-[#0A66C2] hover:underline"
+                    disabled={savingTarget !== null}
+                    onClick={() => void handlePersistAndNavigate("creator")}
+                    type="button"
+                  >
+                    Open 5-Stage Resume Creator
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
