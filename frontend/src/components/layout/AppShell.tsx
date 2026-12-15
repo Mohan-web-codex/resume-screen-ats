@@ -109,8 +109,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   function isActive(key: WorkspaceNavKey): boolean {
-    if (key === "dashboard") return pathname === "/home";
-    if (key === "builder") return pathname.startsWith("/creator");
+    if (key === "dashboard") return pathname === "/home" || pathname === "/dashboard";
+    if (key === "builder") return pathname.startsWith("/creator") || pathname.startsWith("/resume-creator");
     if (key === "activity") return pathname === "/activity";
     if (key === "settings") return pathname === "/settings";
     if (key === "report") return pathname.includes("/report");
@@ -128,8 +128,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const pageLabel = (() => {
-    if (pathname === "/home") return "Dashboard";
-    if (pathname.startsWith("/creator")) return "Resume Builder";
+    if (pathname === "/home" || pathname === "/dashboard") return "Dashboard";
+    if (pathname.startsWith("/creator") || pathname.startsWith("/resume-creator")) return "5-Stage Resume Builder";
     if (pathname.includes("/report")) return "Resume Intelligence Report";
     if (pathname.includes("/interview")) return "Mock Interview Quiz";
     if (pathname.includes("/dream-job")) return "Skills Roadmap & Role Matcher";

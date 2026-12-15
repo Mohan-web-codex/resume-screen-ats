@@ -8,7 +8,9 @@ import { useToast } from "./ToastProvider";
 
 function isProtectedRoute(pathname: string): boolean {
   return pathname === "/home" ||
+    pathname === "/dashboard" ||
     pathname === "/creator" ||
+    pathname === "/resume-creator" ||
     pathname.startsWith("/workspace/") ||
     pathname === "/activity" ||
     pathname === "/settings";

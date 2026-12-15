@@ -77,8 +77,18 @@ const SECTION_LABELS: Record<SectionKey, string> = {
   activities: "LEADERSHIP & ACTIVITIES",
 };
 
+const CREATOR_STAGES = [
+  { id: 1, label: "Contact & Header", accordion: "contacts" },
+  { id: 2, label: "Summary & Role", accordion: "summary" },
+  { id: 3, label: "Experience & Projects", accordion: "experience" },
+  { id: 4, label: "Education & Certs", accordion: "education" },
+  { id: 5, label: "Skills & ATS Check", accordion: "skills" },
+] as const;
+
+type CreatorStageId = (typeof CREATOR_STAGES)[number]["id"];
+
 const fieldClass =
-  "mt-1 min-h-9 w-full rounded-lg border border-[#D2D2D2] bg-white px-3 py-1.5 text-xs text-[#1F1F1F] outline-none focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/15";
+  "mt-1 min-h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs text-[#111827] outline-none focus:border-[#0A66C2] focus:ring-2 focus:ring-[#0A66C2]/15";
 
 function createEmptyDraft(): ResumeDraft {
   return {
@@ -214,7 +224,7 @@ function Accordion({
       >
         <span className="truncate">{title}</span>
         <span className="flex items-center gap-2 shrink-0">
-          {count && <span className="tabular-nums text-[11px] font-semibold text-[#7C3AED]">{count}</span>}
+          {count && <span className="tabular-nums text-[11px] font-semibold text-[#0A66C2]">{count}</span>}
           {open ? <ChevronDown size={15} className="text-[#4D4B4B]" /> : <ChevronRight size={15} className="text-[#4D4B4B]" />}
         </span>
       </button>
@@ -247,7 +257,7 @@ function TagEditor({
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         {items.map((item) => (
           <button
-            className="rounded-full border border-[#E4CFFD] bg-[#F5EEFE] px-2.5 py-0.5 text-[11px] font-semibold text-[#5B21B6] hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#991B1B]"
+            className="rounded-full border border-[#E2E8F0] bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#004182] hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#991B1B]"
             key={item}
             onClick={() => onChange(items.filter((candidate) => candidate !== item))}
             title={`Remove ${item}`}
@@ -289,7 +299,8 @@ export default function ResumeCreatorPage() {
   const [resumeTitle, setResumeTitle] = useState("ATS Resume Draft");
 
   const [leftTab, setLeftTab] = useState<"builder" | "templates">("builder");
-  const [openAccordion, setOpenAccordion] = useState<string>("summary");
+  const [activeStage, setActiveStage] = useState<CreatorStageId>(1);
+  const [openAccordion, setOpenAccordion] = useState<string>("contacts");
   const [mobilePane, setMobilePane] = useState<"edit" | "preview" | "style">("edit");
 
   const [studioFont, setStudioFont] = useState<StudioFont>("sans");
@@ -313,6 +324,22 @@ export default function ResumeCreatorPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const scanFileRef = useRef<HTMLInputElement>(null);
+
+  const stageCompletion = useMemo(() => ({
+    1: Boolean(draft.personal.fullName.trim() && draft.personal.email.trim()),
+    2: Boolean(draft.summary.trim() && draft.personal.headline.trim()),
+    3: draft.experience.length > 0 || draft.projects.length > 0,
+    4: draft.education.length > 0 || draft.certifications.length > 0,
+    5: draft.skills.some((group) => group.items.length > 0),
+  }), [draft]);
+
+  function selectStage(stageId: CreatorStageId) {
+    const stage = CREATOR_STAGES.find((item) => item.id === stageId);
+    if (!stage) return;
+    setActiveStage(stageId);
+    setLeftTab("builder");
+    setOpenAccordion(stage.accordion);
+  }
 
   useEffect(() => {
     try {
@@ -736,7 +763,7 @@ export default function ResumeCreatorPage() {
           <div
             className={`cursor-pointer rounded-md p-1.5 transition-colors ${
               selectedTarget?.kind === "summary"
-                ? "ring-2 ring-[#7C3AED] bg-[#F5EEFE]/60"
+                ? "ring-2 ring-[#0A66C2] bg-[#EFF6FF]/60"
                 : "hover:bg-[#F7F7F9]"
             }`}
             onClick={() => {
@@ -796,7 +823,7 @@ export default function ResumeCreatorPage() {
                     return (
                       <li
                         className={`cursor-pointer rounded px-1 py-0.5 transition-colors ${
-                          isSelected ? "ring-2 ring-[#7C3AED] bg-[#F5EEFE]/60" : "hover:bg-[#F7F7F9]"
+                          isSelected ? "ring-2 ring-[#0A66C2] bg-[#EFF6FF]/60" : "hover:bg-[#F7F7F9]"
                         }`}
                         key={`${expIndex}-${bulletIndex}`}
                         onClick={() => {
@@ -836,7 +863,7 @@ export default function ResumeCreatorPage() {
                     return (
                       <li
                         className={`cursor-pointer rounded px-1 py-0.5 transition-colors ${
-                          isSelected ? "ring-2 ring-[#7C3AED] bg-[#F5EEFE]/60" : "hover:bg-[#F7F7F9]"
+                          isSelected ? "ring-2 ring-[#0A66C2] bg-[#EFF6FF]/60" : "hover:bg-[#F7F7F9]"
                         }`}
                         key={`${projIndex}-${bulletIndex}`}
                         onClick={() => {
@@ -960,7 +987,7 @@ export default function ResumeCreatorPage() {
           <span className="pill pill-green text-xs">Autosaved locally</span>
           <input
             aria-label="Resume title"
-            className="min-w-[160px] max-w-[260px] rounded-lg border border-transparent bg-transparent px-2 py-1 text-sm font-bold text-[#1F1F1F] hover:border-[#D2D2D2] focus:border-[#7C3AED] focus:bg-white focus:outline-none"
+            className="min-w-[160px] max-w-[260px] rounded-lg border border-transparent bg-transparent px-2 py-1 text-sm font-bold text-[#1F1F1F] hover:border-[#D2D2D2] focus:border-[#0A66C2] focus:bg-white focus:outline-none"
             onChange={(event) => setResumeTitle(event.target.value)}
             value={resumeTitle}
           />
@@ -1008,7 +1035,44 @@ export default function ResumeCreatorPage() {
       </header>
 
       {error && <p className="error-note mb-4" role="alert">{error}</p>}
-      {notice && <p className="mb-4 rounded-xl border border-[#BCEBC0] bg-[#EAF9EC] px-4 py-2.5 text-xs font-semibold text-[#15803D]" role="status">{notice}</p>}
+      {notice && <p className="mb-4 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-2.5 text-xs font-semibold text-[#065F46]" role="status">{notice}</p>}
+
+      {/* 5-Stage Guided Builder Stepper */}
+      <nav aria-label="5-stage resume builder" className="card mb-4 p-3 sm:px-4">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {CREATOR_STAGES.map((stage) => {
+            const isCurrent = activeStage === stage.id;
+            const isDone = stageCompletion[stage.id];
+            return (
+              <button
+                className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left transition-colors ${
+                  isCurrent
+                    ? "border-[#0A66C2] bg-[#EFF6FF] text-[#004182]"
+                    : isDone
+                      ? "border-[#A7F3D0] bg-[#ECFDF5]/60 text-[#065F46] hover:border-[#057642]"
+                      : "border-[#E2E8F0] bg-white text-[#4B5563] hover:border-[#CBD5E1]"
+                }`}
+                key={stage.id}
+                onClick={() => selectStage(stage.id)}
+                type="button"
+              >
+                <span
+                  className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${
+                    isCurrent
+                      ? "bg-[#0A66C2] text-white"
+                      : isDone
+                        ? "bg-[#057642] text-white"
+                        : "bg-[#F1F5F9] text-[#4B5563]"
+                  }`}
+                >
+                  {isDone && !isCurrent ? <Check size={12} /> : stage.id}
+                </span>
+                <span className="truncate text-xs font-semibold">{stage.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       {/* Mobile < 1024px 3-Pane Toggle */}
       <div aria-label="Resume builder view" className="creator-view-toggle mb-4" role="tablist">
@@ -1069,7 +1133,7 @@ export default function ResumeCreatorPage() {
 
             {leftTab === "builder" ? (
               <div>
-                <div className="border-b border-[#E3E3E3] bg-[#F5EEFE]/60 p-3 grid gap-2">
+                <div className="border-b border-[#E3E3E3] bg-[#EFF6FF]/60 p-3 grid gap-2">
                   <button
                     className="button button-soft-accent w-full text-xs"
                     disabled={Boolean(busy) || !career.profile || career.isLocked}
@@ -1110,8 +1174,8 @@ export default function ResumeCreatorPage() {
                   </div>
 
                   {imageResult && (
-                    <div className="rounded-lg border border-[#BCEBC0] bg-[#EAF9EC] p-2.5 text-xs">
-                      <p className="font-bold text-[#15803D]">Detected: {imageResult.detectedSection}</p>
+                    <div className="rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] p-2.5 text-xs">
+                      <p className="font-bold text-[#065F46]">Detected: {imageResult.detectedSection}</p>
                       <button
                         className="button button-primary mt-2 w-full min-h-8 py-1 text-xs"
                         onClick={() => mergeScan(imageResult)}
@@ -1157,6 +1221,15 @@ export default function ResumeCreatorPage() {
                   onToggle={() => setOpenAccordion(openAccordion === "summary" ? "" : "summary")}
                   title="Professional Summary"
                 >
+                  <label className="field-label">
+                    Target Role / Headline
+                    <input
+                      className={fieldClass}
+                      onChange={(event) => setPersonal("headline", event.target.value)}
+                      placeholder="e.g. Full-Stack Software Engineer"
+                      value={draft.personal.headline}
+                    />
+                  </label>
                   <textarea
                     className={`${fieldClass} min-h-24`}
                     onChange={(event) => commitDraft((current) => ({ ...current, summary: event.target.value }))}
@@ -1200,7 +1273,7 @@ export default function ResumeCreatorPage() {
                         <input className={fieldClass} onChange={(e) => updateExperience(idx, { endDate: e.target.value })} placeholder="End" value={item.endDate} />
                       </div>
                       <label className="flex items-center gap-2 text-[11px] text-[#4D4B4B]">
-                        <input checked={item.current} className="accent-[#7C3AED]" onChange={(e) => updateExperience(idx, { current: e.target.checked })} type="checkbox" />
+                        <input checked={item.current} className="accent-[#0A66C2]" onChange={(e) => updateExperience(idx, { current: e.target.checked })} type="checkbox" />
                         Current role
                       </label>
                       <textarea
@@ -1424,6 +1497,37 @@ export default function ResumeCreatorPage() {
                   </button>
                 </Accordion>
 
+                <div className="border-t border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      className="button min-h-9 px-3 text-xs"
+                      disabled={activeStage === 1}
+                      onClick={() => selectStage(Math.max(1, activeStage - 1) as CreatorStageId)}
+                      type="button"
+                    >
+                      Previous Stage
+                    </button>
+                    {activeStage < 5 ? (
+                      <button
+                        className="button button-primary min-h-9 px-3 text-xs"
+                        onClick={() => selectStage(Math.min(5, activeStage + 1) as CreatorStageId)}
+                        type="button"
+                      >
+                        Next Stage
+                      </button>
+                    ) : (
+                      <button
+                        className="button button-primary min-h-9 px-3 text-xs"
+                        disabled={Boolean(busy)}
+                        onClick={() => void saveAnalyze()}
+                        type="button"
+                      >
+                        {busy === "save" ? "Analyzing…" : "Run Final ATS Check"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
                 <Accordion
                   count={String(draft.activities.length)}
                   open={openAccordion === "activities"}
@@ -1466,8 +1570,8 @@ export default function ResumeCreatorPage() {
                   <button
                     className={`rounded-xl border p-4 text-left transition-colors ${
                       template === preset.id
-                        ? "border-[#7C3AED] bg-[#F5EEFE]"
-                        : "border-[#E3E3E3] bg-[#F7F7F9] hover:border-[#BA7DF2]"
+                        ? "border-[#0A66C2] bg-[#EFF6FF]"
+                        : "border-[#E3E3E3] bg-[#F7F7F9] hover:border-[#0A66C2]"
                     }`}
                     key={preset.id}
                     onClick={() => setTemplate(preset.id)}
@@ -1475,7 +1579,7 @@ export default function ResumeCreatorPage() {
                   >
                     <div className="flex items-center justify-between">
                       <strong className="text-xs text-[#1F1F1F]">{preset.title}</strong>
-                      {template === preset.id && <Check className="text-[#7C3AED]" size={14} />}
+                      {template === preset.id && <Check className="text-[#0A66C2]" size={14} />}
                     </div>
                     <p className="mt-1 text-xs text-[#4D4B4B]">{preset.desc}</p>
                   </button>
@@ -1525,9 +1629,9 @@ export default function ResumeCreatorPage() {
 
           {/* Floating Inline AI Action Bar */}
           {selectedTarget && (
-            <div className="mb-3 rounded-xl border border-[#E4CFFD] bg-white p-3 shadow-lg">
+            <div className="mb-3 rounded-xl border border-[#E2E8F0] bg-white p-3 shadow-lg">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#5B21B6]">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#004182]">
                   <WandSparkles size={14} />
                   <span>Selected {selectedTarget.kind === "summary" ? "Summary" : "Bullet"}</span>
                 </div>
@@ -1579,14 +1683,14 @@ export default function ResumeCreatorPage() {
               )}
 
               {busy === "ai-inline" && (
-                <p className="mt-2 flex items-center gap-2 text-xs text-[#7C3AED]">
+                <p className="mt-2 flex items-center gap-2 text-xs text-[#0A66C2]">
                   <LoaderCircle className="animate-spin" size={14} /> Generating truth-locked rewrite…
                 </p>
               )}
 
               {aiSuggestion && (
-                <div className="mt-2.5 rounded-lg border border-[#BCEBC0] bg-[#EAF9EC] p-3">
-                  <p className="text-xs font-bold text-[#15803D]">Truth-Locked Suggestion</p>
+                <div className="mt-2.5 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] p-3">
+                  <p className="text-xs font-bold text-[#065F46]">Truth-Locked Suggestion</p>
                   <p className="mt-1 text-xs leading-5 text-[#1F1F1F]">{aiSuggestion.rewrittenBullet}</p>
                   <p className="mt-1 text-xs text-[#4D4B4B]">{aiSuggestion.alignmentRationale}</p>
                   <div className="mt-2 flex gap-2">
@@ -1610,7 +1714,7 @@ export default function ResumeCreatorPage() {
             <header
               className={`border-b pb-3 ${
                 template === "modern"
-                  ? "border-[#7C3AED] text-left"
+                  ? "border-[#0A66C2] text-left"
                   : "border-[#1F1F1F] text-center"
               }`}
             >
@@ -1618,7 +1722,7 @@ export default function ResumeCreatorPage() {
                 {draft.personal.fullName.trim() || "Your Name"}
               </h2>
               {draft.personal.headline && (
-                <p className={`mt-0.5 font-semibold ${template === "modern" ? "text-[#7C3AED]" : "text-[#4D4B4B]"}`}>
+                <p className={`mt-0.5 font-semibold ${template === "modern" ? "text-[#0A66C2]" : "text-[#4D4B4B]"}`}>
                   {draft.personal.headline}
                 </p>
               )}
@@ -1634,13 +1738,13 @@ export default function ResumeCreatorPage() {
         {/* RIGHT COLUMN: Skill Alignment + Typography, Spacing & Section Order */}
         <aside className={`creator-mobile-pane grid gap-4 ${mobilePane !== "style" ? "mobile-pane-hidden lg:grid" : ""}`}>
           {!ignoredAlignment && (
-            <section className="card border-[#E4CFFD] bg-[#F5EEFE] p-4">
+            <section className="card border-[#E2E8F0] bg-[#EFF6FF] p-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B21B6]">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#004182]">
                   <Sparkles size={14} />
                   Skill Alignment
                 </span>
-                <span className="tabular-nums text-[11px] font-semibold text-[#7C3AED]">
+                <span className="tabular-nums text-[11px] font-semibold text-[#0A66C2]">
                   {missingAlignmentSkills.length} missing
                 </span>
               </div>
@@ -1668,7 +1772,7 @@ export default function ResumeCreatorPage() {
               <label className="field-label mt-3">
                 Text Size ({fontSizePx}px)
                 <input
-                  className="accent-[#7C3AED]"
+                  className="accent-[#0A66C2]"
                   max={15}
                   min={11}
                   onChange={(event) => setFontSizePx(Number(event.target.value))}
