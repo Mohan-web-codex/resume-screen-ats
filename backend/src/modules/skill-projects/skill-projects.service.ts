@@ -69,9 +69,28 @@ export async function generateSkillProjects(resumeId: string, input: z.infer<typ
     },
   );
   const drafts = result.data;
+  const fixSpacing = (text: string) =>
+    text
+      .replace(/\b(demonstrating|implementing|building|using|with|for|and|alongside|evidence)([A-Za-z])/gu, (full, word: string, next: string) => {
+        if (full.toLowerCase().startsWith("evidence") && /^[a-z]/u.test(next) && !["s", "d"].includes(next)) {
+          return `${word} ${next}`;
+        }
+        if (/^[A-Z]/u.test(next)) return `${word} ${next}`;
+        return full;
+      })
+      .replace(/([a-z])([A-Z][a-z]{2,})/gu, "$1 $2")
+      .replace(/\s{2,}/gu, " ")
+      .trim();
+
   const now = new Date().toISOString();
   const projects = drafts.map((draft) => ({
-    id: newId(), resumeId, ...draft, targetRole, createdAt: now,
+    id: newId(),
+    resumeId,
+    ...draft,
+    objective: fixSpacing(draft.objective),
+    draftBullet: fixSpacing(draft.draftBullet),
+    targetRole,
+    createdAt: now,
   }));
   for (const project of projects) {
     await insertModuleRecord("skill_projects", { ...project });

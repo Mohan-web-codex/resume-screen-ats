@@ -282,35 +282,45 @@ export default function DreamJobPage() {
         {projects?.projects.length ? (
           <div className="grid gap-4 lg:grid-cols-2">
             {projects.projects.map((project) => (
-              <article className="card p-5" key={project.id}>
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <h3 className="text-sm font-bold text-[#1F1F1F]">{project.title}</h3>
-                  <span className="pill pill-accent tabular-nums">{project.durationDays} days</span>
+              <article className="glass-surface flex flex-col justify-between rounded-2xl p-4" key={project.id}>
+                <div>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <h3 className="text-sm font-bold text-[#111827]">{project.title}</h3>
+                    <span className="pill pill-accent tabular-nums">{project.durationDays} days</span>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-5 text-[#4B5563]">{project.objective}</p>
+                  <p className="mt-2.5 text-xs font-bold text-[#0A66C2]">{project.skills.join(" · ")}</p>
+
+                  <details className="mt-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2">
+                    <summary className="cursor-pointer select-none text-xs font-semibold text-[#111827]">
+                      Milestones &amp; Architecture ({project.dailyMilestones.length} days)
+                    </summary>
+                    <p className="mt-2 text-xs leading-5 text-[#4B5563]">
+                      <strong>Architecture:</strong> {project.architectureOverview}
+                    </p>
+                    <ol className="mt-2 space-y-1 text-xs text-[#4B5563]">
+                      {project.dailyMilestones.map((milestone) => (
+                        <li key={`${milestone.day}-${milestone.milestone}`}>
+                          Day {milestone.day}: {milestone.milestone}
+                        </li>
+                      ))}
+                    </ol>
+                    <p className="mt-2 text-xs text-[#111827]">
+                      <strong>Deliverables:</strong> {project.deliverables.join(" · ")}
+                    </p>
+                  </details>
+
+                  <blockquote className="mt-3 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3 text-xs leading-relaxed text-[#065F46]">
+                    {project.draftBullet.replace(/([a-z])([A-Z][a-z]{2,})/gu, "$1 $2")}
+                  </blockquote>
                 </div>
-                <p className="mt-2 text-xs leading-5 text-[#4D4B4B]">{project.objective}</p>
-                <p className="mt-3 text-xs font-bold text-[#0A66C2]">{project.skills.join(" · ")}</p>
-                <p className="mt-3 text-xs leading-5 text-[#1F1F1F]">
-                  <strong>Architecture:</strong> {project.architectureOverview}
-                </p>
-                <h4 className="mt-4 text-xs font-bold text-[#4D4B4B]">Milestones</h4>
-                <ol className="mt-2 space-y-1 text-xs text-[#4D4B4B]">
-                  {project.dailyMilestones.map((milestone) => (
-                    <li key={`${milestone.day}-${milestone.milestone}`}>
-                      Day {milestone.day}: {milestone.milestone}
-                    </li>
-                  ))}
-                </ol>
-                <p className="mt-4 text-xs text-[#1F1F1F]">
-                  <strong>Deliverables:</strong> {project.deliverables.join(" · ")}
-                </p>
-                <blockquote className="mt-4 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3 text-xs text-[#065F46]">
-                  {project.draftBullet}
-                </blockquote>
+
                 <button
-                  className="button mt-3 min-h-9 px-3 py-1.5 text-xs"
+                  className="button mt-3 min-h-9 w-full px-3 py-1.5 text-xs sm:w-auto"
                   onClick={() => {
+                    const cleanBullet = project.draftBullet.replace(/([a-z])([A-Z][a-z]{2,})/gu, "$1 $2");
                     void navigator.clipboard
-                      .writeText(project.draftBullet)
+                      .writeText(cleanBullet)
                       .then(() => toast("Draft bullet copied.", "success"))
                       .catch((cause: unknown) => toast(safeErrorMessage(cause, "Could not access clipboard."), "error"));
                   }}
