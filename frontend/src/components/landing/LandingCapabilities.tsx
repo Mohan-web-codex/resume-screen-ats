@@ -179,7 +179,7 @@ export function LandingCapabilities({
               <StaggerItem className={item.colSpan} key={item.title}>
                 {item.action === "upload" ? (
                   <button
-                    className="landing-card-hover flex h-full w-full flex-col justify-between rounded-2xl border border-[#E3E3E3] bg-white p-5 text-left hover:border-[#0A66C2]"
+                    className="glass-surface landing-card-hover flex h-full w-full flex-col justify-between rounded-2xl p-5 text-left hover:border-[#0A66C2]"
                     onClick={onTriggerUpload}
                     type="button"
                   >
@@ -187,7 +187,7 @@ export function LandingCapabilities({
                   </button>
                 ) : (
                   <Link
-                    className="landing-card-hover flex h-full flex-col justify-between rounded-2xl border border-[#E3E3E3] bg-white p-5 hover:border-[#0A66C2]"
+                    className="glass-surface landing-card-hover flex h-full flex-col justify-between rounded-2xl p-5 hover:border-[#0A66C2]"
                     href="/profile"
                   >
                     {cardBody}

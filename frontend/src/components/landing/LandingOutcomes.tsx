@@ -51,11 +51,11 @@ export function LandingOutcomesAndFooter({
         </section>
 
         {/* Clean Structured Footer */}
-        <footer className="mx-auto w-[min(1240px,calc(100%-32px))] rounded-[28px] border border-[#E2E8F0] bg-white px-6 py-8 shadow-sm sm:w-[min(1240px,calc(100%-48px))] sm:px-10 sm:py-10">
+        <footer className="glass-surface mx-auto w-[min(1200px,calc(100%-32px))] rounded-2xl px-6 py-8 sm:w-[min(1200px,calc(100%-48px))] sm:px-10 sm:py-10">
           <div className="grid gap-10 lg:grid-cols-12">
             <div className="lg:col-span-5">
               <Link
-                className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-[#1F1F1F]"
+                className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-[#111827]"
                 href="/"
               >
                 <span className="sidebar-brand-mark">
@@ -63,10 +63,10 @@ export function LandingOutcomesAndFooter({
                 </span>
                 <span>ResumeScreen</span>
               </Link>
-              <p className="mt-3 max-w-xs text-sm leading-relaxed text-[#4D4B4B]">
+              <p className="mt-3 max-w-xs text-sm leading-relaxed text-[#4B5563]">
                 Local-first ATS resume screening, role probability benchmarking, and truth-locked resume creation.
               </p>
-              <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1.5 text-xs font-semibold text-[#065F46]">
+              <div className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-[#057642]">
                 <ShieldCheck size={14} />
                 <span>Browser-Local Privacy · Zero OAuth</span>
               </div>

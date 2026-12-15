@@ -173,12 +173,7 @@ export function LandingHero({
       {/* Hero Split Content */}
       <div className="mx-auto grid w-[min(1200px,calc(100%-32px))] items-center gap-10 py-12 sm:w-[min(1200px,calc(100%-48px))] lg:grid-cols-[1.08fr_0.92fr] lg:gap-12 lg:py-16">
         <div className="min-w-0">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#004182]">
-            <ShieldCheck size={14} />
-            <span>Verified Resume Parsing & ATS Intelligence</span>
-          </div>
-
-          <h1 className="mt-4 text-[clamp(2rem,4vw,3.1rem)] font-bold leading-[1.12] tracking-[-0.03em] text-[#111827]">
+          <h1 className="text-[clamp(2rem,4vw,3.1rem)] font-bold leading-[1.12] tracking-[-0.03em] text-[#111827]">
             Screen your resume, verify every section, and build an ATS-ready profile.
           </h1>
 
@@ -246,7 +241,7 @@ export function LandingHero({
 
         {/* Right Live Product Preview Card */}
         <div className="min-w-0">
-          <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5 shadow-sm sm:p-6">
+          <div className="glass-surface rounded-2xl p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
               <div className="min-w-0">
                 <p className="text-xs font-medium text-[#6B7280]">
@@ -256,8 +251,8 @@ export function LandingHero({
                   {activeFileName || targetRole}
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-1 text-xs font-semibold text-[#065F46]">
-                <ShieldCheck size={13} />
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#057642]">
+                <ShieldCheck size={14} />
                 Verified
               </span>
             </div>

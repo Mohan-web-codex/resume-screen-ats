@@ -16,9 +16,9 @@ export function LandingSpotlightBand() {
       <div className="mx-auto grid w-[min(1240px,calc(100%-32px))] items-center gap-10 sm:w-[min(1240px,calc(100%-48px))] lg:grid-cols-[0.94fr_1.06fr] lg:gap-14">
         {/* Left Lavender Visual Showcase Card */}
         <ScrollReveal>
-          <div className="relative overflow-hidden rounded-[28px] border border-[#E2E8F0] bg-[#EFF6FF] p-6 sm:p-8">
+          <div className="relative overflow-hidden rounded-[24px] border border-[#E2E8F0] bg-[#EFF6FF]/70 p-6 sm:p-8">
             {/* Coded Product X-Ray Visual */}
-            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
+            <div className="glass-surface rounded-2xl p-5">
               <div className="flex items-center justify-between gap-3 border-b border-[#E3E3E3] pb-4">
                 <div className="flex items-center gap-3 min-w-0">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#1F1F1F] text-xs font-bold text-white">
