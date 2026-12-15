@@ -320,23 +320,25 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
 
         {!collapsed ? (
-          <div className="sidebar-privacy-card">
-            <div className="sidebar-privacy-head">
-              <span className="sidebar-privacy-icon">
-                <ShieldCheck size={15} />
-              </span>
-              <span>Local Privacy Shield</span>
+          <div className="mt-auto border-t border-[#334155] pt-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-[#CBD5E1]">
+                  <span>Profile</span>
+                  <span className="tabular-nums text-white">{completeness}%</span>
+                </div>
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#334155]" aria-label={`Profile completeness ${completeness}%`}>
+                  <div className="h-full rounded-full bg-[#057642]" style={{ width: `${completeness}%` }} />
+                </div>
+              </div>
+              <Link
+                className="shrink-0 rounded-lg border border-[#475569] bg-[#1F2937] px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:border-[#0A66C2]"
+                href="/profile/edit"
+                onClick={() => setMobileOpen(false)}
+              >
+                Edit Profile
+              </Link>
             </div>
-            <p className="sidebar-privacy-meta">
-              {career.pinEnabled ? "SHA-256 PIN lock active" : "Browser-only storage active"} ·{" "}
-              <strong className="tabular-nums text-white">{completeness}%</strong> profile complete
-            </p>
-            <div className="sidebar-privacy-bar" aria-label={`Profile completeness ${completeness}%`}>
-              <div style={{ width: `${completeness}%` }} />
-            </div>
-            <Link className="sidebar-privacy-link" href="/profile/edit" onClick={() => setMobileOpen(false)}>
-              Edit Profile
-            </Link>
           </div>
         ) : (
           <Link
@@ -344,7 +346,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             className="sidebar-link mt-auto"
             href="/profile/edit"
             onClick={() => setMobileOpen(false)}
-            title={`Local Privacy Shield · ${completeness}% Profile`}
+            title={`${completeness}% Profile Complete · Edit Profile`}
           >
             <ShieldCheck className="text-[#057642]" size={18} />
           </Link>
