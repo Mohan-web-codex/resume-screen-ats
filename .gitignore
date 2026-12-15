@@ -12,9 +12,11 @@ coverage/
 *.tsbuildinfo
 *.log
 .env
+.env.local
 .env.*
 !.env.example
 !.env.local.example
+.local-data/
 backend/.local-data/
 frontend/figma design/
 frontend/figma-design/
