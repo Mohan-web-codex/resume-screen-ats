@@ -17,6 +17,7 @@ import {
 import { safeErrorMessage, saveProfileVault } from "@/lib/apiClient";
 import { profileCompleteness } from "@/lib/profileCompleteness";
 import { getStoredProfilePinHash, useCareerProfile } from "@/lib/profileStore";
+import { ProfileSkeleton } from "@/components/ui/SkeletonLoaders";
 import { useToast } from "@/components/layout/ToastProvider";
 
 type StatusChoice = "student" | "working_professional" | "recent_graduate" | "freelancer";
@@ -222,7 +223,7 @@ export default function EditProfilePage() {
     }
   }
 
-  if (!draft) return null;
+  if (!draft) return <ProfileSkeleton />;
 
   return (
     <main className="mx-auto w-[min(920px,calc(100%-32px))] py-8 pb-16">
@@ -238,12 +239,12 @@ export default function EditProfilePage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto sm:justify-end">
           <span className="tabular-nums rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#004182]">
             {completeness}% complete
           </span>
           <button
-            className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#0A66C2] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#004182] disabled:opacity-60"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#0A66C2] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#004182] disabled:opacity-60"
             disabled={saving}
             onClick={() => void handleSave()}
             type="button"
