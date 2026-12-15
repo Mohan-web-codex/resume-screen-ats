@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   Activity,
   BarChart3,
@@ -89,7 +89,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [mobileOpen]);
 
-  async function navigateToWorkspace(subpath: string) {
+  useEffect(() => {
+    if (!showSidebarShell || !activeResumeId) return;
+    const subpaths = ["", "/report", "/xray", "/scan", "/rewriter", "/dream-job", "/interview"];
+    for (const sub of subpaths) {
+      router.prefetch(`/workspace/${activeResumeId}${sub}`);
+    }
+  }, [activeResumeId, router, showSidebarShell]);
+
+  const navigateToWorkspace = useCallback(async (subpath: string) => {
     setMobileOpen(false);
     if (activeResumeId) {
       router.push(`/workspace/${activeResumeId}${subpath}`);
@@ -111,7 +119,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     } finally {
       setPreparingPath(null);
     }
-  }
+  }, [activeResumeId, career, router, toast]);
 
   function isActive(key: WorkspaceNavKey): boolean {
     if (key === "dashboard") return pathname === "/home" || pathname === "/dashboard";

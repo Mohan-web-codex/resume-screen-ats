@@ -6,6 +6,7 @@ import type { ParserXrayResponse } from "@resume-screening/shared/types";
 import { getParserXray, safeErrorMessage } from "@/lib/apiClient";
 import { sanitizeResumeText } from "@/lib/textSanitizer";
 import { useAppSettings } from "@/lib/settingsStore";
+import { AnalyzerSkeleton } from "@/components/ui/SkeletonLoaders";
 import { WorkspacePage } from "@/components/WorkspacePage";
 
 type Tab = "text" | "profile";
@@ -34,7 +35,7 @@ export default function XrayPage() {
           {error}
         </p>
       )}
-      {!result && !error && <p className="text-xs text-[#4B5563]">Reading resume…</p>}
+      {!result && !error && <AnalyzerSkeleton />}
       {result && (
         <div className="grid gap-5">
           {/* Above-the-fold 2-column summary */}

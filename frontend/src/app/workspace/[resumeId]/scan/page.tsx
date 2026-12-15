@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { RecruiterScanResponse } from "@resume-screening/shared/types";
 import { getRecruiterScan, safeErrorMessage } from "@/lib/apiClient";
+import { AnalyzerSkeleton } from "@/components/ui/SkeletonLoaders";
 import { WorkspacePage } from "@/components/WorkspacePage";
 
 const scoreLabels: { key: keyof Pick<RecruiterScanResponse, "topThirdAnchorScore" | "fPatternScannabilityScore">; label: string }[] = [
@@ -47,6 +48,12 @@ export default function ScanPage() {
         <p className="error-note mt-4" role="alert">
           {error}
         </p>
+      )}
+
+      {!result && !error && (
+        <div className="mt-5">
+          <AnalyzerSkeleton />
+        </div>
       )}
 
       {result && (
