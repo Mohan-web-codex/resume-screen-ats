@@ -382,7 +382,7 @@ export default function ActiveHomeDashboardPage() {
                   <div className="mt-4 flex items-center gap-2 border-t border-[#E2E8F0] pt-3">
                     <Link
                       className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#111827] hover:border-[#0A66C2]"
-                      href="/resume-creator"
+                      href={`/resume-creator?resumeId=${encodeURIComponent(resume.id)}`}
                     >
                       <FileEdit size={13} />
                       <span>Edit</span>

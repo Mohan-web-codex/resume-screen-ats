@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowDown,
   ArrowUp,
@@ -23,6 +24,7 @@ import {
 import type {
   BulletRewriteItem,
   ResumeDraft,
+  ResumeRecord,
   ScanAutofillResponse,
   UserCareerProfile,
 } from "@resume-screening/shared/types";
@@ -30,12 +32,14 @@ import { MAX_DOCUMENT_UPLOAD_BYTES, MAX_DOCUMENT_UPLOAD_LABEL } from "@/lib/uplo
 import {
   evaluateCareerProfile,
   exportCreatedResume,
+  getResume,
   rewriteBullets,
   safeErrorMessage,
   saveAndAnalyzeResume,
   scanCreatorImage,
   scanCreatorUrl,
 } from "@/lib/apiClient";
+import { sanitizeResumeText } from "@/lib/textSanitizer";
 import { resolveActiveResumeId } from "@/lib/navigation";
 import { useCareerProfile } from "@/lib/profileStore";
 import { updateAppSettings, useAppSettings } from "@/lib/settingsStore";
@@ -287,7 +291,56 @@ type SelectedTarget =
   | { kind: "experience"; expIndex: number; bulletIndex: number; text: string }
   | { kind: "project"; projIndex: number; bulletIndex: number; text: string };
 
-export default function ResumeCreatorPage() {
+function recordToResumeDraft(record: ResumeRecord): ResumeDraft {
+  const p = record.parsedProfile;
+  return {
+    personal: {
+      fullName: sanitizeResumeText(p.contact.name ?? ""),
+      headline: sanitizeResumeText(record.selectedDreamJob ?? ""),
+      email: sanitizeResumeText(p.contact.email ?? ""),
+      phone: sanitizeResumeText(p.contact.phone ?? ""),
+      location: sanitizeResumeText(p.contact.location ?? ""),
+      portfolioUrl: p.contact.links[0] ?? "",
+    },
+    summary: sanitizeResumeText(p.summary ?? ""),
+    skills: p.skills.length ? [{ category: "Skills", items: p.skills }] : [],
+    experience: p.experience.map((exp, idx) => ({
+      id: `exp-${idx}-${crypto.randomUUID().slice(0, 6)}`,
+      role: sanitizeResumeText(exp.title),
+      organization: sanitizeResumeText(exp.organization),
+      location: "",
+      startDate: exp.dates,
+      endDate: "",
+      current: /present|current/iu.test(exp.dates),
+      bullets: exp.bullets.map((b) => sanitizeResumeText(b)).filter(Boolean),
+    })),
+    projects: p.projects.map((proj, idx) => ({
+      id: `proj-${idx}-${crypto.randomUUID().slice(0, 6)}`,
+      name: sanitizeResumeText(proj.name),
+      role: "",
+      techStack: [],
+      link: "",
+      bullets: proj.bullets.map((b) => sanitizeResumeText(b)).filter(Boolean),
+    })),
+    education: p.education.map((edu, idx) => ({
+      id: `edu-${idx}-${crypto.randomUUID().slice(0, 6)}`,
+      degree: sanitizeResumeText(edu.qualification),
+      institution: sanitizeResumeText(edu.institution),
+      location: "",
+      startDate: "",
+      endDate: edu.dates,
+      score: "",
+      coursework: [],
+    })),
+    certifications: [],
+    achievements: [],
+    activities: [],
+  };
+}
+
+function ResumeCreatorStudio() {
+  const searchParams = useSearchParams();
+  const resumeIdParam = searchParams.get("resumeId");
   const career = useCareerProfile();
   const settings = useAppSettings();
   const { toast } = useToast();
@@ -342,6 +395,35 @@ export default function ResumeCreatorPage() {
   }
 
   useEffect(() => {
+    if (resumeIdParam) {
+      let active = true;
+      setBusy("load");
+      setError("");
+      void getResume(resumeIdParam)
+        .then((record) => {
+          if (!active) return;
+          const hydrated = recordToResumeDraft(record);
+          setDraft(hydrated);
+          setHistory([]);
+          setFuture([]);
+          setSessionResumeId(record.id);
+          setResumeTitle(hydrated.personal.fullName ? `${hydrated.personal.fullName} Resume` : record.fileName);
+          setNotice(`Loaded "${record.fileName}" into the 5-stage builder.`);
+        })
+        .catch((cause) => {
+          if (active) setError(safeErrorMessage(cause, "Could not load the selected resume."));
+        })
+        .finally(() => {
+          if (active) {
+            setBusy("");
+            setLoaded(true);
+          }
+        });
+      return () => {
+        active = false;
+      };
+    }
+
     try {
       const saved = localStorage.getItem("resume-creator-draft-v1");
       if (saved) {
@@ -356,7 +438,7 @@ export default function ResumeCreatorPage() {
     } finally {
       setLoaded(true);
     }
-  }, []);
+  }, [resumeIdParam]);
 
   useEffect(() => {
     if (loaded) localStorage.setItem("resume-creator-draft-v1", JSON.stringify(draft));
@@ -1843,5 +1925,13 @@ export default function ResumeCreatorPage() {
         </aside>
       </div>
     </main>
+  );
+}
+
+export default function ResumeCreatorPage() {
+  return (
+    <Suspense fallback={<main className="page-shell"><p className="text-xs text-[#4B5563]">Loading 5-stage Resume Builder…</p></main>}>
+      <ResumeCreatorStudio />
+    </Suspense>
   );
 }
