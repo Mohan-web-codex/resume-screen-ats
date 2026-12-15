@@ -6,11 +6,16 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   CheckCircle2,
+  Circle,
+  Compass,
+  Eye,
   FileEdit,
   FileText,
+  MessageSquareText,
   Plus,
   Sparkles,
   Target,
+  WandSparkles,
 } from "lucide-react";
 import type {
   DreamJobResponse,
@@ -30,10 +35,19 @@ import {
   syncCareerProfile,
 } from "@/lib/apiClient";
 import { resolveActiveResumeId, triggerAnalyzeModal } from "@/lib/navigation";
+import { profileCompleteness } from "@/lib/profileCompleteness";
 import { useCareerProfile } from "@/lib/profileStore";
 import { useAppSettings } from "@/lib/settingsStore";
+import { sanitizeResumeText } from "@/lib/textSanitizer";
 import { ScoreCardSkeleton } from "@/components/layout/Skeletons";
 import { useToast } from "@/components/layout/ToastProvider";
+
+interface ResumeCardMeta {
+  score: number;
+  trapCount: number;
+  candidateName: string;
+  roleTitle: string;
+}
 
 function formatUpdatedAt(value: string): string {
   const date = new Date(value);
@@ -49,7 +63,7 @@ export default function ActiveHomeDashboardPage() {
   const [resumes, setResumes] = useState<ResumeSummary[]>([]);
   const [activeRecord, setActiveRecord] = useState<ResumeRecord | null>(null);
   const [xray, setXray] = useState<ParserXrayResponse | null>(null);
-  const [resumeScores, setResumeScores] = useState<Record<string, number>>({});
+  const [resumeMetaMap, setResumeMetaMap] = useState<Record<string, ResumeCardMeta>>({});
   const [roles, setRoles] = useState<RoleMatchResponse | null>(null);
   const [dreamJob, setDreamJob] = useState<DreamJobResponse | null>(null);
   const [creatorDraft, setCreatorDraft] = useState<ResumeDraft | null>(null);
@@ -63,6 +77,7 @@ export default function ActiveHomeDashboardPage() {
   );
   const activeResumeId = resolveActiveResumeId(career.profile, settings.ownedResumeIds);
   const activeResume = ownedResumes.find((resume) => resume.id === activeResumeId) ?? ownedResumes[0];
+  const completeness = career.profile ? profileCompleteness(career.profile) : 0;
 
   const firstName = useMemo(() => {
     const raw = career.profile?.personal.fullName.trim();
@@ -116,14 +131,28 @@ export default function ActiveHomeDashboardPage() {
     if (!ownedResumes.length) return;
     let active = true;
     void Promise.allSettled(
-      ownedResumes.slice(0, 6).map(async (item) => ({ id: item.id, xray: await getParserXray(item.id) })),
+      ownedResumes.slice(0, 6).map(async (item) => ({
+        id: item.id,
+        xray: await getParserXray(item.id),
+        fallbackTitle: item.selectedDreamJob || item.fileName.replace(/\.[^.]+$/u, ""),
+      })),
     ).then((results) => {
       if (!active) return;
-      const map: Record<string, number> = {};
+      const map: Record<string, ResumeCardMeta> = {};
       results.forEach((res) => {
-        if (res.status === "fulfilled") map[res.value.id] = res.value.xray.atsParsabilityScore;
+        if (res.status === "fulfilled") {
+          const { id, xray: itemXray, fallbackTitle } = res.value;
+          map[id] = {
+            score: itemXray.atsParsabilityScore,
+            trapCount: itemXray.parserTraps.length,
+            candidateName: sanitizeResumeText(itemXray.parsedProfile.contact.name ?? "") || fallbackTitle,
+            roleTitle:
+              sanitizeResumeText(itemXray.parsedProfile.experience[0]?.title ?? "") ||
+              fallbackTitle,
+          };
+        }
       });
-      setResumeScores(map);
+      setResumeMetaMap(map);
     });
     return () => {
       active = false;
@@ -190,13 +219,28 @@ export default function ActiveHomeDashboardPage() {
     router.push(`/workspace/${resumeId}${subpath}`);
   }
 
-  const activeAtsScore = xray?.atsParsabilityScore ?? (activeResume ? resumeScores[activeResume.id] : undefined) ?? null;
+  const activeAtsScore = xray?.atsParsabilityScore ?? (activeResume ? resumeMetaMap[activeResume.id]?.score : undefined) ?? null;
   const targetRoleLabel =
     dreamJob?.targetRole ||
     career.profile?.workingStatus.targetDreamRole ||
     career.profile?.personal.headline ||
     roles?.roles[0]?.roleTitle ||
     "General Software & Tech";
+
+  const extractedSkills = useMemo(() => {
+    const rawSkills = activeRecord?.parsedProfile.skills.length
+      ? activeRecord.parsedProfile.skills
+      : (career.profile?.skills ?? []);
+    return rawSkills.slice(0, 6);
+  }, [activeRecord?.parsedProfile.skills, career.profile?.skills]);
+
+  const missingKeywords = useMemo(() => {
+    const missing = [
+      ...(dreamJob?.missingCoreSkills ?? []),
+      ...(dreamJob?.missingTrendingSkills ?? []),
+    ];
+    return Array.from(new Set(missing)).slice(0, 3);
+  }, [dreamJob?.missingCoreSkills, dreamJob?.missingTrendingSkills]);
 
   const actionableImprovements = useMemo(() => {
     const items: string[] = [];
@@ -212,22 +256,131 @@ export default function ActiveHomeDashboardPage() {
       items.push("Add at least 5 canonical technical skills to improve keyword matching.");
     }
     if (items.length === 0) {
-      items.push("Your active resume has clean single-column structure and strong section coverage.");
-      items.push("Tailor bullets with quantified outcomes for your target role.");
+      items.push("Quantify 2 experience bullets with measurable engineering impact.");
+      items.push("Align summary keywords with your target role requirements.");
     }
     return items.slice(0, 3);
   }, [career.profile?.personal.phone, career.profile?.skills.length, xray?.parserTraps]);
 
-  const missingKeywords = useMemo(() => {
-    const missing = [
-      ...(dreamJob?.missingCoreSkills ?? []),
-      ...(dreamJob?.missingTrendingSkills ?? []),
-    ];
-    return Array.from(new Set(missing)).slice(0, 6);
-  }, [dreamJob?.missingCoreSkills, dreamJob?.missingTrendingSkills]);
+  const hasLocalDraft = Boolean(creatorDraft && creatorDraft.personal.fullName.trim());
+  const totalCards = ownedResumes.length + (hasLocalDraft ? 1 : 0);
+  const inlineSnapshotSpan =
+    totalCards === 1 ? "lg:col-span-8" : totalCards === 2 ? "lg:col-span-4" : "lg:col-span-12";
+
+  const milestones = [
+    {
+      label: "Quantify 2 experience bullets",
+      done: Boolean((activeRecord?.parsedProfile.experience.length ?? 0) > 0 && (activeAtsScore ?? 0) >= 80),
+      action: () => void openWorkspace("/rewriter"),
+    },
+    {
+      label: "Add missing role keywords",
+      done: missingKeywords.length === 0 && extractedSkills.length >= 5,
+      action: () => void openWorkspace("/dream-job"),
+    },
+    {
+      label: "Complete a 5-question Mock Interview",
+      done: false,
+      action: () => void openWorkspace("/interview"),
+    },
+  ];
+
+  const careerSnapshotCard = (
+    <aside className="glass-surface flex h-full flex-col justify-between rounded-2xl border border-[#E2E8F0] p-5">
+      <div>
+        <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3.5">
+          <div>
+            <p className="text-xs font-bold text-[#111827]">Career &amp; Readiness Snapshot</p>
+            <p className="mt-0.5 text-xs text-[#4B5563]">
+              Target: <strong className="font-semibold text-[#111827]">{targetRoleLabel}</strong>
+            </p>
+          </div>
+          <Link
+            className="inline-flex items-center gap-1 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#004182] hover:bg-[#DBEAFE]"
+            href="/profile/edit"
+          >
+            <span className="tabular-nums">{completeness}%</span>
+            <span>Finish Profile →</span>
+          </Link>
+        </div>
+
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+          <div>
+            <p className="text-[11px] font-semibold text-[#6B7280]">
+              Verified Skills ({extractedSkills.length}) · {ownedResumes.length} Verified {ownedResumes.length === 1 ? "Resume" : "Resumes"}
+            </p>
+            {extractedSkills.length > 0 ? (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {extractedSkills.map((skill) => (
+                  <span
+                    className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-medium text-[#111827]"
+                    key={skill}
+                  >
+                    {skill}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-1.5 text-xs text-[#6B7280]">Upload or edit a resume to index skills.</p>
+            )}
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold text-[#6B7280]">Top Missing Keywords</p>
+              <button
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0A66C2] hover:underline"
+                disabled={busy === "workspace"}
+                onClick={() => void openWorkspace("/dream-job")}
+                type="button"
+              >
+                <Compass size={12} />
+                <span>Role Matcher</span>
+              </button>
+            </div>
+            {missingKeywords.length > 0 ? (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {missingKeywords.map((kw) => (
+                  <span
+                    className="rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-semibold text-[#004182]"
+                    key={kw}
+                  >
+                    + {kw}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-1.5 text-xs text-[#057642]">Core target keywords covered.</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-[#E2E8F0] pt-3.5">
+        <button
+          className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#111827] hover:border-[#0A66C2]"
+          disabled={busy === "workspace"}
+          onClick={() => void openWorkspace("/scan")}
+          type="button"
+        >
+          <Eye size={13} />
+          <span>6-Second Scan</span>
+        </button>
+        <button
+          className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#111827] hover:border-[#0A66C2]"
+          disabled={busy === "workspace"}
+          onClick={() => void openWorkspace("/interview")}
+          type="button"
+        >
+          <MessageSquareText size={13} />
+          <span>Mock Interview</span>
+        </button>
+      </div>
+    </aside>
+  );
 
   return (
-    <main className="mx-auto w-[min(1160px,calc(100%-32px))] py-8 pb-16 sm:py-10">
+    <main className="mx-auto w-[min(1200px,calc(100%-32px))] py-8 pb-16 sm:py-10">
       {error && (
         <p className="error-note mb-6" role="alert">
           {error}
@@ -237,7 +390,7 @@ export default function ActiveHomeDashboardPage() {
       {/* Clean Top Bar */}
       <header className="flex flex-col gap-4 border-b border-[#E2E8F0] pb-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3.5 min-w-0">
-          <Link className="shrink-0" href="/profile" title="Edit Profile">
+          <Link className="shrink-0" href="/profile/edit" title="Edit Profile">
             {career.profile?.personal.photoUrl ? (
               <img
                 alt={career.profile.personal.fullName || "Profile"}
@@ -279,7 +432,7 @@ export default function ActiveHomeDashboardPage() {
         </div>
       </header>
 
-      {/* My Resumes — 3-Column Rezi-Inspired Grid */}
+      {/* Adaptive 12-Column My Resumes + Career Snapshot Row */}
       <section className="mt-8">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-base font-bold text-[#111827]">My Resumes</h2>
@@ -289,58 +442,71 @@ export default function ActiveHomeDashboardPage() {
         </div>
 
         {resumesLoading ? (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            <ScoreCardSkeleton />
-            <ScoreCardSkeleton />
-            <ScoreCardSkeleton />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-4"><ScoreCardSkeleton /></div>
+            <div className="lg:col-span-4"><ScoreCardSkeleton /></div>
+            <div className="lg:col-span-4"><ScoreCardSkeleton /></div>
           </div>
-        ) : ownedResumes.length === 0 && !creatorDraft?.personal.fullName.trim() ? (
-          <div className="glass-surface rounded-2xl p-8 text-center">
-            <div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-[#EFF6FF] text-[#0A66C2]">
-              <FileText size={22} />
+        ) : totalCards === 0 ? (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="glass-surface rounded-2xl border border-[#E2E8F0] p-8 text-center lg:col-span-6">
+              <div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-[#EFF6FF] text-[#0A66C2]">
+                <FileText size={22} />
+              </div>
+              <h3 className="mt-4 text-base font-bold text-[#111827]">No resumes uploaded yet</h3>
+              <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#4B5563]">
+                Upload a PDF, DOCX, or image resume for instant ATS scoring, or build a fresh one in our 5-stage Resume Creator.
+              </p>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#0A66C2] px-5 py-2 text-xs font-semibold text-white hover:bg-[#004182]"
+                  href="/resume-creator"
+                >
+                  <FileEdit size={14} />
+                  <span>Create New Resume</span>
+                </Link>
+                <button
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#CBD5E1] bg-white px-4 py-2 text-xs font-semibold text-[#111827] hover:border-[#0A66C2]"
+                  onClick={() => triggerAnalyzeModal()}
+                  type="button"
+                >
+                  <Plus size={14} />
+                  <span>Upload Resume</span>
+                </button>
+              </div>
             </div>
-            <h3 className="mt-4 text-base font-bold text-[#111827]">No resumes uploaded yet</h3>
-            <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#4B5563]">
-              Upload an existing PDF, DOCX, or image resume for instant ATS scoring, or build a fresh one in our 5-stage Resume Creator.
-            </p>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#0A66C2] px-5 py-2 text-xs font-semibold text-white hover:bg-[#004182]"
-                href="/resume-creator"
-              >
-                <FileEdit size={14} />
-                <span>Create New Resume</span>
-              </Link>
-              <button
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#CBD5E1] bg-white px-4 py-2 text-xs font-semibold text-[#111827] hover:border-[#0A66C2]"
-                onClick={() => triggerAnalyzeModal()}
-                type="button"
-              >
-                <Plus size={14} />
-                <span>Upload Resume</span>
-              </button>
-            </div>
+            <div className="lg:col-span-6">{careerSnapshotCard}</div>
           </div>
         ) : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {ownedResumes.map((resume) => {
-              const score = resumeScores[resume.id];
+              const meta = resumeMetaMap[resume.id];
+              const score = meta?.score;
+              const trapCount = meta?.trapCount ?? 0;
               const isHigh = typeof score === "number" && score >= 80;
+              const cardCandidateName =
+                meta?.candidateName ||
+                resume.fileName.replace(/\.[^.]+$/u, "");
+              const cardRole =
+                resume.selectedDreamJob ||
+                meta?.roleTitle ||
+                "ATS Verified Resume";
+
               return (
                 <article
-                  className="glass-surface flex flex-col justify-between rounded-2xl p-4 transition-all hover:border-[#0A66C2]/60"
+                  className="glass-surface flex h-full flex-col justify-between rounded-2xl border border-[#E2E8F0] p-4 transition-all hover:border-[#0A66C2]/60 lg:col-span-4"
                   key={resume.id}
                 >
                   <div>
                     {/* Miniature Formatted Document Preview Thumbnail */}
                     <div className="relative h-36 overflow-hidden rounded-xl border border-[#E2E8F0] bg-white p-3.5">
-                      <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2">
+                      <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2">
                         <div className="min-w-0">
                           <p className="truncate text-[11px] font-bold text-[#111827]">
-                            {career.profile?.personal.fullName || resume.fileName.replace(/\.[^.]+$/u, "")}
+                            {cardCandidateName}
                           </p>
                           <p className="truncate text-[9px] text-[#6B7280]">
-                            {resume.selectedDreamJob || career.profile?.personal.headline || "ATS Resume Document"}
+                            {cardRole}
                           </p>
                         </div>
                         {typeof score === "number" && (
@@ -370,10 +536,10 @@ export default function ActiveHomeDashboardPage() {
                     {/* Metadata */}
                     <div className="mt-3.5">
                       <h3 className="truncate text-sm font-bold text-[#111827]">
-                        {resume.selectedDreamJob || resume.fileName}
+                        {cardCandidateName}
                       </h3>
                       <p className="mt-0.5 truncate text-xs text-[#6B7280]">
-                        {resume.fileName} · Updated {formatUpdatedAt(resume.updatedAt)}
+                        {formatUpdatedAt(resume.updatedAt)} · {trapCount} {trapCount === 1 ? "Trap" : "Traps"}
                       </p>
                     </div>
                   </div>
@@ -399,9 +565,8 @@ export default function ActiveHomeDashboardPage() {
               );
             })}
 
-            {/* Local Creator Draft Card (if present) */}
-            {creatorDraft && creatorDraft.personal.fullName.trim() && (
-              <article className="glass-surface flex flex-col justify-between rounded-2xl p-4 transition-all hover:border-[#0A66C2]/60">
+            {hasLocalDraft && creatorDraft && (
+              <article className="glass-surface flex h-full flex-col justify-between rounded-2xl border border-[#E2E8F0] p-4 transition-all hover:border-[#0A66C2]/60 lg:col-span-4">
                 <div>
                   <div className="relative h-36 overflow-hidden rounded-xl border border-[#E2E8F0] bg-white p-3.5">
                     <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2">
@@ -418,7 +583,7 @@ export default function ActiveHomeDashboardPage() {
                       </span>
                     </div>
                     <p className="mt-2 line-clamp-4 text-[10px] leading-relaxed text-[#4B5563]">
-                      {creatorDraft.summary || "Live draft saved in browser storage. Open in Resume Creator to export PDF or DOCX."}
+                      {creatorDraft.summary || "Live draft saved in browser storage."}
                     </p>
                   </div>
 
@@ -443,94 +608,114 @@ export default function ActiveHomeDashboardPage() {
                 </div>
               </article>
             )}
+
+            {/* Inline Career & Readiness Snapshot when 1-2 cards, or full-width strip when 3+ */}
+            {totalCards < 3 && (
+              <div className={inlineSnapshotSpan}>{careerSnapshotCard}</div>
+            )}
           </div>
+        )}
+
+        {totalCards >= 3 && (
+          <div className="mt-6">{careerSnapshotCard}</div>
         )}
       </section>
 
-      {/* Resume Optimization — Single Uncluttered Summary Card */}
-      <section className="mt-8">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-bold text-[#111827]">Resume Optimization</h2>
-          {activeResume && (
+      {/* Balanced 8/4 Bottom Row: Resume Optimization + Next Milestones */}
+      <section className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left 8 columns: Resume Optimization */}
+        <div className="glass-surface rounded-2xl border border-[#E2E8F0] p-6 lg:col-span-8">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-4">
+            <div className="flex items-center gap-2">
+              <Target className="text-[#0A66C2]" size={18} />
+              <h2 className="text-base font-bold text-[#111827]">Resume Optimization</h2>
+            </div>
             <div className="flex items-center gap-3 text-xs font-semibold">
               <button
-                className="text-[#0A66C2] hover:underline disabled:opacity-60"
+                className="inline-flex items-center gap-1 text-[#0A66C2] hover:underline disabled:opacity-60"
                 disabled={busy === "workspace"}
-                onClick={() => void openWorkspace("/report")}
+                onClick={() => void openWorkspace("/rewriter")}
                 type="button"
               >
-                Full Intelligence Report
+                <WandSparkles size={13} />
+                <span>Bullet Upgrader</span>
               </button>
-              <span className="text-[#CBD5E1]">·</span>
-              <button
-                className="text-[#0A66C2] hover:underline disabled:opacity-60"
-                disabled={busy === "workspace"}
-                onClick={() => void openWorkspace("/interview")}
-                type="button"
-              >
-                Mock Interview
-              </button>
+              {activeResume && (
+                <>
+                  <span className="text-[#CBD5E1]">·</span>
+                  <Link
+                    className="text-[#0A66C2] hover:underline"
+                    href={`/resume-creator?resumeId=${encodeURIComponent(activeResume.id)}`}
+                  >
+                    Open in Builder
+                  </Link>
+                </>
+              )}
             </div>
-          )}
-        </div>
-
-        <div className="glass-surface grid gap-6 rounded-2xl p-6 lg:grid-cols-[0.85fr_1.15fr] lg:items-center">
-          {/* Left: Score & Progress Bar */}
-          <div className="border-b border-[#E2E8F0] pb-5 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4B5563]">
-                <Target className="text-[#0A66C2]" size={15} />
-                <span>Active ATS Readiness</span>
-              </span>
-              <span className="tabular-nums text-2xl font-bold text-[#111827]">
-                {activeAtsScore !== null ? `${activeAtsScore}/100` : "—"}
-              </span>
-            </div>
-
-            <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
-              <div
-                className="h-full rounded-full bg-[#0A66C2] transition-all duration-300"
-                style={{ width: `${activeAtsScore !== null ? Math.max(8, activeAtsScore) : 8}%` }}
-              />
-            </div>
-
-            <p className="mt-3 text-xs text-[#4B5563]">
-              Target role: <strong className="font-semibold text-[#111827]">{targetRoleLabel}</strong>
-            </p>
-            {activeRecord && (
-              <p className="mt-1 text-xs text-[#6B7280]">
-                Active file: {activeRecord.fileName}
-              </p>
-            )}
           </div>
 
-          {/* Right: Top Actionable Improvements & Missing Keywords */}
-          <div className="min-w-0">
-            <p className="text-xs font-bold text-[#111827]">Top Recommended Improvements</p>
-            <ul className="mt-2.5 grid gap-2">
-              {actionableImprovements.map((tip) => (
-                <li className="flex items-start gap-2 text-xs leading-relaxed text-[#4B5563]" key={tip}>
-                  <CheckCircle2 className="mt-0.5 shrink-0 text-[#057642]" size={14} />
-                  <span>{tip}</span>
+          <div className="mt-5 grid gap-6 sm:grid-cols-[0.8fr_1.2fr] sm:items-center">
+            <div>
+              <p className="text-xs font-semibold text-[#4B5563]">Active ATS Readiness</p>
+              <p className="mt-1 tabular-nums text-4xl font-bold text-[#111827]">
+                {activeAtsScore !== null ? `${activeAtsScore}` : "—"}
+                <span className="text-lg text-[#94A3B8]">/100</span>
+              </p>
+              <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+                <div
+                  className="h-full rounded-full bg-[#0A66C2] transition-all duration-300"
+                  style={{ width: `${activeAtsScore !== null ? Math.max(8, activeAtsScore) : 8}%` }}
+                />
+              </div>
+              <p className="mt-2.5 truncate text-xs text-[#6B7280]">
+                {activeRecord ? activeRecord.fileName : "No active resume selected"}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs font-bold text-[#111827]">Top Prioritized Fixes</p>
+              <ul className="mt-2.5 grid gap-2">
+                {actionableImprovements.map((tip) => (
+                  <li className="flex items-start gap-2 text-xs leading-relaxed text-[#4B5563]" key={tip}>
+                    <CheckCircle2 className="mt-0.5 shrink-0 text-[#057642]" size={14} />
+                    <span>{tip}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        {/* Right 4 columns: Next Milestones & Recent Activity */}
+        <div className="glass-surface flex flex-col justify-between rounded-2xl border border-[#E2E8F0] p-6 lg:col-span-4">
+          <div>
+            <h2 className="text-base font-bold text-[#111827]">Next Milestones</h2>
+            <p className="mt-0.5 text-xs text-[#6B7280]">High-impact steps for your next application</p>
+
+            <ul className="mt-4 grid gap-2.5">
+              {milestones.map((item) => (
+                <li key={item.label}>
+                  <button
+                    className="flex w-full items-center gap-2.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-left text-xs font-semibold text-[#111827] transition-colors hover:border-[#0A66C2]"
+                    onClick={item.action}
+                    type="button"
+                  >
+                    {item.done ? (
+                      <CheckCircle2 className="shrink-0 text-[#057642]" size={15} />
+                    ) : (
+                      <Circle className="shrink-0 text-[#94A3B8]" size={15} />
+                    )}
+                    <span className="flex-1 truncate">{item.label}</span>
+                  </button>
                 </li>
               ))}
             </ul>
+          </div>
 
-            {missingKeywords.length > 0 && (
-              <div className="mt-4 border-t border-[#E2E8F0] pt-3">
-                <p className="text-xs font-semibold text-[#4B5563]">Missing target keywords</p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {missingKeywords.map((keyword) => (
-                    <span
-                      className="rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-1 text-[11px] font-semibold text-[#004182]"
-                      key={keyword}
-                    >
-                      {keyword}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
+          <div className="mt-4 border-t border-[#E2E8F0] pt-3 text-xs text-[#6B7280]">
+            {activeResume
+              ? `Latest check: ${formatUpdatedAt(activeResume.updatedAt)}`
+              : "Upload or create a resume to track checks"}
           </div>
         </div>
       </section>
