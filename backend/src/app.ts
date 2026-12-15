@@ -6,6 +6,7 @@ import { allowedFrontendOrigins } from "./config/env.js";
 import { databaseMode, storageMode } from "./config/db.js";
 import { errorMiddleware } from "./middleware/error.middleware.js";
 import { HttpError } from "./utils/http.js";
+import { isAllowedCorsOrigin } from "./utils/security.js";
 import {
   analysisRateLimit,
   apiRateLimit,
@@ -31,10 +32,7 @@ app.set("trust proxy", isDevelopment ? false : 1);
 app.use(helmet());
 app.use(cors({
   origin: (origin, callback) => {
-    const normalizedOrigin = origin?.replace(/\/+$/u, "");
-    const isLocalDevelopmentOrigin = isDevelopment &&
-      /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/u.test(normalizedOrigin ?? "");
-    if (!normalizedOrigin || allowedFrontendOrigins.includes(normalizedOrigin) || isLocalDevelopmentOrigin) {
+    if (isAllowedCorsOrigin(origin, allowedFrontendOrigins, isDevelopment)) {
       callback(null, true);
       return;
     }

@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler } from "express";
 import multer from "multer";
 import { HttpError, RequestValidationError } from "../utils/http.js";
+import { redactSensitiveText } from "../utils/security.js";
 
 export const errorMiddleware: ErrorRequestHandler = (error, _request, response, _next) => {
   if (error instanceof RequestValidationError) {
@@ -9,7 +10,8 @@ export const errorMiddleware: ErrorRequestHandler = (error, _request, response, 
   }
   if (error instanceof HttpError) {
     const code = "code" in error ? error.code : undefined;
-    response.status(error.status).json(code ? { error: error.message, code } : { error: error.message });
+    const safeMessage = redactSensitiveText(error.message);
+    response.status(error.status).json(code ? { error: safeMessage, code } : { error: safeMessage });
     return;
   }
   if (error instanceof multer.MulterError) {

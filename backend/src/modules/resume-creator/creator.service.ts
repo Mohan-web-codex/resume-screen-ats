@@ -241,15 +241,15 @@ type PinnedLookup = (
   callback: (error: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void,
 ) => void;
 
-async function validatePublicUrl(value: string): Promise<{ url: URL; addresses: ResolvedAddress[] }> {
+export async function validatePublicUrl(value: string): Promise<{ url: URL; addresses: ResolvedAddress[] }> {
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    throw new HttpError(400, "Enter a valid public HTTP or HTTPS URL.");
+    throw new HttpError(400, "Enter a valid public HTTPS URL.");
   }
-  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
-    throw new HttpError(400, "Only public HTTP and HTTPS URLs without embedded credentials are allowed.");
+  if (url.protocol !== "https:" || url.username || url.password) {
+    throw new HttpError(400, "Only public HTTPS URLs without embedded credentials are allowed.");
   }
   const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/gu, "").replace(/\.$/u, "");
   if (!hostname || hostname === "localhost" || hostname.endsWith(".localhost") ||

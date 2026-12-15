@@ -6,6 +6,7 @@ import { copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promis
 import path from "node:path";
 import { env } from "./env.js";
 import { HttpError } from "../utils/http.js";
+import { redactSensitiveText, sanitizeStorageKey } from "../utils/security.js";
 import type { ResumeRecord } from "../../../shared/types/resume.types.js";
 import type { UserCareerProfile } from "../../../shared/types/career-profile.types.js";
 
@@ -77,7 +78,7 @@ function isCareerProfileTableMissing(error: { code?: string } | null): boolean {
 function toPersistenceError(operation: string, error: unknown): HttpError {
   if (error instanceof HttpError) return error;
   const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code?: unknown }).code) : "";
-  const message = error instanceof Error ? error.message : "Database or storage error";
+  const message = redactSensitiveText(error instanceof Error ? error.message : "Database or storage error");
   const isTransient = ["ECONNRESET", "ETIMEDOUT", "ENOTFOUND", "EAI_AGAIN", "57P01", "08006"].includes(code) ||
     /timeout|connection|network|unavailable/iu.test(message);
   if (isTransient) {
@@ -216,10 +217,11 @@ function toDatabaseRow(resume: ResumeRecord): Record<string, unknown> {
 }
 
 async function storeResumeBinary(resume: ResumeRecord, file: Buffer): Promise<void> {
+  const safeKey = sanitizeStorageKey(resume.storagePath);
   if (neonS3) {
     await neonS3.send(new PutObjectCommand({
       Bucket: env.NEON_STORAGE_BUCKET,
-      Key: resume.storagePath,
+      Key: safeKey,
       Body: file,
       ContentType: resume.fileType,
     }));
@@ -227,19 +229,20 @@ async function storeResumeBinary(resume: ResumeRecord, file: Buffer): Promise<vo
   }
   await serializeLocalWrite(async () => {
     await mkdir(filesDirectory, { recursive: true });
-    await writeFile(path.join(filesDirectory, resume.storagePath), file);
+    await writeFile(path.join(filesDirectory, safeKey), file);
   });
 }
 
 async function removeResumeBinary(storagePath: string): Promise<void> {
+  const safeKey = sanitizeStorageKey(storagePath);
   if (neonS3) {
     await neonS3.send(new DeleteObjectCommand({
       Bucket: env.NEON_STORAGE_BUCKET,
-      Key: storagePath,
+      Key: safeKey,
     }));
     return;
   }
-  await rm(path.join(filesDirectory, storagePath), { force: true });
+  await rm(path.join(filesDirectory, safeKey), { force: true });
 }
 
 export async function saveResume(resume: ResumeRecord, file: Buffer): Promise<void> {
