@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { env } from "./env.js";
+import { HttpError } from "../utils/http.js";
 import type { ResumeRecord } from "../../../shared/types/resume.types.js";
 import type { UserCareerProfile } from "../../../shared/types/career-profile.types.js";
 
@@ -71,6 +72,18 @@ function emptyDatabase(): LocalDatabase {
 
 function isCareerProfileTableMissing(error: { code?: string } | null): boolean {
   return error?.code === "42P01" || error?.code === "PGRST205";
+}
+
+function toPersistenceError(operation: string, error: unknown): HttpError {
+  if (error instanceof HttpError) return error;
+  const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code?: unknown }).code) : "";
+  const message = error instanceof Error ? error.message : "Database or storage error";
+  const isTransient = ["ECONNRESET", "ETIMEDOUT", "ENOTFOUND", "EAI_AGAIN", "57P01", "08006"].includes(code) ||
+    /timeout|connection|network|unavailable/iu.test(message);
+  if (isTransient) {
+    return new HttpError(503, `${operation} is temporarily unavailable. Please retry in a moment.`, "PERSISTENCE_UNAVAILABLE");
+  }
+  return new HttpError(500, `${operation} failed.`, "PERSISTENCE_ERROR");
 }
 
 function camelToSnake(key: string): string {
@@ -262,7 +275,7 @@ export async function saveResume(resume: ResumeRecord, file: Buffer): Promise<vo
       return;
     } catch (error) {
       await removeResumeBinary(resume.storagePath).catch(() => undefined);
-      throw new Error(`Resume record save failed: ${error instanceof Error ? error.message : "Database error"}`);
+      throw toPersistenceError("Resume record save", error);
     }
   }
 
@@ -555,7 +568,7 @@ export async function getCareerProfileVaultRecord(id: string): Promise<CareerPro
       return rows[0] ? fromCareerProfileRow(rows[0]) : null;
     } catch (error) {
       if (!isCareerProfileTableMissing(error as { code?: string })) {
-        throw new Error(`Career profile lookup failed: ${error instanceof Error ? error.message : "Database error"}`);
+        throw toPersistenceError("Career profile lookup", error);
       }
     }
   }
@@ -590,7 +603,7 @@ export async function saveCareerProfileVaultRecord(record: CareerProfileVaultRec
       return;
     } catch (error) {
       if (!isCareerProfileTableMissing(error as { code?: string })) {
-        throw new Error(`Career profile save failed: ${error instanceof Error ? error.message : "Database error"}`);
+        throw toPersistenceError("Career profile save", error);
       }
     }
   }
@@ -615,7 +628,7 @@ export async function deleteCareerProfileVaultRecord(id: string): Promise<boolea
       return Boolean(rows[0]);
     } catch (error) {
       if (!isCareerProfileTableMissing(error as { code?: string })) {
-        throw new Error(`Career profile deletion failed: ${error instanceof Error ? error.message : "Database error"}`);
+        throw toPersistenceError("Career profile deletion", error);
       }
     }
   }

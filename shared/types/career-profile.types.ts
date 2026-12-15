@@ -24,6 +24,7 @@ export interface UserCareerProfile {
     workAuthorization: string;
     languages: string[];
     portfolioUrl: string;
+    photoUrl?: string;
   };
   workingStatus: {
     status: WorkingStatusType | "";

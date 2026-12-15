@@ -527,12 +527,30 @@ export async function enrichProfileFromFile(
   };
 }
 
-export function evaluateManualProfile(input: UserCareerProfileInput): ProfileEvaluationResult {
-  const profile = userCareerProfileSchema.parse({
+function normalizePortfolioUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//iu.test(trimmed)) return trimmed;
+  if (/^[a-z0-9.-]+\.[a-z]{2,}(?:\/.*)?$/iu.test(trimmed)) return `https://${trimmed}`;
+  return trimmed;
+}
+
+function normalizeProfilePayload(input: UserCareerProfileInput): UserCareerProfile {
+  return userCareerProfileSchema.parse({
     ...input,
-    personal: { ...input.personal, age: calculateAge(input.personal.dateOfBirth) },
+    personal: {
+      ...input.personal,
+      email: input.personal.email.trim(),
+      fullName: input.personal.fullName.trim(),
+      portfolioUrl: normalizePortfolioUrl(input.personal.portfolioUrl),
+      age: calculateAge(input.personal.dateOfBirth),
+    },
     updatedAt: new Date().toISOString(),
   });
+}
+
+export function evaluateManualProfile(input: UserCareerProfileInput): ProfileEvaluationResult {
+  const profile = normalizeProfilePayload(input);
   const { missingFields, completenessPercent } = evaluateProfileGaps(profile);
   return { profile, extractedFields: [], missingFields, completenessPercent, executionMode: "heuristic" };
 }
@@ -560,11 +578,7 @@ function profileToCreatorDraft(profile: UserCareerProfile): ResumeDraft {
 
 export async function syncProfileToResume(input: unknown) {
   const parsedInput = userCareerProfileSchema.parse(input);
-  const profile = userCareerProfileSchema.parse({
-    ...parsedInput,
-    personal: { ...parsedInput.personal, age: calculateAge(parsedInput.personal.dateOfBirth) },
-    updatedAt: new Date().toISOString(),
-  });
+  const profile = normalizeProfilePayload(parsedInput);
   const analysis = await saveAndAnalyzeDraft(profileToCreatorDraft(profile));
   const linkedProfile = userCareerProfileSchema.parse({
     ...profile,
@@ -589,11 +603,7 @@ export async function saveProfileVault(
   suppliedPinHash?: string,
 ): Promise<UserCareerProfile> {
   const parsedInput = userCareerProfileSchema.parse(input);
-  const profile = userCareerProfileSchema.parse({
-    ...parsedInput,
-    personal: { ...parsedInput.personal, age: calculateAge(parsedInput.personal.dateOfBirth) },
-    updatedAt: new Date().toISOString(),
-  });
+  const profile = normalizeProfilePayload(parsedInput);
   if (profile.id !== profileId) throw new HttpError(400, "Profile ID must match the vault URL.");
   const current = await getCareerProfileVaultRecord(profileId);
   if (current?.pinHash && !pinHashesMatch(current.pinHash, suppliedPinHash)) throw new ProfileLockedError();

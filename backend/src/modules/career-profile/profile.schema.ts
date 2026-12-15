@@ -30,6 +30,7 @@ export const profilePersonalSchema = z.object({
   workAuthorization: boundedText,
   languages: boundedList,
   portfolioUrl: z.string().max(2048),
+  photoUrl: z.string().max(524288).optional(),
 });
 
 export const profileWorkingStatusSchema = z.object({
