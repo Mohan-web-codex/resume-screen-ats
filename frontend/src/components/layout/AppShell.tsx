@@ -364,6 +364,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               <Menu size={18} />
             </button>
+            <Link className="sidebar-brand-mark lg:hidden" href="/dashboard" aria-label="ResumeScreen Dashboard">
+              <FileCheck2 size={16} />
+            </Link>
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-[#111827]">{pageLabel}</p>
             </div>
