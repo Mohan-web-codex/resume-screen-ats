@@ -369,12 +369,15 @@ export function ActivitySettings({ mode }: { mode: "activity" | "settings" }) {
                     <span className="tabular-nums text-xs font-medium text-[#4D4B4B]">
                       {probabilities[resume.id] !== undefined ? `${probabilities[resume.id]}%` : "—"} shortlist
                     </span>
-                    <Link className="button text-xs" href={`/workspace/${resume.id}/report`}>
+                    <Link className="button min-h-9 px-3 text-xs" href={`/resume-creator?resumeId=${encodeURIComponent(resume.id)}`}>
+                      Edit
+                    </Link>
+                    <Link className="button min-h-9 px-3 text-xs" href={`/workspace/${resume.id}/report`}>
                       <BarChart3 size={13} />
                       Report
                     </Link>
-                    <Link className="button button-primary text-xs" href={`/workspace/${resume.id}`}>
-                      Open Analyzer
+                    <Link className="button button-primary min-h-9 px-3 text-xs" href={`/workspace/${resume.id}`}>
+                      Analyze
                     </Link>
                     <button
                       aria-label={`Delete ${resume.fileName}`}
