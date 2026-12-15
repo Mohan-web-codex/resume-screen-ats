@@ -9,15 +9,17 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
+  Eye,
   FileCheck2,
   FileEdit,
+  FileUp,
   LayoutDashboard,
   Menu,
   MessageSquareText,
-  Plus,
   ScanEye,
   Settings2,
   ShieldCheck,
+  WandSparkles,
   X,
 } from "lucide-react";
 import { safeErrorMessage, syncCareerProfile } from "@/lib/apiClient";
@@ -32,6 +34,9 @@ type WorkspaceNavKey =
   | "dashboard"
   | "analyzer"
   | "report"
+  | "xray"
+  | "scan"
+  | "rewriter"
   | "builder"
   | "interview"
   | "roadmap"
@@ -51,8 +56,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [preparingPath, setPreparingPath] = useState<string | null>(null);
 
   const isLanding = pathname === "/";
-  const isProfile = pathname === "/profile";
-  const showSidebarShell = !isLanding && !isProfile && career.loaded && career.isCompleted && Boolean(career.profile);
+  const isOnboarding = pathname === "/profile";
+  const showSidebarShell = !isLanding && !isOnboarding && career.loaded && career.isCompleted && Boolean(career.profile);
 
   const routeResumeId = pathname.match(/^\/workspace\/([^/]+)/u)?.[1];
   const activeResumeId = routeResumeId || resolveActiveResumeId(career.profile, settings.ownedResumeIds);
@@ -114,12 +119,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (key === "activity") return pathname === "/activity";
     if (key === "settings") return pathname === "/settings";
     if (key === "report") return pathname.includes("/report");
+    if (key === "xray") return pathname.includes("/xray");
+    if (key === "scan") return pathname.includes("/scan");
+    if (key === "rewriter") return pathname.includes("/rewriter");
     if (key === "interview") return pathname.includes("/interview");
     if (key === "roadmap") return pathname.includes("/dream-job");
     if (key === "analyzer") {
       return (
         pathname.startsWith("/workspace/") &&
         !pathname.includes("/report") &&
+        !pathname.includes("/xray") &&
+        !pathname.includes("/scan") &&
+        !pathname.includes("/rewriter") &&
         !pathname.includes("/interview") &&
         !pathname.includes("/dream-job")
       );
@@ -129,14 +140,15 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const pageLabel = (() => {
     if (pathname === "/home" || pathname === "/dashboard") return "Dashboard";
+    if (pathname === "/profile/edit") return "Edit Profile";
     if (pathname.startsWith("/creator") || pathname.startsWith("/resume-creator")) return "5-Stage Resume Builder";
     if (pathname.includes("/report")) return "Resume Intelligence Report";
     if (pathname.includes("/interview")) return "Mock Interview Quiz";
-    if (pathname.includes("/dream-job")) return "Skills Roadmap & Role Matcher";
+    if (pathname.includes("/dream-job")) return "Skills & Role Matcher";
     if (pathname.includes("/xray")) return "ATS X-Ray";
     if (pathname.includes("/scan")) return "6-Second Recruiter Scan";
     if (pathname.includes("/rewriter")) return "Bullet Upgrader";
-    if (pathname.startsWith("/workspace/")) return "ATS Resume Analyzer";
+    if (pathname.startsWith("/workspace/")) return "ATS Score & Overview";
     if (pathname === "/activity") return "Recent Activity";
     if (pathname === "/settings") return "Settings & Privacy";
     return "Workspace";
@@ -151,7 +163,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
-  if (isProfile) {
+  if (isOnboarding) {
     return (
       <>
         <header className="onboarding-topbar">
@@ -185,21 +197,31 @@ export function AppShell({ children }: { children: ReactNode }) {
     return <>{children}</>;
   }
 
-  const navItems: Array<{
+  const workspaceNavItems: Array<{
     key: WorkspaceNavKey;
     label: string;
     icon: typeof LayoutDashboard;
-    href?: string;
-    workspaceSubpath?: string;
+    href: string;
   }> = [
-    { key: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "/home" },
-    { key: "analyzer", label: "ATS Analyzer", icon: ScanEye, workspaceSubpath: "" },
-    { key: "report", label: "Resume Report", icon: BarChart3, workspaceSubpath: "/report" },
-    { key: "builder", label: "Resume Builder", icon: FileEdit, href: "/creator" },
-    { key: "interview", label: "Mock Interview", icon: MessageSquareText, workspaceSubpath: "/interview" },
-    { key: "roadmap", label: "Skills Roadmap", icon: Compass, workspaceSubpath: "/dream-job" },
+    { key: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
+    { key: "builder", label: "Resume Builder", icon: FileEdit, href: "/resume-creator" },
     { key: "activity", label: "Activity", icon: Activity, href: "/activity" },
     { key: "settings", label: "Settings", icon: Settings2, href: "/settings" },
+  ];
+
+  const analyzerNavItems: Array<{
+    key: WorkspaceNavKey;
+    label: string;
+    icon: typeof LayoutDashboard;
+    workspaceSubpath: string;
+  }> = [
+    { key: "analyzer", label: "ATS Score & Overview", icon: ScanEye, workspaceSubpath: "" },
+    { key: "report", label: "Resume Report", icon: BarChart3, workspaceSubpath: "/report" },
+    { key: "xray", label: "ATS X-Ray", icon: FileCheck2, workspaceSubpath: "/xray" },
+    { key: "scan", label: "6-Second Scan", icon: Eye, workspaceSubpath: "/scan" },
+    { key: "rewriter", label: "Bullet Upgrader", icon: WandSparkles, workspaceSubpath: "/rewriter" },
+    { key: "roadmap", label: "Skills & Role Matcher", icon: Compass, workspaceSubpath: "/dream-job" },
+    { key: "interview", label: "Mock Interview", icon: MessageSquareText, workspaceSubpath: "/interview" },
   ];
 
   return (
@@ -218,7 +240,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         className={`app-sidebar ${collapsed ? "collapsed" : ""} ${mobileOpen ? "mobile-open" : ""}`}
       >
         <div className="sidebar-brand-row">
-          <Link className="sidebar-brand" href="/home" onClick={() => setMobileOpen(false)}>
+          <Link className="sidebar-brand" href="/dashboard" onClick={() => setMobileOpen(false)}>
             <span className="sidebar-brand-mark">
               <FileCheck2 size={18} />
             </span>
@@ -244,33 +266,36 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <nav className="sidebar-nav">
           {!collapsed && <span className="sidebar-section-label">Workspace</span>}
-          {navItems.map((item) => {
+          {workspaceNavItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.key);
-            if (item.href) {
-              return (
-                <Link
-                  aria-current={active ? "page" : undefined}
-                  className={`sidebar-link ${active ? "active" : ""}`}
-                  href={item.href}
-                  key={item.key}
-                  onClick={() => setMobileOpen(false)}
-                  title={collapsed ? item.label : undefined}
-                >
-                  <Icon size={18} />
-                  {!collapsed && <span className="truncate">{item.label}</span>}
-                </Link>
-              );
-            }
-            const subpath = item.workspaceSubpath ?? "";
-            const busyHere = preparingPath === subpath;
+            return (
+              <Link
+                aria-current={active ? "page" : undefined}
+                className={`sidebar-link ${active ? "active" : ""}`}
+                href={item.href}
+                key={item.key}
+                onClick={() => setMobileOpen(false)}
+                title={collapsed ? item.label : undefined}
+              >
+                <Icon size={18} />
+                {!collapsed && <span className="truncate">{item.label}</span>}
+              </Link>
+            );
+          })}
+
+          {!collapsed && <span className="sidebar-section-label mt-3">ATS Analyzer</span>}
+          {analyzerNavItems.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item.key);
+            const busyHere = preparingPath === item.workspaceSubpath;
             return (
               <button
                 aria-current={active ? "page" : undefined}
                 className={`sidebar-link ${active ? "active" : ""}`}
                 disabled={preparingPath !== null}
                 key={item.key}
-                onClick={() => void navigateToWorkspace(subpath)}
+                onClick={() => void navigateToWorkspace(item.workspaceSubpath)}
                 title={collapsed ? item.label : undefined}
                 type="button"
               >
@@ -279,6 +304,19 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
             );
           })}
+
+          <button
+            className="sidebar-link mt-1 text-[#A9A9A9] hover:text-white"
+            onClick={() => {
+              setMobileOpen(false);
+              setAnalyzeModalOpen(true);
+            }}
+            title={collapsed ? "Upload or Switch Resume" : undefined}
+            type="button"
+          >
+            <FileUp size={18} />
+            {!collapsed && <span className="truncate">Upload / Switch Resume</span>}
+          </button>
         </nav>
 
         {!collapsed ? (
@@ -296,7 +334,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="sidebar-privacy-bar" aria-label={`Profile completeness ${completeness}%`}>
               <div style={{ width: `${completeness}%` }} />
             </div>
-            <Link className="sidebar-privacy-link" href="/profile" onClick={() => setMobileOpen(false)}>
+            <Link className="sidebar-privacy-link" href="/profile/edit" onClick={() => setMobileOpen(false)}>
               Edit Profile
             </Link>
           </div>
@@ -304,11 +342,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Link
             aria-label="Edit Profile"
             className="sidebar-link mt-auto"
-            href="/profile"
+            href="/profile/edit"
             onClick={() => setMobileOpen(false)}
             title={`Local Privacy Shield · ${completeness}% Profile`}
           >
-            <ShieldCheck className="text-[#37BB40]" size={18} />
+            <ShieldCheck className="text-[#057642]" size={18} />
           </Link>
         )}
       </aside>
@@ -325,21 +363,21 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Menu size={18} />
             </button>
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-[#1F1F1F]">{pageLabel}</p>
+              <p className="truncate text-sm font-bold text-[#111827]">{pageLabel}</p>
             </div>
           </div>
 
           <div className="app-topbar-actions">
-            <button
-              className="button button-primary min-h-9 px-3 py-1.5 text-xs"
-              onClick={() => setAnalyzeModalOpen(true)}
-              type="button"
-            >
-              <Plus size={15} />
-              <span>Analyze Resume</span>
-            </button>
-            <Link className="topbar-profile-pill" href="/profile" title="Edit Career Profile">
-              <span className="topbar-avatar">{initials}</span>
+            <Link className="topbar-profile-pill" href="/profile/edit" title="Edit Career Profile">
+              {career.profile?.personal.photoUrl ? (
+                <img
+                  alt={profileName}
+                  className="h-7 w-7 rounded-full object-cover"
+                  src={career.profile.personal.photoUrl}
+                />
+              ) : (
+                <span className="topbar-avatar">{initials}</span>
+              )}
               <span className="topbar-profile-name truncate">{profileName}</span>
             </Link>
           </div>
