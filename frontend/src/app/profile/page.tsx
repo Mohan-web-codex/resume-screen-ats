@@ -1,7 +1,7 @@
 "use client";
 
-import { ProfileWizard } from "@/components/profile/ProfileWizard";
+import { QuickProfileOnboarding } from "@/components/profile/QuickProfileOnboarding";
 
 export default function CareerProfilePage() {
-  return <ProfileWizard />;
+  return <QuickProfileOnboarding />;
 }
