@@ -39,7 +39,7 @@ import { profileCompleteness } from "@/lib/profileCompleteness";
 import { useCareerProfile } from "@/lib/profileStore";
 import { useAppSettings } from "@/lib/settingsStore";
 import { sanitizeResumeText } from "@/lib/textSanitizer";
-import { ScoreCardSkeleton } from "@/components/layout/Skeletons";
+import { DashboardSkeleton } from "@/components/ui/SkeletonLoaders";
 import { useToast } from "@/components/layout/ToastProvider";
 
 interface ResumeCardMeta {
@@ -442,11 +442,7 @@ export default function ActiveHomeDashboardPage() {
         </div>
 
         {resumesLoading ? (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="lg:col-span-4"><ScoreCardSkeleton /></div>
-            <div className="lg:col-span-4"><ScoreCardSkeleton /></div>
-            <div className="lg:col-span-4"><ScoreCardSkeleton /></div>
-          </div>
+          <DashboardSkeleton />
         ) : totalCards === 0 ? (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div className="glass-surface rounded-2xl border border-[#E2E8F0] p-8 text-center lg:col-span-6">
