@@ -63,7 +63,7 @@ export default function ScanPage() {
             ))}
             <article className="card p-5">
               <p className="text-xs font-semibold text-[#4D4B4B]">Quantified metric ratio</p>
-              <p className="mt-2 tabular-nums text-4xl font-bold text-[#7C3AED]">
+              <p className="mt-2 tabular-nums text-4xl font-bold text-[#0A66C2]">
                 {Math.round(result.quantifiedMetricRatio * 100)}
                 <span className="text-xl text-[#979797]">%</span>
               </p>
@@ -79,10 +79,10 @@ export default function ScanPage() {
                     .filter((zone) => zone.type === "anchor")
                     .map((zone, index) => (
                       <li
-                        className="rounded-xl border border-[#E4CFFD] bg-[#F5EEFE] p-3 text-xs text-[#1F1F1F]"
+                        className="rounded-xl border border-[#E2E8F0] bg-[#EFF6FF] p-3 text-xs text-[#1F1F1F]"
                         key={`${zone.page}-${index}`}
                       >
-                        <span className="font-bold text-[#5B21B6]">Page {zone.page}:</span> {zone.label}
+                        <span className="font-bold text-[#004182]">Page {zone.page}:</span> {zone.label}
                       </li>
                     ))}
                 </ul>
@@ -108,7 +108,7 @@ export default function ScanPage() {
                   ))}
                 </ul>
               ) : (
-                <p className="mt-3 text-xs font-semibold text-[#15803D]">No dense paragraphs detected.</p>
+                <p className="mt-3 text-xs font-semibold text-[#065F46]">No dense paragraphs detected.</p>
               )}
             </section>
           </div>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { sanitizeResumeText } from "@/lib/textSanitizer";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
@@ -398,7 +399,7 @@ export default function OverviewPage() {
       <header className="card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <FileCheck2 className="text-[#7C3AED]" size={20} />
+            <FileCheck2 className="text-[#0A66C2]" size={20} />
             {resume ? (
               <h1 className="break-all text-lg font-bold text-[#1F1F1F]">{resume.fileName}</h1>
             ) : error ? (
@@ -495,14 +496,14 @@ export default function OverviewPage() {
                 {/* Two Prominent Tile Buttons */}
                 <div className="mt-4 grid grid-cols-2 gap-3">
                   <Link
-                    className="flex flex-col items-center justify-center gap-2 rounded-xl border border-[#E4CFFD] bg-[#F5EEFE] px-3 py-4 text-center text-xs font-bold text-[#5B21B6] transition-colors hover:bg-[#ebd8fd]"
+                    className="flex flex-col items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#EFF6FF] px-3 py-4 text-center text-xs font-bold text-[#004182] transition-colors hover:bg-[#ebd8fd]"
                     href={`/workspace/${resumeId}/report`}
                   >
                     <Download size={18} />
                     <span>Download Report</span>
                   </Link>
                   <button
-                    className="flex flex-col items-center justify-center gap-2 rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] px-3 py-4 text-center text-xs font-bold text-[#1F1F1F] transition-colors hover:border-[#BA7DF2] hover:bg-white"
+                    className="flex flex-col items-center justify-center gap-2 rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] px-3 py-4 text-center text-xs font-bold text-[#1F1F1F] transition-colors hover:border-[#0A66C2] hover:bg-white"
                     onClick={() => triggerAnalyzeModal()}
                     type="button"
                   >
@@ -515,7 +516,7 @@ export default function OverviewPage() {
               {/* Quick Tips */}
               <div className="mt-5 border-t border-[#E3E3E3] pt-4">
                 <div className="flex items-center gap-2 text-xs font-bold text-[#1F1F1F]">
-                  <Lightbulb className="text-[#7C3AED]" size={15} />
+                  <Lightbulb className="text-[#0A66C2]" size={15} />
                   <span>Quick Tips</span>
                 </div>
                 <ul className="mt-2.5 grid gap-2">
@@ -541,12 +542,12 @@ export default function OverviewPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-medium text-[#4D4B4B]">Your resume match</span>
-                    <span className="tabular-nums text-sm font-bold text-[#7C3AED]">{keywordMatchScore}%</span>
+                    <span className="tabular-nums text-sm font-bold text-[#0A66C2]">{keywordMatchScore}%</span>
                     <div className="flex items-center gap-0.5" aria-label={`Keyword match ${keywordMatchScore}%`}>
                       {Array.from({ length: totalSegments }).map((_, idx) => (
                         <span
                           className={`h-4 w-1.5 rounded-full ${
-                            idx < filledSegments ? "bg-[#7C3AED]" : "bg-[#E3E3E3]"
+                            idx < filledSegments ? "bg-[#0A66C2]" : "bg-[#E3E3E3]"
                           }`}
                           key={idx}
                         />
@@ -603,10 +604,10 @@ export default function OverviewPage() {
                 <div className="mt-4 grid gap-2">
                   {passedChecks.map((check) => (
                     <div
-                      className="flex items-center gap-2.5 rounded-xl border border-[#BCEBC0] bg-[#EAF9EC] px-4 py-2.5 text-xs font-semibold text-[#15803D]"
+                      className="flex items-center gap-2.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-2.5 text-xs font-semibold text-[#065F46]"
                       key={check}
                     >
-                      <CheckCircle2 className="shrink-0 text-[#37BB40]" size={16} />
+                      <CheckCircle2 className="shrink-0 text-[#057642]" size={16} />
                       <span>{check}</span>
                     </div>
                   ))}
@@ -646,8 +647,8 @@ export default function OverviewPage() {
                           <button
                             className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
                               isOriginal
-                                ? "border border-[#E4CFFD] bg-[#F5EEFE] text-[#5B21B6]"
-                                : "border border-[#BCEBC0] bg-[#EAF9EC] text-[#15803D]"
+                                ? "border border-[#E2E8F0] bg-[#EFF6FF] text-[#004182]"
+                                : "border border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
                             }`}
                             key={skill}
                             onClick={() => toggleSkill(skill)}
@@ -687,7 +688,7 @@ export default function OverviewPage() {
                         </button>
                       ))
                     ) : (
-                      <p className="text-xs text-[#15803D] font-medium">
+                      <p className="text-xs text-[#065F46] font-medium">
                         No missing core keywords for {activeRole || "this role"}.
                       </p>
                     )}
@@ -733,7 +734,7 @@ export default function OverviewPage() {
                   <h2 className="text-base font-bold text-[#1F1F1F]">Recommended Roles Matching Your Skills</h2>
                   <p className="mt-0.5 text-xs text-[#4D4B4B]">Set any role as target to benchmark keyword coverage.</p>
                 </div>
-                {busy === "match" && <LoaderCircle className="animate-spin text-[#7C3AED]" size={16} />}
+                {busy === "match" && <LoaderCircle className="animate-spin text-[#0A66C2]" size={16} />}
               </div>
               <div className="mt-4 grid gap-3">
                 {(roles?.roles ?? []).map((role) => (
@@ -744,17 +745,17 @@ export default function OverviewPage() {
                         <p className="mt-0.5 text-xs text-[#4D4B4B]">{role.probabilityBand} shortlist outlook</p>
                       </div>
                       <div className="flex gap-3 text-right">
-                        <span className="tabular-nums text-sm font-bold text-[#7C3AED]">
+                        <span className="tabular-nums text-sm font-bold text-[#0A66C2]">
                           {role.matchScore}%
                           <small className="block text-[11px] font-medium text-[#4D4B4B]">match</small>
                         </span>
-                        <span className="tabular-nums text-sm font-bold text-[#15803D]">
+                        <span className="tabular-nums text-sm font-bold text-[#065F46]">
                           {role.hiringProbability}%
                           <small className="block text-[11px] font-medium text-[#4D4B4B]">shortlist</small>
                         </span>
                       </div>
                     </div>
-                    <p className="mt-2.5 text-xs text-[#15803D]">
+                    <p className="mt-2.5 text-xs text-[#065F46]">
                       Matched: {role.matchingSkills.join(", ") || "Build evidence for core skills"}
                     </p>
                     <p className="mt-1 text-xs text-[#4D4B4B]">
@@ -838,17 +839,17 @@ export default function OverviewPage() {
               </button>
 
               {gap && (
-                <div className="mt-4 rounded-xl border border-[#E4CFFD] bg-[#F5EEFE] p-4">
+                <div className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#EFF6FF] p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h3 className="text-sm font-bold text-[#1F1F1F]">{gap.targetRole}</h3>
                       <p className="text-xs text-[#4D4B4B]">{gap.probabilityBand} shortlist outlook</p>
                     </div>
                     <div className="text-right tabular-nums">
-                      <strong className="text-lg text-[#7C3AED]">{gap.matchScore}%</strong>
+                      <strong className="text-lg text-[#0A66C2]">{gap.matchScore}%</strong>
                       <span className="ml-1 text-xs text-[#4D4B4B]">match</span>
-                      <strong className="ml-3 text-lg text-[#15803D]">{dreamProbability}%</strong>
-                      <span className="ml-1 text-xs text-[#15803D]">shortlist</span>
+                      <strong className="ml-3 text-lg text-[#065F46]">{dreamProbability}%</strong>
+                      <span className="ml-1 text-xs text-[#065F46]">shortlist</span>
                     </div>
                   </div>
                   <div className="mt-2 flex justify-between text-xs font-semibold text-[#4D4B4B]">
@@ -875,7 +876,7 @@ export default function OverviewPage() {
           <section className="card mt-5 p-5" id="bullet-rewriter">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Sparkles className="text-[#7C3AED]" size={18} />
+                <Sparkles className="text-[#0A66C2]" size={18} />
                 <div>
                   <h2 className="text-base font-bold text-[#1F1F1F]">Truth-Locked Bullet Upgrader</h2>
                   <p className="text-xs text-[#4D4B4B]">
@@ -922,7 +923,7 @@ export default function OverviewPage() {
                     <article className="rounded-xl bg-[#F7F7F9] p-4" key={`${rewrite.originalBullet}-${index}`}>
                       <p className="text-xs font-bold text-[#4D4B4B]">Original</p>
                       <p className="mt-1 text-xs leading-5 text-[#4D4B4B]">{rewrite.originalBullet}</p>
-                      <p className="mt-3 text-xs font-bold text-[#7C3AED]">Truth-locked rewrite</p>
+                      <p className="mt-3 text-xs font-bold text-[#0A66C2]">Truth-locked rewrite</p>
                       <p className="mt-1 text-sm leading-6 text-[#1F1F1F]">
                         {renderTruthLockedBullet(rewrite.rewrittenBullet, placeholderValues[index] ?? {}, (placeholder, value) =>
                           updatePlaceholder(index, placeholder, value),
@@ -1010,10 +1011,10 @@ export default function OverviewPage() {
                     </article>
                   ))
                 ) : (
-                  <p className="text-xs font-semibold text-[#15803D]">No parser traps detected.</p>
+                  <p className="text-xs font-semibold text-[#065F46]">No parser traps detected.</p>
                 )}
                 <h3 className="text-sm font-bold text-[#1F1F1F]">Extracted text</h3>
-                <pre className="drawer-raw-text">{xray.rawText || "No selectable text found."}</pre>
+                <pre className="drawer-raw-text">{xray.rawText ? sanitizeResumeText(xray.rawText) : "No selectable text found."}</pre>
               </div>
             )}
 
@@ -1053,7 +1054,7 @@ export default function OverviewPage() {
                     </article>
                   ))
                 ) : (
-                  <p className="text-xs font-semibold text-[#15803D]">No dense paragraphs detected.</p>
+                  <p className="text-xs font-semibold text-[#065F46]">No dense paragraphs detected.</p>
                 )}
               </div>
             )}

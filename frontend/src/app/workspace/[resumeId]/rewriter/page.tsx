@@ -87,7 +87,7 @@ export default function RewriterPage() {
                   <p className="mt-2 text-xs leading-6 text-[#4D4B4B]">{item.originalBullet}</p>
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-[#7C3AED]">Truth-locked rewrite</p>
+                  <p className="text-xs font-bold text-[#0A66C2]">Truth-locked rewrite</p>
                   <div className="mt-2">
                     <HighlightedRewrite text={item.rewrittenBullet} />
                   </div>

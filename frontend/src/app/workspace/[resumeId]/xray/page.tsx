@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { ParserXrayResponse } from "@resume-screening/shared/types";
 import { getParserXray, safeErrorMessage } from "@/lib/apiClient";
 import { useAppSettings } from "@/lib/settingsStore";
+import { sanitizeResumeText } from "@/lib/textSanitizer";
 import { WorkspacePage } from "@/components/WorkspacePage";
 
 type Tab = "text" | "profile";
@@ -40,7 +41,7 @@ export default function XrayPage() {
             <div className="flex gap-1 border-b border-[#E3E3E3] bg-[#F7F7F9] p-2">
               <button
                 className={`rounded-lg px-4 py-2 text-xs font-bold transition-colors ${
-                  tab === "text" ? "bg-[#F5EEFE] text-[#5B21B6]" : "text-[#4D4B4B]"
+                  tab === "text" ? "bg-[#EFF6FF] text-[#004182]" : "text-[#4D4B4B]"
                 }`}
                 onClick={() => setTab("text")}
                 type="button"
@@ -50,7 +51,7 @@ export default function XrayPage() {
               {showDeveloperJson && (
                 <button
                   className={`rounded-lg px-4 py-2 text-xs font-bold transition-colors ${
-                    tab === "profile" ? "bg-[#F5EEFE] text-[#5B21B6]" : "text-[#4D4B4B]"
+                    tab === "profile" ? "bg-[#EFF6FF] text-[#004182]" : "text-[#4D4B4B]"
                   }`}
                   onClick={() => setTab("profile")}
                   type="button"
@@ -62,7 +63,7 @@ export default function XrayPage() {
             <div className="max-h-[36rem] overflow-auto p-5">
               {tab === "text" || !showDeveloperJson ? (
                 <pre className="whitespace-pre-wrap break-words text-xs leading-6 text-[#1F1F1F]">
-                  {result.rawText || "No selectable text found."}
+                  {result.rawText ? sanitizeResumeText(result.rawText) : "No selectable text found."}
                 </pre>
               ) : (
                 <pre className="overflow-auto text-xs leading-5 text-[#4D4B4B]">
@@ -105,7 +106,7 @@ export default function XrayPage() {
                   ))}
                 </ul>
               ) : (
-                <p className="mt-3 text-xs font-semibold text-[#15803D]">No common parser traps detected.</p>
+                <p className="mt-3 text-xs font-semibold text-[#065F46]">No common parser traps detected.</p>
               )}
             </article>
           </aside>

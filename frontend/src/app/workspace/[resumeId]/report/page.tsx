@@ -67,10 +67,10 @@ function SegmentedOutlookGauge({ score }: { score: number }) {
         const stroke = !isActive
           ? "#E3E3E3"
           : t < 0.45
-            ? "#BA7DF2"
+            ? "#0A66C2"
             : t < 0.78
-              ? "#7C3AED"
-              : "#37BB40";
+              ? "#0A66C2"
+              : "#057642";
         return (
           <line
             key={index}
@@ -120,7 +120,7 @@ function BestMatchArcGauge({ percent, roleTitle }: { percent: number; roleTitle:
       <path
         d="M 26 112 A 84 84 0 0 1 194 112"
         fill="none"
-        stroke="#7C3AED"
+        stroke="#0A66C2"
         strokeDasharray={`${dashLength} ${halfCircumference}`}
         strokeLinecap="round"
         strokeWidth="14"
@@ -231,9 +231,9 @@ export default function ResumeIntelligenceReportPage() {
 
   const readinessBand =
     overallReadiness >= 75
-      ? { label: "Strong Ready", badgeClass: "pill-green", dot: "#37BB40" }
+      ? { label: "Strong Ready", badgeClass: "pill-green", dot: "#057642" }
       : overallReadiness >= 50
-        ? { label: "Moderate Gaps", badgeClass: "pill-accent", dot: "#7C3AED" }
+        ? { label: "Moderate Gaps", badgeClass: "pill-accent", dot: "#0A66C2" }
         : { label: "Needs Rewrite", badgeClass: "pill-amber", dot: "#D97706" };
 
   const matchedSkillsCount = dreamJob?.matchedSkills.length ?? topRole?.matchingSkills.length ?? 0;
@@ -248,20 +248,20 @@ export default function ResumeIntelligenceReportPage() {
   const rankedGaps = useMemo(() => {
     const items: Array<{ skill: string; impact: "High Impact" | "Medium Impact" | "Low Impact"; color: string }> = [];
     (dreamJob?.missingCoreSkills ?? []).forEach((skill) =>
-      items.push({ skill, impact: "High Impact", color: "#7C3AED" }),
+      items.push({ skill, impact: "High Impact", color: "#0A66C2" }),
     );
     (dreamJob?.missingTrendingSkills ?? []).forEach((skill) =>
-      items.push({ skill, impact: "Medium Impact", color: "#BA7DF2" }),
+      items.push({ skill, impact: "Medium Impact", color: "#0A66C2" }),
     );
     (dreamJob?.missingNiceToHave ?? []).forEach((skill) =>
-      items.push({ skill, impact: "Low Impact", color: "#37BB40" }),
+      items.push({ skill, impact: "Low Impact", color: "#057642" }),
     );
     if (!items.length && topRole?.missingSkills.length) {
       topRole.missingSkills.slice(0, 5).forEach((skill, idx) =>
         items.push({
           skill,
           impact: idx < 2 ? "High Impact" : idx < 4 ? "Medium Impact" : "Low Impact",
-          color: idx < 2 ? "#7C3AED" : idx < 4 ? "#BA7DF2" : "#37BB40",
+          color: idx < 2 ? "#0A66C2" : idx < 4 ? "#0A66C2" : "#057642",
         }),
       );
     }
@@ -402,7 +402,7 @@ export default function ResumeIntelligenceReportPage() {
           <p className="mt-1 text-xs text-[#4D4B4B]">
             Generated on {generatedDate} · Active resume:{" "}
             <strong className="text-[#1F1F1F]">{resume?.fileName || "Loading…"}</strong> · Target role:{" "}
-            <strong className="text-[#7C3AED]">{targetRole}</strong>
+            <strong className="text-[#0A66C2]">{targetRole}</strong>
           </p>
         </div>
 
@@ -466,8 +466,8 @@ export default function ResumeIntelligenceReportPage() {
                     {readinessBand.label}
                   </span>
                   <p className="mt-3 text-xs leading-5 text-[#4D4B4B]">{executiveSummary}</p>
-                  <div className="mt-4 rounded-xl border border-[#E4CFFD] bg-[#F5EEFE] p-3 text-xs font-medium text-[#1F1F1F]">
-                    You cover <strong className="tabular-nums text-[#7C3AED]">{matchScore}%</strong> of benchmarked skills for{" "}
+                  <div className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#EFF6FF] p-3 text-xs font-medium text-[#1F1F1F]">
+                    You cover <strong className="tabular-nums text-[#0A66C2]">{matchScore}%</strong> of benchmarked skills for{" "}
                     <strong>{targetRole}</strong>.
                   </div>
                 </div>
@@ -478,7 +478,7 @@ export default function ResumeIntelligenceReportPage() {
               <h2 className="text-base font-bold text-[#1F1F1F]">At a glance</h2>
               <div className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
                 <div className="rounded-xl bg-[#F7F7F9] p-4">
-                  <span className="grid h-9 w-9 place-items-center rounded-lg bg-[#F5EEFE] text-[#7C3AED]">
+                  <span className="grid h-9 w-9 place-items-center rounded-lg bg-[#EFF6FF] text-[#0A66C2]">
                     <ShieldCheck size={18} />
                   </span>
                   <p className="mt-3 tabular-nums text-xl font-bold text-[#1F1F1F]">{atsScore}%</p>
@@ -486,7 +486,7 @@ export default function ResumeIntelligenceReportPage() {
                 </div>
 
                 <div className="rounded-xl bg-[#F7F7F9] p-4">
-                  <span className="grid h-9 w-9 place-items-center rounded-lg bg-[#EAF9EC] text-[#15803D]">
+                  <span className="grid h-9 w-9 place-items-center rounded-lg bg-[#ECFDF5] text-[#065F46]">
                     <CheckCircle2 size={18} />
                   </span>
                   <p className="mt-3 tabular-nums text-xl font-bold text-[#1F1F1F]">
@@ -496,7 +496,7 @@ export default function ResumeIntelligenceReportPage() {
                 </div>
 
                 <div className="rounded-xl bg-[#F7F7F9] p-4">
-                  <span className="grid h-9 w-9 place-items-center rounded-lg bg-[#F5EEFE] text-[#7C3AED]">
+                  <span className="grid h-9 w-9 place-items-center rounded-lg bg-[#EFF6FF] text-[#0A66C2]">
                     <Clock size={18} />
                   </span>
                   <p className="mt-3 tabular-nums text-xl font-bold text-[#1F1F1F]">{estimatedTimeLabel}</p>
@@ -541,10 +541,10 @@ export default function ResumeIntelligenceReportPage() {
                         <span
                           className={`shrink-0 font-semibold ${
                             gap.impact === "High Impact"
-                              ? "text-[#7C3AED]"
+                              ? "text-[#0A66C2]"
                               : gap.impact === "Medium Impact"
                                 ? "text-[#92400E]"
-                                : "text-[#15803D]"
+                                : "text-[#065F46]"
                           }`}
                         >
                           {gap.impact}
@@ -554,7 +554,7 @@ export default function ResumeIntelligenceReportPage() {
                   </ul>
                 </>
               ) : (
-                <div className="mt-4 rounded-xl border border-[#BCEBC0] bg-[#EAF9EC] p-4 text-xs font-semibold text-[#15803D]">
+                <div className="mt-4 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-4 text-xs font-semibold text-[#065F46]">
                   All core and trending skills for {targetRole} are already represented in your resume.
                 </div>
               )}
@@ -575,9 +575,9 @@ export default function ResumeIntelligenceReportPage() {
                       <span
                         className={`grid h-9 w-9 place-items-center rounded-lg ${
                           index === 0
-                            ? "bg-[#F5EEFE] text-[#7C3AED]"
+                            ? "bg-[#EFF6FF] text-[#0A66C2]"
                             : index === 1
-                              ? "bg-[#EAF9EC] text-[#15803D]"
+                              ? "bg-[#ECFDF5] text-[#065F46]"
                               : "bg-white border border-[#E3E3E3] text-[#1F1F1F]"
                         }`}
                       >
@@ -623,7 +623,7 @@ export default function ResumeIntelligenceReportPage() {
 
                 <div className="grid gap-3">
                   <div className="flex items-center gap-3 rounded-xl bg-[#F7F7F9] p-4">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#F5EEFE] text-[#7C3AED]">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#EFF6FF] text-[#0A66C2]">
                       <Target size={17} />
                     </span>
                     <div>
@@ -647,7 +647,7 @@ export default function ResumeIntelligenceReportPage() {
                   </div>
 
                   <div className="flex items-center gap-3 rounded-xl bg-[#F7F7F9] p-4">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#EAF9EC] text-[#15803D]">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#ECFDF5] text-[#065F46]">
                       <FileCheck2 size={17} />
                     </span>
                     <div>
@@ -668,7 +668,7 @@ export default function ResumeIntelligenceReportPage() {
                 <h2 className="text-base font-bold text-[#1F1F1F]">Recommended Micro-Projects &amp; Next Steps</h2>
                 <div className="no-print flex items-center gap-3">
                   <button
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#4D4B4B] hover:text-[#7C3AED]"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#4D4B4B] hover:text-[#0A66C2]"
                     disabled={regeneratingProjects}
                     onClick={() => void refreshProjects()}
                     type="button"
@@ -691,7 +691,7 @@ export default function ResumeIntelligenceReportPage() {
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="grid h-8 w-8 place-items-center rounded-lg bg-white text-[#7C3AED]">
+                          <span className="grid h-8 w-8 place-items-center rounded-lg bg-white text-[#0A66C2]">
                             <Sparkles size={15} />
                           </span>
                           <span className={`pill ${index === 0 ? "pill-green" : "pill-accent"} text-[11px] px-2 py-0.5`}>

@@ -54,3 +54,16 @@ test("extracts international phone, ALL CAPS pipe name, CGPA, and diverse date r
   assert.match(profile.education[0]?.qualification ?? "", /8\.7\/10/i);
   assert.equal(profile.education[0]?.dates, "2023 - 2027");
 });
+
+test("sanitizes stray question-mark and PUA bullet artifacts in contact and summary lines", () => {
+  const profile = parseResumeProfile(`
+ROHAN VERMA
+? rohan.verma@example.com ? +91 9876543210
+? SUMMARY
+\uFFFD Full-stack developer building reliable web platforms.
+`);
+  assert.equal(profile.contact.email, "rohan.verma@example.com");
+  assert.ok(!profile.summary.includes("?"));
+  assert.ok(!profile.summary.includes("\uFFFD"));
+  assert.ok(profile.summary.includes("Full-stack developer"));
+});

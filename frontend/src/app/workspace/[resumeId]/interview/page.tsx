@@ -226,7 +226,7 @@ export default function InterviewPage() {
       <header className="card p-4 sm:px-5 flex flex-wrap items-center justify-between gap-3 mb-5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#4D4B4B]">
-            <span className="font-bold text-[#7C3AED]">Mock Interview</span>
+            <span className="font-bold text-[#0A66C2]">Mock Interview</span>
             <span>/</span>
             <span className="truncate font-semibold text-[#1F1F1F]">{resume?.fileName || "Active Resume"}</span>
             {targetRole && <span className="pill pill-accent text-[11px]">{targetRole}</span>}
@@ -284,7 +284,7 @@ export default function InterviewPage() {
               </h2>
               <div className="mt-3 flex items-center justify-between text-xs text-[#4D4B4B]">
                 <span>Answered</span>
-                <strong className="tabular-nums text-[#15803D]">{answeredCount} / {session.questions.length}</strong>
+                <strong className="tabular-nums text-[#065F46]">{answeredCount} / {session.questions.length}</strong>
               </div>
               <div className="progress-track mt-2">
                 <div
@@ -309,8 +309,8 @@ export default function InterviewPage() {
                   <button
                     className={`w-full rounded-xl border p-3 text-left transition-colors ${
                       isSelected
-                        ? "border-[#7C3AED] bg-[#F5EEFE]"
-                        : "border-[#E3E3E3] bg-[#F7F7F9] hover:border-[#BA7DF2]"
+                        ? "border-[#0A66C2] bg-[#EFF6FF]"
+                        : "border-[#E3E3E3] bg-[#F7F7F9] hover:border-[#0A66C2]"
                     }`}
                     key={q.questionId}
                     onClick={() => setActiveIndex(index)}
@@ -323,14 +323,14 @@ export default function InterviewPage() {
                           <span
                             className={`tabular-nums rounded-full px-2 py-0.5 text-[11px] font-bold ${
                               qEval.defensibility === "defensible"
-                                ? "bg-[#EAF9EC] text-[#15803D]"
+                                ? "bg-[#ECFDF5] text-[#065F46]"
                                 : "bg-[#FEF3C7] text-[#92400E]"
                             }`}
                           >
                             {qEval.technicalDepthScore}%
                           </span>
                         )}
-                        {isAnswered && <CheckCircle2 className="text-[#37BB40]" size={15} />}
+                        {isAnswered && <CheckCircle2 className="text-[#057642]" size={15} />}
                       </div>
                     </div>
                     <p className="mt-1 line-clamp-2 text-xs leading-4 text-[#4D4B4B]">{q.claim}</p>
@@ -378,7 +378,7 @@ export default function InterviewPage() {
                 <span className="pill capitalize">{activeQuestion.difficulty.replaceAll("_", " ")}</span>
               </div>
 
-              <blockquote className="mt-3 rounded-xl border border-[#E4CFFD] bg-[#F5EEFE] px-4 py-3 text-xs font-semibold text-[#5B21B6]">
+              <blockquote className="mt-3 rounded-xl border border-[#E2E8F0] bg-[#EFF6FF] px-4 py-3 text-xs font-semibold text-[#004182]">
                 “{activeQuestion.claim}”
               </blockquote>
 
@@ -443,7 +443,7 @@ export default function InterviewPage() {
                 <div
                   className={`mt-5 rounded-xl border p-4 ${
                     activeEval.defensibility === "defensible"
-                      ? "border-[#BCEBC0] bg-[#EAF9EC]"
+                      ? "border-[#A7F3D0] bg-[#ECFDF5]"
                       : activeEval.defensibility === "red_flag"
                         ? "border-[#FECACA] bg-[#FEF2F2]"
                         : "border-[#FDE68A] bg-[#FEF3C7]"
@@ -453,7 +453,7 @@ export default function InterviewPage() {
                     <span
                       className={`inline-flex items-center gap-1.5 text-xs font-bold capitalize ${
                         activeEval.defensibility === "defensible"
-                          ? "text-[#15803D]"
+                          ? "text-[#065F46]"
                           : activeEval.defensibility === "red_flag"
                             ? "text-[#991B1B]"
                             : "text-[#92400E]"
@@ -483,7 +483,7 @@ export default function InterviewPage() {
                   <span>Include Follow-Up Probes</span>
                   <input
                     checked={includeFollowUps}
-                    className="h-4 w-4 accent-[#7C3AED]"
+                    className="h-4 w-4 accent-[#0A66C2]"
                     onChange={(event) => setIncludeFollowUps(event.target.checked)}
                     type="checkbox"
                   />
@@ -518,7 +518,7 @@ export default function InterviewPage() {
         </div>
       ) : (
         <div className="card p-8 text-center">
-          <MessageSquareText className="mx-auto text-[#7C3AED]" size={26} />
+          <MessageSquareText className="mx-auto text-[#0A66C2]" size={26} />
           <h2 className="mt-3 text-base font-bold text-[#1F1F1F]">Start Claim-Defensibility Interview</h2>
           <p className="mt-1 text-xs text-[#4D4B4B]">Generate six resume-grounded questions to audit your depth.</p>
           <button className="button button-primary mt-4 text-xs" onClick={() => void regenerateQuestions()} type="button">

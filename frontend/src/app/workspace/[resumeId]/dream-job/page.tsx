@@ -120,13 +120,13 @@ export default function DreamJobPage() {
               <article className="rounded-xl border border-[#E3E3E3] bg-[#F7F7F9] p-4" key={role.roleTitle}>
                 <div className="flex justify-between gap-3">
                   <h3 className="text-sm font-bold text-[#1F1F1F]">{role.roleTitle}</h3>
-                  <span className="tabular-nums text-sm font-bold text-[#7C3AED]">{role.matchScore}%</span>
+                  <span className="tabular-nums text-sm font-bold text-[#0A66C2]">{role.matchScore}%</span>
                 </div>
                 <p className="mt-2 text-xs leading-5 text-[#4D4B4B]">{role.rationale}</p>
-                <p className="mt-2 text-xs font-bold text-[#15803D]">
+                <p className="mt-2 text-xs font-bold text-[#065F46]">
                   {role.hiringProbability}% shortlist · {role.probabilityBand}
                 </p>
-                <p className="mt-2.5 text-xs text-[#15803D]">
+                <p className="mt-2.5 text-xs text-[#065F46]">
                   Match: {role.matchingSkills.join(", ") || "No direct skill match"}
                 </p>
                 <p className="mt-1 text-xs text-[#4D4B4B]">
@@ -227,15 +227,15 @@ export default function DreamJobPage() {
         </div>
 
         {gap && (
-          <article className="mt-5 rounded-xl border border-[#E4CFFD] bg-[#F5EEFE] p-4">
+          <article className="mt-5 rounded-xl border border-[#E2E8F0] bg-[#EFF6FF] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-[#1F1F1F]">{gap.targetRole} readiness</h3>
-              <span className="tabular-nums text-base font-bold text-[#7C3AED]">
+              <span className="tabular-nums text-base font-bold text-[#0A66C2]">
                 {gap.readinessScore}% match · {gap.hiringProbability}% shortlist
               </span>
             </div>
             <p className="mt-1 text-xs font-semibold text-[#4D4B4B]">{gap.probabilityBand} shortlist outlook</p>
-            <p className="mt-3 text-xs text-[#15803D]">
+            <p className="mt-3 text-xs text-[#065F46]">
               <strong>Matched:</strong> {gap.matchedSkills.join(", ") || "None identified"}
             </p>
             <p className="mt-1 text-xs text-[#92400E]">
@@ -247,14 +247,14 @@ export default function DreamJobPage() {
             <p className="mt-1 text-xs text-[#4D4B4B]">
               <strong>Nice to have:</strong> {gap.missingNiceToHave.join(", ") || "None identified"}
             </p>
-            <h4 className="mt-4 text-xs font-bold text-[#5B21B6]">Interactive upgrade checklist</h4>
+            <h4 className="mt-4 text-xs font-bold text-[#004182]">Interactive upgrade checklist</h4>
             <ul className="mt-2 space-y-2">
               {gap.upgradeSteps.map((step) => (
                 <li key={step}>
                   <label className="flex cursor-pointer items-start gap-2 text-xs text-[#1F1F1F]">
                     <input
                       checked={completedSteps.includes(step)}
-                      className="mt-0.5 accent-[#7C3AED]"
+                      className="mt-0.5 accent-[#0A66C2]"
                       onChange={(event) =>
                         setCompletedSteps((current) =>
                           event.target.checked ? [...current, step] : current.filter((item) => item !== step),
@@ -288,7 +288,7 @@ export default function DreamJobPage() {
                   <span className="pill pill-accent tabular-nums">{project.durationDays} days</span>
                 </div>
                 <p className="mt-2 text-xs leading-5 text-[#4D4B4B]">{project.objective}</p>
-                <p className="mt-3 text-xs font-bold text-[#7C3AED]">{project.skills.join(" · ")}</p>
+                <p className="mt-3 text-xs font-bold text-[#0A66C2]">{project.skills.join(" · ")}</p>
                 <p className="mt-3 text-xs leading-5 text-[#1F1F1F]">
                   <strong>Architecture:</strong> {project.architectureOverview}
                 </p>
@@ -303,7 +303,7 @@ export default function DreamJobPage() {
                 <p className="mt-4 text-xs text-[#1F1F1F]">
                   <strong>Deliverables:</strong> {project.deliverables.join(" · ")}
                 </p>
-                <blockquote className="mt-4 rounded-xl border border-[#BCEBC0] bg-[#EAF9EC] p-3 text-xs text-[#15803D]">
+                <blockquote className="mt-4 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3 text-xs text-[#065F46]">
                   {project.draftBullet}
                 </blockquote>
                 <button

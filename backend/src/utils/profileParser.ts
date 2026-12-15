@@ -51,13 +51,16 @@ const DATE_RANGE_REGEX = new RegExp(
 function normalizeText(raw: string): string {
   return raw
     .replace(/\u00a0/gu, " ")
+    .replace(/[\uFFFD\uE000-\uF8FF]/gu, " ")
     .replace(/[‘’]/gu, "'")
     .replace(/[“”]/gu, "\"")
-    .replace(/\r\n/gu, "\n");
+    .replace(/\r\n/gu, "\n")
+    .replace(/^\s*\?\s+/gmu, "")
+    .replace(/\s+\?\s+(?=[A-Za-z0-9@+])/gu, " • ");
 }
 
 function cleanLine(line: string): string {
-  return line.replace(/^[\s•●▪◦*-]+/u, "").trim();
+  return line.replace(/^[\s?•●▪◦*-]+/u, "").trim();
 }
 
 function normalizeHeading(line: string): string {
